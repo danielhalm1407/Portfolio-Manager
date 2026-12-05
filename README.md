@@ -8,9 +8,11 @@ A key defining principle supporting this outcome is growth under the guardrails 
 
 ## What the project aims to do
 
-The project seeks to build a robust portfolio starting from the themes raised in financial market commentary, and then to build conviction within the gas, power and electrification value chain through a deeper structural modelling layer.
+The project seeks to build a robust portfolio starting from themes raised in financial market commentary, with an emphasis on combining themes that complement each other and are best placed for a particular market environment.
 
-**Core:** a thematic-fundamental research engine converting qualitative narratives into portfolio tilts, fed into a disciplined allocator.
+To the extent that long exposure to different asset classes may be insufficient (as asset returns become correlated in various downturns), I seek to find structural hedges (e.g. put options) that can ballast a portfolio when diversification is insufficient.
+
+**Core:** a thematic-fundamental research engine converting qualitative narratives into portfolio tilts, fed into a disciplined allocator that accounts for individual and portfolio-level risk
 
 **Extension:** a structural commodity sleeve built around gas, power and value-chain exposure rather than crude alone.
 
