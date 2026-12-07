@@ -17,6 +17,12 @@ build/
 
 # Data — raw inputs are large and often sensitive
 data/raw/
+# Derived personal account history stays local, like its raw exports.
+data/processed/saved_portfolios/personal/
+# The paper account's order log and daily book (plan 10-08): account data, kept local too.
+data/processed/saved_portfolios/paper/
+# Per-instrument IBKR / Yahoo price packets: they list every instrument the personal account held.
+data/processed/price_packets/
 
 # Local config overrides
 config/settings.local.yaml
@@ -34,7 +40,9 @@ Thumbs.db
 .ipynb_checkpoints/
 
 # Outputs — regenerable, don't commit
-outputs/
+# Every run's outputs (studies, scenario runs, live rebalance trails, daily suggestions):
+# moved under data/ on 2026-12-07 so all generated data lands in one tree.
+data/outputs/
 
 # Sandbox — local experiments, never committed
 sandbox/

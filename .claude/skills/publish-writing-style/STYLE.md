@@ -4,7 +4,10 @@ Built from Daniel's own writing and corrections. Rules are stated as observed, e
 evidence it rests on. The `learn-writing-style` skill keeps this file current; newer evidence
 overrides older evidence, and a superseded rule is struck through rather than deleted.
 
-Evidence processed through commit: `58ad56a` (2026-11-12)
+Evidence processed through commit: `1c4ed90` (2026-12-05)
+
+Scope: the published write-ups and hubs, and the repo's front-facing `README.md` (direct
+instruction, 2026-12-05).
 
 ## The overall voice
 
@@ -12,6 +15,12 @@ Evidence processed through commit: `58ad56a` (2026-11-12)
   and not a lab notebook.
 - **Sharp and to the point.** Each sentence makes one claim. No preamble, no throat-clearing,
   no restating what the reader has just read.
+- **No meta sentences, and less is often more.** A sentence that tells the reader how to read
+  the text, or adds detail without adding insight, is cut or reduced to its plain claim. "The
+  project has two components, and the distinction between them is the first thing to understand."
+  was called "AI slop" and replaced by "The project can largely be split into a research component
+  and an execution component." (2026-12-05). The target is concise yet insightful, as most readers
+  would judge it.
 - **Sharp is not telegraphic.** Always give context and purpose in full sentences. Clipped
   fragment lists read as too direct: "Four structures, one policy, every fill marked on the equity
   path, against a blind-roll control." was rejected as "too direct, no context" (2026-11-12) and
@@ -72,7 +81,10 @@ Words and phrases Daniel reaches for. Prefer these to plainer or more casual equ
 - Evidence verbs: "demonstrated", "served to exhibit", "evidenced", "investigates", "establishes".
 - Precision phrases: "with respect to", "at one or more points along its path", "relative to SPY",
   "across market environments", "of returns" (states the unit of a gain explicitly).
-- Portfolio language: "sustained returns", "portfolio tilts", "higher conviction", "risk impact
+- Hedged framing of a rationale: "To the extent that ... may be insufficient (as ...), I seek to
+  ..."; hedges that "ballast a portfolio when diversification is insufficient" (README, 2026-12-05).
+- Portfolio language: "sustained returns", "themes that complement each other", "best placed for
+  a particular market environment", "individual and portfolio-level risk", "portfolio tilts", "higher conviction", "risk impact
   across the wider portfolio", "guardrails of diversification and hedging", "drawdown-adjusted".
 - Avoid: casual intensifiers ("really", "huge", "super"), hype ("powerful", "game-changing"),
   and coined jargon a reader would have to decode.
@@ -92,8 +104,7 @@ Words and phrases Daniel reaches for. Prefer these to plainer or more casual equ
   it, and how far out of the money should the put be struck?"
 - Numbers stay exact and carry their unit: "14% of notional a year", "0.90× put",
   "seven percentage points of returns". Words for small counts in prose ("three studies").
-- **One paragraph per line in Markdown.** Daniel does not hard-wrap prose. Do not re-wrap their
-  paragraphs, and write new paragraphs on a single line.
+- **One paragraph per line in Markdown.** Daniel does not hard-wrap prose. The standalone [markdown-formatting skill](../markdown-formatting/SKILL.md) now owns the source-layout rules for all Markdown, including internal docs, plans, handoffs and READMEs (direct clarification, 2026-12-07). Language and voice remain in this guide.
 
 ## Titles and headings, by type
 
@@ -111,6 +122,9 @@ Words and phrases Daniel reaches for. Prefer these to plainer or more casual equ
 - **Sub-headings** (`### `): also claims where possible ("Each strike is allocated the same premium
   budget").
 - **Chart and axis titles**: Capitalised (title case). 2026-10-19 preference.
+- **Table column headers and row labels**: Title Case, and plain labels rather than casual
+  phrasing ("Research Component", "Question", "State", "Where to start" rather than "the research
+  half" or "start here"). Direct instruction, 2026-12-05.
 
 ## Element patterns
 
@@ -155,18 +169,21 @@ Words and phrases Daniel reaches for. Prefer these to plainer or more casual equ
 | Write-up | Command (from the repo root) |
 |---|---|
 | research/site/*.md (both hubs) | `python -m pipelines.build_site_index` |
-| research/validation/option_ladder_prices_probe.md | `python -m pipelines.build_report` |
-| research/validation/option_hedge_structures_probe.md | `python -m research.validation.option_hedge_structures_probe --publish` |
-| research/validation/option_moneyness_optimisation.md | `python -m pipelines.option_grid_sweep --publish-only` |
+| research/put_option_hedging/option_ladder_prices_probe.md | `python -m pipelines.build_report` |
+| research/put_option_hedging/option_hedge_structures_probe.md | `python -m research.put_option_hedging.option_hedge_structures_probe --publish` |
+| research/put_option_hedging/option_moneyness_optimisation.md | `python -m pipelines.option_grid_sweep --publish-only` |
 
 ## Evidence log
 
 | Date | Source | What it showed |
 |---|---|---|
+| 2026-12-07 | Direct instruction about the console/accounting docs | One source line per paragraph applies to internal Markdown too; no fixed-width hard wrapping, unnecessary paragraph breaks or extra blank lines |
 | 2026-10-19 | Corrections in session | Action-title headings; a sentence of context before each figure; "we previously established" openers; capitalised chart and axis titles |
 | 2026-10-24 | Retitle request | "What this establishes, and what it does not" replaced by a full action title |
 | 2026-11-12 | Hand edit, research/site/portfolio_manager_hub.md (in 8ab7f78) | Formal project description; "guardrails", "conviction", "risk impact across the wider portfolio"; verb-led card blurb; question folded into a sentence |
-| 2026-11-12 | Hand edit, research/validation/option_moneyness_optimisation.md (316f5a8) | Impersonal subjects replace "we"; "For instance,", "Furthermore,"; "demonstrated", "served to exhibit", "evidenced"; hedged modal "could contribute"; no em dashes; unwrapped paragraphs |
+| 2026-11-12 | Hand edit, research/put_option_hedging/option_moneyness_optimisation.md (316f5a8) | Impersonal subjects replace "we"; "For instance,", "Furthermore,"; "demonstrated", "served to exhibit", "evidenced"; hedged modal "could contribute"; no em dashes; unwrapped paragraphs |
 | 2026-11-12 | Hand edit, research/site/put_hedging_hub.md (uncommitted at time of reading), plus direct instruction | Card blurbs in first person narrating a progression ("Foundationally, I construct...", "Extending this idea further, I then..."); terse fragment list rejected as "too direct, no context"; findings teasers and bare questions removed; no full capitals in body text; "REAL" dropped from Data lines |
-| 2026-11-12 | Hand edits (uncommitted), research/validation/option_moneyness_optimisation.md and research/site/portfolio_manager_hub.md | Superlatives toned down ("matters to a significant degree", "valid measurement"); plain-language asides for parameters ("corresponding approximately to 1 quarter"); "e.g." lists in parentheses; rationale versus diversification alone; "historic levels and implied volatility" again replaces "real" |
+| 2026-11-12 | Hand edits (uncommitted), research/put_option_hedging/option_moneyness_optimisation.md and research/site/portfolio_manager_hub.md | Superlatives toned down ("matters to a significant degree", "valid measurement"); plain-language asides for parameters ("corresponding approximately to 1 quarter"); "e.g." lists in parentheses; rationale versus diversification alone; "historic levels and implied volatility" again replaces "real" |
 | 2026-11-12 | Direct instruction | "Replace we with I" across the write-ups, figure lead-ins included |
+| 2026-12-05 | Hand edit, README.md (1c4ed90) | "I seek to find structural hedges (e.g. put options) that can ballast a portfolio"; rationale hedged with "To the extent that ... may be insufficient"; "themes that complement each other"; "individual and portfolio-level risk" |
+| 2026-12-05 | Direct instruction, README.md | Meta sentence ("the distinction between them is the first thing to understand") rejected as "AI slop"; concise yet insightful over detail that adds nothing; Title Case table headers and row labels; "Where to start"; style applies to the README |

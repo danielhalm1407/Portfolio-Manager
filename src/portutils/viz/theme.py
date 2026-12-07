@@ -6,7 +6,7 @@ WHY THIS MODULE EXISTS
 "Off-white" was spelled four different ways (`#f2f5fa`, `#e0e0e0`, `#ffffff`, the CSS keyword
 `white`) across `dash_timeseries_app.py`, `panel.py` and the pipelines, and the semantic palettes
 (which colour is KMLM, which is the `mix` book) lived in `pipelines/rebalance_study.py` — a
-PIPELINE owning a definition that `research/rebalance_realisation.py` then reached back into.
+PIPELINE owning a definition that `research/rebalancing/rebalance_realisation.py` then reached back into.
 One import-light module fixes both: anything can ask for a colour without pulling in the
 1,700-line Dash app, and there is one place to change when the palette changes.
 
@@ -67,9 +67,9 @@ HOVER_BG = "white"
 # Book colours, fixed so every figure in a study is mutually consistent: the same book is the same
 # colour whether you are looking at equity, P&L split or weights.
 BOOK_COLOURS = {
-    "drift": "#8b949e",        # grey — the do-nothing baseline
-    "mix": "#1f77b4",          # steel blue — the rebalanced book
-    "mix+overlay": "#d62728",  # crimson — the discretionary overlay on top
+    "buy and hold": "#8b949e",                   # grey — the do-nothing baseline
+    "daily rebalance": "#1f77b4",                # steel blue — the rebalanced book
+    "daily rebalance + drawdown cut": "#d62728", # crimson — the discretionary overlay on top
 }
 
 # Ticker colours follow the hedge_sleeves.py scheme so charts read the same across the repo:
@@ -391,7 +391,7 @@ def apply_export_theme(fig, *, ink=INK, grid=GRID, paper=PAPER_BG, plot=PLOT_BG)
     Called immediately before ``write_html``. Applied to a completed figure rather than threaded
     through figure construction on purpose: the ``fig_*`` builders in
     ``pipelines/rebalance_study.py`` serve BOTH the pipeline (which saves HTML) and
-    ``research/rebalance_realisation.py`` (which shows the same figures inline). Theming at the
+    ``research/rebalancing/rebalance_realisation.py`` (which shows the same figures inline). Theming at the
     point of export means one implementation serves both, with no ``theme=`` argument to thread
     through five signatures and no change to what the interactive window sees.
 
@@ -431,7 +431,7 @@ def apply_export_theme(fig, *, ink=INK, grid=GRID, paper=PAPER_BG, plot=PLOT_BG)
 # records.
 #
 # These live HERE rather than in either pipeline because BOTH produce pages off the same palette:
-# `pipelines/option_probe_figures.write_index` and `research/validation/option_hedge_structures_probe`'s
+# `pipelines/option_probe_figures.write_index` and `research/put_option_hedging/option_hedge_structures_probe`'s
 # GFC index. Two copies of "what colour is the page" is two things to forget to change.
 # ============================================================================
 

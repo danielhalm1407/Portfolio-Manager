@@ -15,7 +15,7 @@ every signature.
 THE STACKED PANEL IS THE SAME SHAPE AS THE HEDGE-STRUCTURES PROBE'S, ON PURPOSE
 -------------------------------------------------------------------------------
 ``fig_moneyness_stack`` below draws the same three panels as
-``research/validation/option_hedge_structures_probe.fig_ladder``: equity against the market with
+``research/put_option_hedging/option_hedge_structures_probe.fig_ladder``: equity against the market with
 every fill marked, the long leg's value as a multiple of the premium paid, and implied vol with
 the re-entry gate and the FLAT stretches. That layout answers the four questions a reader asks
 in the order they ask them, and a second layout for the same questions would make two published
@@ -277,7 +277,9 @@ def moneyness_styles(labels):
 
 # Default visibility per event category on the 2026 figures. Categories not listed here start
 # hidden (legend click to show), so a figure opens on the events that frame the window.
-EVENT_DEFAULT_VISIBLE = ("War and diplomacy", "Data notes")
+# "AI and markets" added 2026-12-06 (13-04): the window now runs through the AI sell-off, which
+# frames the year's deeper drawdown, so its events open visible like the war's.
+EVENT_DEFAULT_VISIBLE = ("War and diplomacy", "AI and markets", "Data notes")
 # One line style per category, so categories are told apart without a legend lookup.
 EVENT_STYLE = {
     "War and diplomacy": dict(color=theme.INK, dash="dash"),
@@ -285,6 +287,13 @@ EVENT_STYLE = {
     "Shipping and freight": dict(color=theme.CATEGORICAL[2], dash="dot"),
     "Fuel prices": dict(color=theme.CATEGORICAL[4], dash="dot"),
     "Data notes": dict(color=theme.MUTED, dash="dashdot"),
+    # 2026-12-06 (13-04): the autumn events. AI and markets in a light yellow-orange (user request,
+    # 2026-12-06): the first choice, CATEGORICAL[1] orange, is also the 0.90x put's colour on the
+    # strike ramp and read as part of the hedge lines. #ffd166 sits lighter and yellower than every
+    # ramp stop (the brightest, 0.70x, is #f5c22a) and is dashed, where the put lines are solid.
+    # Monetary policy dotted like the other context categories.
+    "AI and markets": dict(color="#ffd166", dash="dash"),
+    "Monetary policy": dict(color=theme.CATEGORICAL[5], dash="dot"),
 }
 
 
@@ -341,7 +350,9 @@ def add_event_lines(fig, events, visible=EVENT_DEFAULT_VISIBLE):
         shown.add(cat)
         fig.add_trace(go.Scatter(
             x=[when], y=[y_at], mode="markers+text", text=[ev["label"]],
-            textposition="top center", textfont=dict(size=9, color=style["color"]),
+            # Label text always white (user request, 2026-12-06): in the category's colour it clashed
+            # with the orange put lines; the line and marker still carry the category colour.
+            textposition="top center", textfont=dict(size=9, color="#ffffff"),
             marker=dict(color=style["color"], symbol="triangle-down", size=8),
             name=ev["label"], legendgroup=group, showlegend=False, visible=vis,
             # Wrapped for the hover box, which does not wrap on its own.

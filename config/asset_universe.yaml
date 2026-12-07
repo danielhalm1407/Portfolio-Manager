@@ -214,11 +214,11 @@ portfolios:
     SPY: 0.50
     QQQ: 0.50
 
-  # The capital-efficient book from research/hedge_sleeves/hedge_sleeves.py. Gross ~1.8.
+  # The capital-efficient book from research/themes/hedge_sleeves.py. Gross ~1.6.
   hedge_sleeves:
     ACWX: 0.30
     FTXL: 0.30
-    KMLM: 0.50
+    KMLM: 0.30
     MNA: 0.20
     RNR: 0.10
     JPM: 0.10

@@ -14,6 +14,11 @@ That environment is the one with `portutils` installed plus `pytest`.
 | file | tests | pins |
 |---|---|---|
 | [`test_rebalance_live.py`](test_rebalance_live.py) | 86 | the live rebalancer's decision logic: order sizing, the guards, currency conversion, order acknowledgement, verdicts, and the safety properties of the cell scripts |
+| [`test_run_records.py`](test_run_records.py) | 7 | the saved record set equals the ledger cell for cell, and the fills rebuild it (10-07) |
+| [`test_money_weighted.py`](test_money_weighted.py) | 7 | money-weighted (Modified Dietz), gross and time-weighted returns and their additive leg contributions (10-07) |
+| [`test_targets.py`](test_targets.py) | 10 | the target book: pie x 0.95, premium budget, quarterly rolls, open + 1h timing, once-a-day reconcile, edits that stick for the day (10-08) |
+| [`test_order_log.py`](test_order_log.py) | 5 | the paper order log: append-only history, idempotent replays, never moving a filled order backwards (10-08) |
+| [`test_order_edits.py`](test_order_edits.py) | 6 | the suggested-orders editor: remaining-weight line, watch-list adds, changed rows (10-09) |
 | [`test_ibkr_sync.py`](test_ibkr_sync.py) | 18 | the broker→book bridge and the policy-anchored backcast |
 | [`test_book.py`](test_book.py) | 12 | the average-cost accounting rules in `portutils.portfolio.book` |
 | [`test_simulator.py`](test_simulator.py) | 5 | the rules + simulator that answer the hedge-sleeve question |
@@ -22,19 +27,15 @@ That environment is the one with `portutils` installed plus `pytest`.
 
 ## The ones that are not really unit tests
 
-Three assertions in `test_rebalance_live.py` read the *source* of the cell scripts rather than
+Two assertions in `test_rebalance_live.py` read the *source* of the cell scripts rather than
 calling anything. They exist because the failure they prevent is not a wrong number, it is a real
 order:
 
-- **the committed debug script is disarmed** — `ARM_LIVE = False` in the file as committed;
-- **the live submit is gated** — an `assert ARM_LIVE` precedes it, so "Run All" stops rather than
-  trading, and no `dry_run=False` call appears above that gate;
+- **the debug script checks the account before sending** — `live.check_account_allowed` runs
+  after connecting and again at the top of cell 11, and no `dry_run=False` call appears above
+  that second check (paper trades freely; a real account needs approval in config);
 - **no module under `src/` imports the cell scripts** — importing one transmits its module-level
   orders.
-
-> **Expect one failure while you are working live.** Arming the debug harness (`ARM_LIVE = True`)
-> makes `test_debug_cell_script_is_disarmed_and_gated` fail *by design*. It is a reminder that the
-> file is armed, not a broken test. Set it back to `False` when you are done and the suite is green.
 
 ## Writing new ones
 

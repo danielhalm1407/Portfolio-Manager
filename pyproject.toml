@@ -14,6 +14,9 @@ dependencies = [
     "dash",
     "plotly",
     "gunicorn",
+    # Finds and stops the local console process by the port it listens on
+    # (app/stop_console.py, app/start_console.py). Declared, not relied on transitively.
+    "psutil",
     "playwright",
     "scikit-learn",
     # Markdown -> HTML for the static report page (pipelines/build_report.py, plan 10-01).

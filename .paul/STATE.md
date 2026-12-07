@@ -21,11 +21,123 @@ rules into the order ledger). Phase 4 — reopened 2026-08-03 for plan 04-05 (ex
 
 ## Current Position
 
+**2026-12-07 dashboard controls follow-up (direct user request):** Right-hand row menus now
+follow the left-hand chart mode. P&L offers Realised / Unrealised / Both presets and a shared
+Stacked / Compare lines presentation, retained in the existing pop-out sync state. Selecting a
+part reveals hidden members; reference instruments offer price comparison. Menus have viewport
+placement, Escape/outside-click dismissal and keyboard focus styling. 52 console tests pass;
+callback checks cover component presets and stale events after mode changes. Browser verification
+confirmed the P&L menu changes actual traces; isolated browser checks passed for Escape/outside
+dismissal after fixing fixed-position visibility detection. Work remains
+uncommitted; existing PAUL checkpoints remain open. The personal chart still uses the weight-path
+P&L split described in the handoff; this change does not replace its accounting source.
+
+**2026-12-07 10-07 amended at its checkpoint (spec change, user):** bases renamed (Return on start value / Money-weighted / Time-weighted), DEFAULT = return on start value with a "Money put in" band and "Change in value" line (ledger books), "P&L £" unit, selector shown for model books (bases coincide: HS low KMLM 24.47% on all three), time-weighted empty-book floor (the -100% from 6 Jun 2025 is gone: TWR from Jan 2025 now +47.9%), and `outputs/` moved to `data/outputs/` (gitignored; code, READMEs, CLAUDE.md updated). Docs rewritten around the copper example. 443 tests pass. Amendments recorded in the 10-07 plan's <amendments> block.
+
+**2026-12-07 plans 10-08 and 10-09 APPLIED, both at their human-verify checkpoints (with 10-07's):** full suite 439 passed. LIVE on paper DUP102412 (NetLiq ~GBP 1.02M): 40 orders working for the open of 8 Dec 2026: 35 pie buys at pie x 0.95, CLOSE of BARC / HSBA / CSPX / LNG (not in the pie), QQQ 20270319 P545 x6 (premium budget); London lines active 09:00 London, Xetra 10:00 Frankfurt, US 10:30 New York. Execute now tested live (NUCG 0.5% / URNM 0.45%: scheduled orders cancelled, sent at once). SPY and SMH puts are SKIPPED because the 12-02 test limit orders (client 142, orderIds 1 and 2) are still working; cancel them (`python src/pipelines/cancel_orders.py`) and the next run buys those legs. Deviations (for UNIFY): 10-08 (1) contract map in machine-written `config/contract_map.yaml`, merged into contract_overrides, not hand-written into settings.yaml; (2) 15 London lines are quoted in pence: `priceMagnifier` recorded and applied in `read_account`, plus a by-conId price fallback for 4 lines IBKR would not price by symbol; (3) goodAfterTime sent in UTC (`YYYYMMDD-HH:MM:SS`): IBKR rejected 'Europe/Berlin' and 'America/New_York'; (4) `rebalance_live.main`'s account read moved verbatim into `read_account` (new `exclude_sec_types`), so both runs read the account identically; (5) the paper portfolio is built from one IBKR snapshot a day (IBKR's realised), not a fill replay; (6) daily trigger is a console thread (start-up + 18:00 London), no Windows scheduled task; (7) `updatePortfolio` / `execDetails` now store option identity fields; (8) paper folder gitignored. 10-09 (1) built in the same pass as 10-08 Task 3, callbacks in `app/components/orders_panel.py`; (2) "watch-list tickers" = the theme map the list draws from; (3) Execute now also needs 100%; (4) edits stick for the day (`outputs/live/edits_<date>.json`), else the 18:00 run would undo them; (5) fixed a 10-07 bug: `dcc.RadioItems` takes no `title`, which made the console page fail to build.
+
+**2026-12-07 plan 10-09 created; 10-08 revised (auto-send):** 10-08 now submits automatically to paper TWS when reachable (market orders active one hour after each market's open via good-after-time; once per day; contract map for the 35 pie tickers). [10-09-PLAN.md](phases/10-deployment-web-app/10-09-PLAN.md) adds Edit / cancel / add-from-watch-list / Execute now with a remaining-weight line. Both await approval.
+
+**2026-12-07 plan 10-08 created, awaiting two decisions:** [10-08-PLAN.md](phases/10-deployment-web-app/10-08-PLAN.md) — real suggested orders for the T212-pie target book plus a 5% quarterly put hedge (1% SPY, 2% QQQ, 2% SMH at the strike nearest 0.85 x spot), rebalanced daily, and an append-only paper-account order log shown as "Paper portfolio". Decisions 2026-12-07: (1) pie targets: received in full from the user's Trading 212 screenshots (35 holdings, 100%), recorded in the 10-08 plan; (2) hedge sizing: PREMIUM BUDGET, 5% a year (1.25% a quarter) split 1/2/2 across SPY/QQQ/SMH puts, spent at each quarterly roll and held to the next; the 95% equity sleeve rebalanced daily.
+
+**2026-12-07 plan 10-07 APPLIED, at the human-verify checkpoint (Task 3b):** Tasks 1, 2, 3 and 4 done; full suite 416 passed (was 395; +7 run records, +7 money-weighted, +3 console, +1 broker-ledger assertion). Built: `portfolio/run_records.py` + `pipelines/save_run_records.py` (rebalance_study now writes `outputs/runs/<portfolio>/<book>/`; parity with the state CSV checked on spy_kmlm); `analysis/money_weighted.py`; personal chart P&L and returns from its ledger with a Money-wtd / Gross / Time-wtd selector. Personal 2 Jan-4 Dec 2026: Modified Dietz 15.05%, exact MWRR 15.18%, gross 12.50%, TWR 15.21%. Deviations (for UNIFY): (1) model books keep `pnl_split` and TWR, because a constant mix's weight changes are its trades and it has no flows; running the simulator inside the console was not needed; (2) the personal rebuild keeps its own writers and gains `run.json` + a `Net flow (GBP)` column instead of calling `save()`, so no file changes content; the console falls back to summing fills.csv until the next rebuild; (3) the basis is not stored in saved views (opens on Money-weighted); (4) Task 4 (docs) done before the checkpoint so one review covers both; (5) `analysis/__init__.py` untouched (it exports nothing); (6) the realised/unrealised % under Time-weighted divides by the Dietz denominator, since TWR has no per-day denominator of its own. Data note: the personal book drops to £0 on 6 Jun 2025 with no sale flow (the zero-proceeds VWESQ disposal), so `twr_path` treats bars after a near-empty book as flat.
+
+**2026-12-07 plan 10-07 created, awaiting approval:** [10-07-PLAN.md](phases/10-deployment-web-app/10-07-PLAN.md) — one saved record set for every simulated or imported run (orders.json, fills.csv, totals.csv, per-measure day x symbol CSVs, run.json), console realised/unrealised from real fills, and money-weighted returns as the default % basis (Gross and Time-weighted selectable). Design written up first in [orders_fills_and_book.md](../src/portutils/portfolio/orders_fills_and_book.md) section 6 and [returns_and_attribution.md](../src/portutils/analysis/returns_and_attribution.md). Loop: PLAN done, APPLY not started. Next: review and approve, then `/paul:apply .paul/phases/10-deployment-web-app/10-07-PLAN.md`.
+
+**2026-12-07 portfolio navigation and accounting docs:** completed the orders-ledger-docs handoff under direct user instruction. Start at [app/app.md](../app/app.md), which now has a personal-portfolio overview, links to raw and processed data, and a clear account of working, unfinished and optional features. The detailed [accounting guide](../src/portutils/portfolio/orders_fills_and_book.md) explains both ledger layouts and is linked from the portfolio and orders READMEs. Trade markers are already implemented; the personal realised/unrealised chart still uses the weight-path split, while the watch list uses actual book P&L. Documentation only; existing plan checkpoints remain open.
+
+**2026-12-06 console follow-up:** Personal transaction imports and the GBP cash-invested view
+implemented under direct user instruction (scope clarified to invested amounts since Jan 2025).
+Chart Expand/Restore and the horizontal chart/orders divider added. Actual trade markers and
+P&L remain planning only: `phases/10-deployment-web-app/10-06-PLAN.md`.
+Existing 10-02.1/.2 checkpoints are not implicitly approved by this work. See the continuation
+in `HANDOFF-2026-12-06-console-views-portfolios.md` for files, verification and data limitations.
+
 Milestone: v0.4 Does hedging actually work? (added 2026-08-24) — v0.2 still in progress alongside
 Phase: 13 (Walk-forward validation harness) — 13-01 COMPLETE 2026-09-26, loop CLOSED
 (SUMMARY: `13-01-SUMMARY.md`). 13-01.1 complete (2026-09-20). 13-02 planned, not yet applied, so
 Phase 13 is 2 of 3+ and NOT transitioned. Phase 11's 11-01, Phase 10's 10-01 and Phase 16's
 16-02/16-03 also complete.
+**Plan: 10-02 COMPLETE 2026-12-06, loop CLOSED** (SUMMARY: `10-02-SUMMARY.md`) — the local
+portfolio console front end (`python app/main.py`, 127.0.0.1:8050). **10-02.1** (saved views,
+Compare mode, ✓/+ markers, symbol focus) and **10-02.2** (portfolio library, ⚙ Strategy panel,
+counterfactuals, `drift_weights`) APPLIED 2026-12-06, both at their human-verify checkpoint.
+Handoff: `.paul/HANDOFF-2026-12-06-console-views-portfolios.md`.
+**Plan: 13-04 APPLY 2026-12-06, at the human-verify checkpoint** — Tasks 0, 1, 2, 3 done: caches
+extended append-only to 2026-12-04 with SMH (old rows verified unchanged); optimisation page's 2026
+section now runs to 4 Dec with SMH and AI-sell-off/Fed events (user chose one window; SMH reopens on
+its own-vol 70th percentile, user's choice); `research/validation/` -> `research/put_option_hedging/`,
+`hedge_sleeves.py` -> `research/themes/`, write-up folder named once in `pipelines/site_paths.py`, all
+four published sections rebuilt (only links/date changed outside the 2026 section); comparison script
+`research/put_option_hedging/synthetic_vs_listed_put_prices.py` runs end to end. KEY FINDING: the
+synthetic puts OVER-react in a spike (30-day ATM IV fed to 3-6 month puts, term premium added on
+top, while real term structure inverts): SMH 500P real +188% vs synthetic +335%, 30 Oct-20 Nov.
+Suite 360 passed, 1 known failure. Next: user runs the script (checkpoint), then UNIFY.
+Previously: 13-04 created 2026-12-06 — synthetic vs listed put prices (SPY, QQQ,
+SMH) cell script, plus folder moves: `research/validation/` -> `research/put_option_hedging/`,
+`research/hedge_sleeves/hedge_sleeves.py` -> `research/themes/hedge_sleeves.py`. NOTE for the 10-02
+session: 13-04 Task 1 changes the hedge_sleeves path string in 10-02-PLAN.md and in `app/` comments.
+**Plan: 10-05 APPLIED IN PART 2026-12-06 (user request: "see how a put hedge can contribute when
+everything else doesn't"), at the human-verify checkpoint.** Built: `portutils/console/hedge.py`
+(`run_overlay`, `hedge_band`) over 13-04's `strategies/hedge_overlay.put_hedge_overlay`; a gold
+"<U> puts (budget, synthetic)" band in `sleeve_figure` (stack and lines), the book total line =
+hedged book, the unhedged total dashed; chart row "Put hedge: Off / SPY / QQQ / SMH puts, budget
+2/5/10% a year", default Off; headline "net % of book · premium paid %". Programme runs from
+2024-01-02 (warm-up), band rescaled by programme equity at the window start. Tests:
+`tests/test_console_hedge.py` (5). DEVIATIONS from the plan: no `config/hedge_book.yaml`, no
+multi-leg split, no real listed-put marks and no per-leg driver breakdown (AC-2 real-over-synthetic,
+AC-4 not done); marks are synthetic only and labelled so. Same session: finished Codex's watch-list
+work (data-column minimum widths so values are not cut, symbol column squeezes first to 190px,
+then horizontal scroll). Suite 377 passed, 1 known failure. Later the same day (user request): chart
+controls compacted into one wrapping, smaller-text container that folds away from a "Controls ▴/▾"
+button in the chart head (localStorage); the series chip box is hidden (`chart-series` kept as
+state, driven by the watch list's ✓/+ markers; the plot legend toggles series). Then: the hedge
+is part of a View (`hedge`, `hedge_budget`; old views open unhedged), and three protected built-in
+views "hedge_sleeves with SPY / QQQ / SMH put hedge" (range All) sit after the default in the view
+menu, labelled "(built-in)"; the hedge selector's localStorage persistence was removed (the view
+owns it). 41 console tests pass.
+**2026-12-07 (user request, no plan file):** new chart mode "Realised / unrealised" (`pnl`):
+`portutils/console/pnl_split.realised_unrealised` books the weight path's implied rebalancing
+trades at average cost (realised + unrealised = each leg's contribution, tested to 1e-9); per leg a
+solid realised band stacked first, a hatched unrealised band outside it, a solid "Realised total"
+and dashed "Realised + unrealised" line. Watch-list Realised / Unrealised columns for model books now
+come from the same split (were always $0). Watch-list ✓ on a held ticker hides THAT ticker (new
+`hidden` store, saved in views) instead of its whole theme; theme ✓ hides / shows all its tickers;
+"Collapse all / Expand all" button; row dots use the chart's per-ticker shades (`chart.leg_shades`).
+Put hedge controls moved into the ⚙ strategy panel. Console start/stop scripts and Start-menu /
+desktop shortcuts: `app/start_console.py`, `app/stop_console.py`, `app/install_shortcuts.py`.
+Tests: `tests/test_console_pnl.py` (7). Suite 386 passed, 1 known failure.
+Later 2026-12-07 (user request): Expand opens a LIVE `/chart` page (same layout, chart panel only,
+opened on the live state passed as base64 `?state=`; `popout_layout` in pages/portfolio.py);
+"Legend ▴/▾" switch (`legend-on`, localStorage); pnl legend one entry per leg; chart fonts 10/11
+and Title Case axis titles; R / U switches on held watch-list rows and theme rows in pnl mode
+(`pnl-hide`, not saved in views or passed to the pop-out); round dots; source / notional /
+Refresh folded into the nav line; nav links styled as tabs with the open one marked.
+`assets/chart_window.html/.js` (the old snapshot pop-out) are now unused. 49 console tests pass.
+Then: LIVE two-way link dashboard <-> pop-out (`assets/console_sync.js` + localStorage `sync` Store
++ `_apply_sync`; view-name carries a `sync` flag so `_load_view` does not reload the saved view;
+3 s settle window absorbs intermediate states); row ⋮ menus (On chart / Realised / Unrealised) on
+held rows and theme rows in every mode (part chips switch to pnl); pnl legend grouped per leg
+(title toggles leg, items toggle parts, halves paired by meta in JS — legend click NOT yet
+hand-verified); Held only / Broker history only moved into ☰; GBP chart annotation removed;
+chart markers now computed from the full theme map (were wrong under "Broker history only").
+**2026-12-07 personal history from inception (user request):** 2022-24 exports added; import now
+1,149 executions / 161 tickers from 2022-08-31, no opening gaps (USD deposits kept in their own
+column). Yahoo cache extended to 2022-08 (158/161; AIRC, ATVI, VWESQ delisted, ATKR one bar ->
+marked at own fills, labelled). Splits missing from the export added from Yahoo where held (DECK
+6:1, SMCI 10:1, PGY 1:12; each confirmed by later sale units). Prices IBKR-first (repo TWS pulls,
+same plain US listing, <1% agreement: AMZN/GOOGL/JPM/META/MSFT), Yahoo for gaps, source per price in
+`price_sources.csv`. New `portutils/console/broker_ledger.py`: orders.json (Order.to_dict per
+execution, unknowns null), fills.csv, Book-replayed GBP average-cost book_ledger / realised /
+unrealised / avg cost (MV reconciles to valuation every day). Personal watch list shows ledger
+realised/unrealised (whole history +£3,494 / −£542). `app/app.md` documents storage, the
+weights -> contributions chain, hedges, orders. Suite 391 passed, 1 known failure.
+**Plan: 12-02 COMPLETE 2026-12-06, loop CLOSED** (SUMMARY: `12-02-SUMMARY.md`) — real option
+contracts at IBKR (`contract()` option fields, `get_option_chain`, `get_contract_details`,
+`resolve_contract`, `tickOptionComputation`, live probe). SPY/SMH/SPX puts resolved on paper, and
+`orders/paper_put_order.py` placed BUY 1 LMT DAY near-the-money SPY and SMH puts on paper
+(PreSubmitted). ES/NQ deferred (CME lookups get no reply on the paper account). Phase 12 NOT
+transitioned: 12-01 has no SUMMARY (superseded into 16-02/16-03).
 Plan: 16-02 and 16-03 created 2026-09-19, awaiting approval (16-03 depends on 16-02). Option
 instruments, then the three option rules run through PortfolioSimulator via an additive
 synthetic-marks hook, shown over the probe's SPY window. Needs no Phase 11 data (v1 surface).
@@ -126,6 +238,18 @@ Progress:
 
 Current loop state:
 ```
+PLAN ──▶ APPLY ──▶ UNIFY
+  ✓        ◐        ○     [10-02 loop CLOSED 2026-12-06 (10-02-SUMMARY.md). 10-02.1 and 10-02.2
+                            approved; APPLY tasks done 2026-12-06, both at their human-verify
+                            checkpoint. 13-04 and 10-05 plans awaiting approval — NOTE 10-05
+                            also edits app/console_data.py and app/pages/portfolio.py, so it
+                            must be applied on top of 10-02.1/.2, not alongside]
+
+12-02 loop:
+PLAN ──▶ APPLY ──▶ UNIFY
+  ✓        ✓        ✓     [12-02 loop CLOSED 2026-12-06 — SUMMARY: 12-02-SUMMARY.md]
+
+Previous loop:
 PLAN ──▶ APPLY ──▶ UNIFY
   ✓        ✓        ✓     [13-01 loop CLOSED 2026-09-26 — SUMMARY: 13-01-SUMMARY.md. 13-01.1
                             loop CLOSED 2026-09-20. Phase 13 NOT transitioned: 13-02 planned
@@ -278,7 +402,32 @@ shipped, not as evidence the loop was followed.
 
 ## Session Continuity
 
-Last session: 2026-09-26
+Last session: 2026-12-07 (evening)
+Stopped at: 10-07 (amended), 10-08 and 10-09 APPLIED, all three at their human-verify checkpoints; 40 paper orders working for the 8 Dec open; 443 tests pass; nothing committed.
+Next action: user reviews in the browser (`python app/main.py`) -> "approved" -> `/paul:unify` 10-07, 10-08, 10-09. Decide whether to cancel the 12-02 SPY/SMH test limit orders (they block those hedge legs). Run `paper_order_log.py` on 8 Dec to capture fills.
+Resume file: .paul/HANDOFF-2026-12-07-returns-paper-rebalance.md
+Resume context:
+- Default return view = return on start value with "Money put in" band; MWRR / TWR selectable for every book; TWR empty-book floor fixes the -100% from 6 Jun 2025
+- All generated data now under data/outputs/ (gitignored); paper log under data/processed/saved_portfolios/paper/
+- Daily paper rebalance starts with the console (start-up + 18:00 London); edits stick for the day
+
+Earlier session:
+Last session: 2026-12-06 (evening)
+Stopped at: 10-02 CLOSED; 10-02.1 + 10-02.2 applied and waiting at their human-verify checkpoint.
+Handoff: `.paul/HANDOFF-2026-12-06-console-views-portfolios.md`.
+Next action: user verifies the console → "approved" → UNIFY 10-02.1 and 10-02.2. Then load the
+personal portfolio as a weight-path file. Then 13-04, then 10-05 (10-05 edits console_data.py and
+portfolio.py — apply it on top of 10-02.1/.2).
+Earlier the same day: 12-02 APPLY + UNIFY closed (SUMMARY: `.paul/phases/12-option-overlay/12-02-SUMMARY.md`).
+12-02 follow-ups for 10-03: strike floor ~80% of spot + liquidity ranking, "first expiry >= 90 days"
+rule, ES/NQ futures permission check, retry partial-spec lookup on a weekday.
+Resume file: .paul/HANDOFF-2026-12-06-console-views-portfolios.md
+Same session, outside the loop (2026-12-05/06): README restructured and RESEARCH.md added; top-level
+`models/` removed (conventions moved to `src/portutils/analysis/README.md`); `sandbox/ibkr_conn.py`
+untracked; Phase 10 Track B re-scoped into 10-02/10-03/10-04 (local Dash console); 12-02 added to
+the roadmap. All uncommitted at time of writing.
+
+Previous session: 2026-09-26
 Stopped at: **13-01 loop CLOSED.** SUMMARY: `.paul/phases/13-walk-forward-validation/13-01-SUMMARY.md`.
 Everything Task 4 (publishing) needed is done except step 6 (following a handful of stale doc/
 cell-comment mentions of the old `docs/figures/` path — cosmetic, non-gating). Full suite 227
@@ -350,3 +499,7 @@ Resume context:
 
 ---
 *STATE.md — Updated after every significant action*
+
+2026-12-06 continuation: cash-only personal view superseded by actual 772-execution purchased-holdings replay (87 current positions). Forty focused tests pass; chart/trades browser check passes. ALAG stale since 11 November explicitly labelled. See handoff correction for scope, cache and restart details. 10-06 JSON/markers/P&L remains planned; prior human checkpoints remain open.
+
+2026-12-06 watchlist correction: consistent themed watchlist restored across portfolios; held-only filter and full personal theme mappings added; fixed income brown; compact dark dropdowns. 42 tests and browser check passed. No prior human verification checkpoint approved.

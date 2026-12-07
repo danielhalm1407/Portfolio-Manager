@@ -4,12 +4,13 @@
 A thematic-fundamental research engine that converts qualitative market narratives into portfolio tilts, then feeds those tilts into a disciplined allocator. Extension: structural commodity sleeve focused on gas/power/electrification value chain.
 
 ## Key conventions
+- When creating or editing any Markdown file, read and apply the shared [markdown-formatting skill](.claude/skills/markdown-formatting/SKILL.md). It defines source layout independently of language or published-writing style and applies to internal docs, plans, handoffs, skills and READMEs too.
 - Library code (importable, no side effects) lives in `src/portutils/`
 - Runnable workflow scripts live in `src/pipelines/`
 - Secrets go in `.env` (never committed), non-secret config in `config/`
 - `data/raw/` is append-only — transformations happen in code and land in `data/processed/`
-- `research/` is human-readable narrative; `models/` is executable logic
-- `notebooks/` are for thinking; `outputs/` are for decisions
+- `research/` is human-readable narrative; executable modelling logic lives in `src/portutils/` (`analysis/`, or `strategies/` when it decides positions)
+- `notebooks/` are for thinking; `data/outputs/` are for decisions
 
 ## Key approach flags
 - Before editing any file, read it first. Before modifying a  │
@@ -48,7 +49,7 @@ A thematic-fundamental research engine that converts qualitative market narrativ
   (and deleting the auto-named one) is still a manual step.
 
 ## Published writing
-- Any prose that ends up on the published site (`research/site/*.md`, `research/validation/*.md`,
+- Any prose that ends up on the published site (`research/site/*.md`, `research/put_option_hedging/*.md`, the repo `README.md`,
   page titles, headings, blurbs, figure lead-ins) is written in the user's own voice: load the
   `publish-writing-style` skill first. Its guide is `.claude/skills/publish-writing-style/STYLE.md`.
 - The user protects hand edits with git commits. When their own changes to those files appear

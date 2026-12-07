@@ -1,0 +1,8 @@
+# MACHINE-WRITTEN by the portfolio console (app/console_data.py) whenever a ticker
+# is re-themed or a theme re-coloured from the page. Laid over config/themes.yaml.
+# Delete this file to return every ticker and colour to its default.
+colours: {}
+tickers:
+  AGNC:
+    sub_theme: ''
+    theme: Diversifiers

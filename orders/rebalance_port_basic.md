@@ -40,7 +40,7 @@ Kept as the record of the original manual workflow, and as a worked example of p
 | run style | cell by cell, interactive | `python …` with CLI flags |
 | live switch | `dry_run=` argument in the call | `--live` / `--dry-run` / config default |
 | guards | dry-run default only | + paper assert, max order value, audit trail |
-| audit trail | none | `outputs/live/orders_<timestamp>.csv` |
+| audit trail | none | `data/outputs/live/orders_<timestamp>.csv` |
 
 Use this one for an ad-hoc rebalance to weights you have decided yourself. Use `rebalance_live.py` to run the studied policy.
 

@@ -44,6 +44,23 @@ if _universe_path.exists():
 else:
     ASSET_UNIVERSE = {}
 
+# --- Console theme taxonomy (from config/themes.yaml) ---
+# Ticker -> (theme, sub_theme) for the local portfolio console (plan 10-02). A separate axis
+# from the universe's `sleeve`, kept in its own file so re-theming a ticker in the console
+# cannot move a number in an attribution study. Loaded with the same tolerant pattern.
+_themes_path = PROJECT_ROOT / "config" / "themes.yaml"
+if _themes_path.exists():
+    with open(_themes_path, encoding="utf-8") as f:
+        THEMES = yaml.safe_load(f) or {}
+else:
+    THEMES = {}
+
+# Machine-written overrides laid over THEMES["tickers"]. The console writes this file when a
+# ticker is re-themed from the page; themes.yaml itself is never rewritten, because a YAML
+# dump would strip its comments. Exposed as a path because the WRITER lives in app/ (side
+# effects stay out of portutils) while the reader below lives here.
+THEME_OVERRIDES_PATH = PROJECT_ROOT / "config" / "theme_overrides.yaml"
+
 
 def asset_meta(ticker):
     """Metadata dict for one ticker (name / role / sleeve / note), or {} if unknown.
@@ -82,3 +99,60 @@ def portfolio_weights(name):
             f"available: {sorted(portfolios)}"
         )
     return dict(portfolios[name])
+
+
+def theme_overrides():
+    """The console's machine-written theme overrides, or {} when none have been made.
+
+    Read FRESH on every call rather than cached at import like THEMES: the file changes while
+    the console is running (each re-theme rewrites it), and a stale copy would snap a dragged
+    row back to its old group on the next render. Keyed by ticker, each value a
+    {theme, sub_theme} dict — the same shape as THEMES["tickers"] entries, so the merge is a
+    plain overlay.
+    """
+    if not THEME_OVERRIDES_PATH.exists():
+        return {}
+    with open(THEME_OVERRIDES_PATH, encoding="utf-8") as f:
+        data = yaml.safe_load(f) or {}
+    # The file carries a `tickers:` block under a header comment; tolerate a bare map too, in
+    # case someone hand-edits it into the simpler shape.
+    return dict(data.get("tickers", data) or {})
+
+
+def theme_colour_overrides():
+    """Theme -> hex colour chosen from the console's 🎨 menu, or {} when none.
+
+    Stored in the same machine-written file as the ticker overrides, under `colours:`, so one
+    file holds every edit the page has made and deleting it resets the lot. Read fresh, for the
+    same reason as ``theme_overrides``.
+    """
+    if not THEME_OVERRIDES_PATH.exists():
+        return {}
+    with open(THEME_OVERRIDES_PATH, encoding="utf-8") as f:
+        data = yaml.safe_load(f) or {}
+    return dict(data.get("colours") or {})
+
+
+# --- Console views and portfolio library (plans 10-02.1 / 10-02.2) ---
+# Both machine-written by the console (the writers live in app/console_data.py); read here so
+# all config access stays in this module. Read fresh on each call, like theme_overrides, because
+# the console rewrites them while it runs.
+CONSOLE_VIEWS_PATH = PROJECT_ROOT / "config" / "console_views.yaml"
+CONSOLE_PORTFOLIOS_PATH = PROJECT_ROOT / "config" / "console_portfolios.yaml"
+
+
+def _read_yaml(path):
+    if not path.exists():
+        return {}
+    with open(path, encoding="utf-8") as f:
+        return yaml.safe_load(f) or {}
+
+
+def console_views():
+    """The saved chart views ({"views": [...]}), or {} when none have been saved."""
+    return _read_yaml(CONSOLE_VIEWS_PATH)
+
+
+def console_portfolios():
+    """The user's portfolio library ({"portfolios": {name: spec}}), or {}."""
+    return _read_yaml(CONSOLE_PORTFOLIOS_PATH)

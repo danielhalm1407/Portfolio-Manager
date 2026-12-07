@@ -30,7 +30,9 @@ That substitution is also applied to the frame handed to `book_from_portfolio`, 
 
 **Orders name a contract, not a ticker.** `submit_market_order` defaults to `STK/SMART/USD`; for a London line that is a different instrument or an outright rejection. Every held position's `conId` is in the account snapshot, so `contract_specs_from_portfolio` feeds it straight back into the order via `submit_rebalance_orders(..., contract_specs=...)`. The dry-run line prints the resolved contract, not just the currency — `DRY RUN: SELL 200 BARC [STK LSE GBP conId=776655]`.
 
-A target symbol that is **not held** has neither a `marketValue` nor a `conId`. Its mark comes from the last close via `get_equity_data`, which works for US-SMART lines; anything non-US and unheld is reported `SKIP no mark` and never priced by assumption.
+A target symbol that is **not held** has neither a `marketValue` nor a `conId`. Its mark comes from the last close via `get_equity_data`. On its own that works only for US-SMART lines; anything non-US and unheld with no contract is reported `SKIP no mark` and never priced by assumption.
+
+**The same pence trap, on the unheld path (plan 10-08).** The `marketValue` fix above only covers held lines, because the broker converts those. An unheld London target gets its contract from `config/contract_map.yaml` (written by [resolve_pie_contracts.py](resolve_pie_contracts.py)), and its last close then arrives raw in the quote unit: IGUS closed at 16568, which is GBP 165.68. The map records the contract's `priceMagnifier` as `price_magnifier` (100 for the 15 pie lines quoted in GBp), and `read_account` divides the close by it before applying the FX rate. Without that step the order would buy a hundredth of the intended units. `suggest_orders.price_missing` applies the same division when it re-asks by `conId` for lines whose by-symbol history request is refused (error 200, or 2188 for TRADES bars). `price_magnifier` is our own key, so it is stripped before a spec reaches `contract()`.
 
 ## Dry run vs live
 
@@ -51,10 +53,10 @@ Setting `enabled: true` in config means every subsequent run transmits with no f
 
 - The **full order table prints before anything is transmitted**, on every run: `symbol, conId, exchange, currency, quote_price, base_price, fx_ratio, current_qty, current_weight, target_weight, weight_diff, units, action, notional_base, status` — preceded by the account, NetLiq *and its currency*, and the guard settings in force.
 - A holding **outside the target is closed**, not ignored. Iterating only the target weights meant a position we no longer want could never be sold; `target_weight = 0` is an instruction. A close is exempt from `min_turnover` (it is a decision about the position's existence, not a drift correction) but **not** from `max_order_value`.
-- `require_paper` refuses account ids without IB's `DU` paper prefix. A real account additionally needs `--i-know-this-is-real`.
+- `require_paper` lets any paper account (IB's `DU` prefix) trade and refuses a real one unless this file is listed in `live_trading.real_account_files` in `config/settings.yaml`. It checks the configured id before connecting and the accounts TWS reports after, because orders go to whichever account TWS is logged into.
 - `max_order_value` **rejects** (does not clip) any single order above the ceiling. An order that large means something upstream is wrong — a bad tick, a stale NetLiq — and quietly trading a smaller amount would hide the fault while still acting on it.
 - Weights must resolve from `config/asset_universe.yaml`, so the live policy cannot silently drift from the studied one.
-- Every run writes `outputs/live/orders_<timestamp>.csv` — including dry runs, so the intent is on record either way.
+- Every run writes `data/outputs/live/orders_<timestamp>.csv` — including dry runs, so the intent is on record either way.
 - A symbol with no `marketPrice` is **skipped**, never filled at an assumed price.
 
 ## Configuration
@@ -93,7 +95,7 @@ Needs TWS or IB Gateway running on `127.0.0.1:7497` with API access enabled.
 | | |
 |---|---|
 | reads | IBKR account (positions, marks, NetLiq); `config/asset_universe.yaml`; `config/settings.yaml` |
-| writes | `outputs/live/orders_<timestamp>.csv`; real orders to IBKR when live |
+| writes | `data/outputs/live/orders_<timestamp>.csv`; real orders to IBKR when live |
 
 ## Caveats
 

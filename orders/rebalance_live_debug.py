@@ -22,7 +22,7 @@
 # behind `if __name__ == "__main__"`, so nothing runs on import.
 #
 # THIS FILE, BY CONTRAST, MUST NEVER BE IMPORTED. Its cells connect to TWS and
-# (once armed) place orders. Compare orders/rebalance_port_basic.py, whose module
+# place orders (freely on a paper account; on a real one only once approved). Compare orders/rebalance_port_basic.py, whose module
 # level ends with a dry_run=False rebalance and a stray live market order — which
 # is why tests/test_rebalance_live.py::test_does_not_import_the_cell_script exists.
 # ══════════════════════════════════════════════════════════════════════════════
@@ -53,18 +53,22 @@ import pipelines.rebalance_live as live
 importlib.reload(ib)
 importlib.reload(live)
 
-# %% 2. Settings — READ THE ARM_LIVE NOTE
-# 2. Settings — READ THE ARM_LIVE NOTE
+# %% 2. Settings — READ THE ACCOUNT NOTE
+# 2. Settings — READ THE ACCOUNT NOTE
 #
 # ══════════════════════════════════════════════════════════════════════════════
-# ARM_LIVE IS THE ONLY THING BETWEEN THIS FILE AND A REAL ORDER.
-# Cell 11 opens with `assert ARM_LIVE`, so "Run All" stops there with an
-# AssertionError instead of trading. Arming is a deliberate one-line edit, made
-# with the order table from cell 8 already on screen. Set it back to False when
-# you are done — a file left armed is a file that trades the next time someone
-# runs it end to end.
+# PAPER TRADES FREELY; A REAL ACCOUNT NEEDS THIS FILE APPROVED IN CONFIG.
+# There is no arm switch any more (ARM_LIVE / ARM_SMOKE were removed 2026-12-07:
+# on a paper account an order carries no risk, so a gate only got in the way).
+# What remains is live.check_account_allowed, run in cell 3 straight after
+# connecting and again at the top of cell 11. It reads the accounts TWS itself
+# reports — orders go to whichever account TWS is logged into, whatever config
+# says — and passes any "DU" paper id. A real id passes only if CALLER below is
+# listed in live_trading.real_account_files in config/settings.yaml, which
+# starts empty. "Run All" on a paper login therefore trades the paper account.
 # ══════════════════════════════════════════════════════════════════════════════
-ARM_LIVE = True
+# This file's repo-relative path, as it would be listed in real_account_files.
+CALLER = "orders/rebalance_live_debug.py"
 
 # CLIENT_ID must differ from every other script that might be connected at the same time:
 # the pipeline uses 151 and research/check_existing_port.py uses 141. TWS misbehaves
@@ -80,7 +84,7 @@ print(f"weights: {WEIGHTS}")
 print(f"sum {sum(WEIGHTS.values()):.4f} (remainder is cash by design)")
 print(f"guards: max_order_value {SETTINGS['max_order_value']:,} | "
       f"min_turnover {SETTINGS['min_turnover']:.2%}")
-print(f"\nARM_LIVE = {ARM_LIVE}  ->  cell 11 will {'SEND ORDERS' if ARM_LIVE else 'refuse to run'}")
+print(f"\nreal-account files approved: {SETTINGS['real_account_files'] or 'none (paper only)'}")
 
 # Is anything even open? The first armed run of the pipeline went out on a Sunday.
 looks_open, hours_msg = live.market_hours_note()
@@ -95,6 +99,10 @@ print(f"market hours: {hours_msg}")
 app = ib.IBApp()
 app.start(client_id=CLIENT_ID)
 ib.connection_status(app)
+
+# Paper-or-approved check on the account TWS is actually logged into. Raises SystemExit
+# on a real account unless this file is approved in config, before any order cell runs.
+live.check_account_allowed(app.managed_accounts, CALLER, SETTINGS)
 
 # %% 4. Pull the account
 # 4. Pull the account
@@ -178,8 +186,8 @@ if unheld:
         marks[sym] = last * rate
         print(f"  {sym}: {last:,.4f} USD -> {marks[sym]:,.4f} {base_ccy}")
 
-# %% 8. The order table — READ THIS BEFORE ARMING ANYTHING
-# 8. The order table — READ THIS BEFORE ARMING ANYTHING
+# %% 8. The order table — READ THIS BEFORE SENDING ANYTHING
+# 8. The order table — READ THIS BEFORE SENDING ANYTHING
 #
 # Same build_orders the pipeline calls. Check, in order:
 #   * every held leg has a real conId, and the London/Xetra lines their own currency
@@ -230,11 +238,12 @@ dry = ib.submit_rebalance_orders(order_app, tradeable, symbol_col="symbol",
                                  dry_run=True, contract_specs=specs)
 display(dry)
 
-# %% 11. LIVE submit — GATED, edit ARM_LIVE in cell 2 to run
-# 11. LIVE submit — GATED, edit ARM_LIVE in cell 2 to run
+# %% 11. LIVE submit — paper, or a real account approved in config
+# 11. LIVE submit — paper, or a real account approved in config
 #
-# The assert is what makes "Run All" safe: it stops here rather than trading. Nothing below
-# this line is reached unless you deliberately armed the file.
+# The account check below re-runs cell 3's check on the current connection, in case TWS
+# was re-logged into a different account since. On a paper account it passes and the
+# orders go; on a real account it stops here unless this file is approved in config.
 #
 # ── WHAT `assert` ACTUALLY IS ─────────────────────────────────────────────────
 # Syntax:   assert <expression>[, <message>]
@@ -246,7 +255,7 @@ display(dry)
 # The expression does NOT have to be a bool. Python applies its normal truthiness rules,
 # so `assert orders` passes for a non-empty list and fails for an empty one; `assert n`
 # fails for 0; `assert df` on a DataFrame RAISES ValueError (pandas refuses to guess), so
-# write `assert len(df)` there. Here ARM_LIVE is a plain bool, which is the clearest case.
+# write `assert len(df)` there.
 #
 # The message is optional and lazily evaluated — it is only built when the check fails, so
 # a long explanatory string like the one below costs nothing on the happy path. Its job is
@@ -256,9 +265,9 @@ display(dry)
 # correct — a guard against the programmer, not against the user or the outside world.
 # For expected runtime conditions (bad input, missing file, market closed) raise a real
 # exception instead (ValueError / RuntimeError), because asserts are ERASED when Python
-# runs with -O. That erasure is the one caveat for this line: `python -O rebalance_live_debug.py`
-# would strip the gate entirely. It is acceptable here because this file is run cell-by-cell
-# in an interactive session that never passes -O, and ARM_LIVE is a second, human gate.
+# runs with -O. That erasure is why the account check below is a function that raises
+# SystemExit rather than an assert: which account TWS is logged into is a runtime fact about
+# the outside world, not an invariant of the program, and it must survive -O.
 #
 # ── assert vs `setdefault` — unrelated things that only look adjacent ─────────
 # `setdefault` is a dict METHOD, not a check: `d.setdefault(k, v)` returns d[k] if k is
@@ -268,10 +277,7 @@ display(dry)
 # and only a MISSING one is filled from the table's currency column. So: assert = "stop if
 # this is not true"; setdefault = "fill this in if it is not there".
 
-assert ARM_LIVE, (
-    "ARM_LIVE is False — refusing to send orders. Set ARM_LIVE = True in cell 2 and "
-    "re-run that cell first, with the order table from cell 8 in front of you."
-)
+live.check_account_allowed(app.managed_accounts, CALLER, SETTINGS)
 if not looks_open:
     print(f"*** WARNING: {hours_msg} ***")
 
@@ -305,8 +311,8 @@ submitted = ib.submit_rebalance_orders(order_app, tradeable, symbol_col="symbol"
 sent_ids = submitted["orderId"].tolist()
 display(submitted)
 
-# %% 11b. SINGLE-LEG SMOKE TEST — one tiny order, own gate
-# 11b. SINGLE-LEG SMOKE TEST — one tiny order, own gate
+# %% 11b. SINGLE-LEG SMOKE TEST — resolve and dry-run one tiny order
+# 11b. SINGLE-LEG SMOKE TEST — resolve and dry-run one tiny order
 #
 # The smallest thing that exercises the ENTIRE live path (contract resolution -> Order ->
 # reserve_order_id -> placeOrder -> ack) without touching the rebalance table. Use it to see
@@ -326,17 +332,15 @@ display(submitted)
 # size by CASH instead of guessing units.
 #
 # ══════════════════════════════════════════════════════════════════════════════
-# ARM_SMOKE is a SEPARATE gate from ARM_LIVE, on purpose: arming the rebalance must
-# not also fire a test order, and vice versa. Leave it False when you are done.
+# No separate smoke gate any more (ARM_SMOKE removed 2026-12-07). The send in 11c
+# goes to the same account cell 3 checked, so on paper it simply trades.
 #
-# WHY THIS CELL SITS BELOW CELL 11 rather than next to the dry run it resembles: no
-# `dry_run=False` may appear above the `assert ARM_LIVE` line — tests/test_rebalance_live.py
-# walks the file's non-comment lines and fails the build if one does, because anything
-# above the gate is reachable by "Run All" on an unarmed file. The price of that placement
-# is that running this cell ON ITS OWN executes no assert at all, so ARM_SMOKE is then the
-# only thing standing between you and a live order.
+# WHY THIS CELL STILL SITS BELOW CELL 11 rather than next to the dry run it resembles: no
+# `dry_run=False` may appear above the account check at the top of cell 11 —
+# tests/test_rebalance_live.py walks the file's non-comment lines and fails the build if
+# one does. Running this cell on its own is still covered, because the connection it uses
+# only exists after cell 3, and cell 3 runs the same check.
 # ══════════════════════════════════════════════════════════════════════════════
-ARM_SMOKE = True
 
 SMOKE_SYMBOL = "SPY"        # or "KMLM" — both US-listed, so the USD defaults hold
 SMOKE_CASH = 2000.0          # base-currency notional to spend; units derive from last close
@@ -401,7 +405,7 @@ display(ib.submit_rebalance_orders(order_app, smoke_row, symbol_col="symbol",
 # one that trades. Nothing here recomputes a spec or a size — it sends exactly what 11b
 # printed, so what you reviewed is what goes out.
 
-if ARM_SMOKE and smoke_units != 0:
+if smoke_units != 0:
     # Live, but one leg and a couple of hundred of notional. Everything after the send is
     # about reading the answer: wait_for_order_ack turns "the call did not throw" into
     # "TWS said something about this id", and any rejection text arrives through IBApp.error
@@ -431,7 +435,7 @@ if ARM_SMOKE and smoke_units != 0:
 else:
     smoke_sent = None
     sent_ids = []
-    print("ARM_SMOKE is False (or units rounded to 0) — dry run only, nothing sent.")
+    print("units rounded to 0 — nothing sent (raise SMOKE_CASH to buy at least one share).")
 
 # %% 11d. SMOKE TEST — WHAT HAPPENED, AND WHY
 # 11d. SMOKE TEST — WHAT HAPPENED, AND WHY

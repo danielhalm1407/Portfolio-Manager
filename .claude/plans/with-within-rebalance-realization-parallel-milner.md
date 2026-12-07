@@ -144,7 +144,7 @@ What to check, in order:
    is the entire argument of the study.
 
 Then, for the constant-weight strawman side by side, run
-[research/rebalance_realisation.py](../../research/rebalance_realisation.py)
+[research/rebalance_realisation.py](../../research/rebalancing/rebalance_realisation.py)
 cell by cell in the interactive window. **§3–4** is the `hedge_sleeves.py` model (constant weights,
 no residual); **§7** is the same chart on actual weights. Both now run through
 `performance.ReturnAttribution`, so they are finally on one convention and directly comparable —

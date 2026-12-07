@@ -990,6 +990,52 @@ def simulate_weights(rets: pd.DataFrame, rebal_freq: str = "QE") -> pd.DataFrame
     return weights
 
 
+def drift_weights(rets: pd.DataFrame, targets: Dict[str, float],
+                  rebal_freq: Optional[str] = None) -> pd.DataFrame:
+    """Beginning-of-period weight path for TARGET weights under a rebalance rule.
+
+    The general form of ``simulate_weights`` (which is equal-weight only and left untouched):
+    any target vector, and any rule —
+
+        None  buy-and-hold: weights start at the targets and drift with returns forever
+        "D"   constant mix every bar: weights ARE the targets on every bar (no drift at all)
+        "ME" / "QE" / "YE"  drift within the period, snap back to the targets after each
+              month / quarter / year end — the same timing as ``simulate_weights``
+
+    Targets need NOT sum to 1. Weights are fractions of capital, so a gross above 1 is
+    leverage and a gross below 1 holds the remainder as cash earning nothing. The drift step
+    therefore divides by the PORTFOLIO's growth, 1 + sum(w * r), not by sum(w * (1 + r)):
+    the latter would quietly renormalise gross to 1 and erase the leverage. When the targets do
+    sum to 1 the two are identical, which is why equal targets with "QE" reproduce
+    ``simulate_weights(rets, "QE")`` exactly (pinned by tests/test_console.py).
+
+    Columns are the target tickers present in ``rets``; a target with no returns is dropped.
+    """
+    cols = [c for c in targets if c in rets.columns]
+    r = rets[cols].fillna(0.0)
+    target = np.array([float(targets[c]) for c in cols])
+    if rebal_freq == "D":
+        # Constant mix: the same row on every bar.
+        return pd.DataFrame(np.tile(target, (len(r), 1)), index=r.index, columns=cols)
+
+    rebal_dates = set()
+    if rebal_freq:
+        # Same period-end construction as simulate_weights, so both agree on the dates.
+        period_freq = (rebal_freq.replace('QE', 'Q').replace('ME', 'M').replace('YE', 'Y'))
+        rebal_dates = set(r.index.to_period(period_freq).end_time.normalize())
+
+    out = np.empty((len(r), len(cols)))
+    w = target.copy()
+    for i, date in enumerate(r.index):
+        out[i] = w  # beginning-of-period weight
+        ret = r.iloc[i].values
+        # Each leg grows by its own return; the whole book grows by 1 + sum(w * r), cash flat.
+        w = w * (1.0 + ret) / (1.0 + float(np.dot(w, ret)))
+        if date.normalize() in rebal_dates:
+            w = target.copy()
+    return pd.DataFrame(out, index=r.index, columns=cols)
+
+
 # ============================================================================
 # RETURN ATTRIBUTION
 #

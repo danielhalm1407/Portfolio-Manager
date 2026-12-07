@@ -1,0 +1,151 @@
+# DEMO FIXTURE — dummy suggested orders for the console's bottom panel (plan 10-02).
+#
+# Nothing in here is a real recommendation, and every source below is a PLACEHOLDER. The rows
+# exist so the table, the hover cards and the /reasoning/<id> pages can be built and judged
+# before the real feeds exist. Every row carries `demo: true`, which puts a "demo reasoning"
+# badge on everything rendered from it.
+#
+# Field meanings and the live columns they will map onto are documented in
+# src/portutils/console/suggestions.py. In short: start_weight = held now, suggested_weight =
+# what the policy asks for, end_weight = what is left after the live guards (min-turnover
+# gate, whole-unit rounding), so suggested and end can differ.
+#
+# Prices are USD. Weights are fractions of NetLiquidation.
+
+orders:
+  - id: 5mvl-buy
+    symbol: "5MVL"
+    instrument: "5MVL"
+    theme: "Emerging markets"
+    sec_type: STK
+    units: 30
+    price: 95.80
+    start_weight: 0.0202
+    suggested_weight: 0.0250
+    end_weight: 0.0230
+    reason_short: "EM breadth improving; add toward 2.5%, capped by turnover"
+    summary:
+      thesis: "Dollar softening and EM earnings revisions turning up."
+      risk: "A renewed dollar rally hits EM in local and USD terms at once."
+      trigger: "Trim back to 2% if DXY closes above its 200-day average."
+    commentary:
+      - {text: "EM earnings revisions have turned net positive for the first time this year.", sources: [1]}
+      - {text: "Dollar weakness eases EM financing conditions.", sources: [2]}
+    risks:
+      - {text: "Concentration in a few large EM index constituents.", sources: [1]}
+      - {text: "FX translation: the line is EUR-quoted, so EUR/USD adds a second currency leg.", sources: []}
+    sizing_and_triggers:
+      - "Policy target 2.5%; the min-turnover gate and whole-share rounding leave 2.3% this period."
+      - "Re-assess at the next quarterly rebalance."
+    sources:
+      - {id: 1, title: "PLACEHOLDER — EM earnings revisions note", ref: "", date: "2026-11"}
+      - {id: 2, title: "PLACEHOLDER — dollar and EM financing commentary", ref: "", date: "2026-11"}
+    demo: true
+
+  - id: barc-sell
+    symbol: "BARC"
+    instrument: "BARC"
+    theme: "Financials"
+    sec_type: STK
+    units: -17
+    price: 4.12
+    start_weight: 0.0215
+    suggested_weight: 0.0200
+    end_weight: 0.0200
+    reason_short: "Drifted above target after the rally; trim back to 2%"
+    summary:
+      thesis: "Pure rebalance: the position outran the book."
+      risk: "Selling into momentum gives up some upside."
+      trigger: "None; this is drift correction."
+    commentary:
+      - {text: "UK bank shares have re-rated on higher-for-longer net interest margins.", sources: [1]}
+    risks:
+      - {text: "Selling a winner crystallises a realised gain (a tax event, not a loss).", sources: []}
+    sizing_and_triggers:
+      - "Constant-mix rule: weight 2.15% vs target 2.00% exceeds the min-turnover gate."
+    sources:
+      - {id: 1, title: "PLACEHOLDER — European banks margin outlook", ref: "", date: "2026-11"}
+    demo: true
+
+  - id: lng-buy
+    symbol: "LNG"
+    instrument: "LNG"
+    theme: "Energy"
+    sec_type: STK
+    units: 12
+    price: 228.40
+    start_weight: 0.0180
+    suggested_weight: 0.0250
+    end_weight: 0.0250
+    reason_short: "Gas/power demand from data centres; raise to 2.5%"
+    summary:
+      thesis: "US LNG export capacity meets rising power demand."
+      risk: "A mild winter and an oversupplied global LNG market compress spreads."
+      trigger: "Add a further 0.5% if Henry Hub–TTF spread widens past $8."
+    commentary:
+      - {text: "Data-centre load growth is lifting forecast US gas burn for power.", sources: [1]}
+      - {text: "New liquefaction trains come online through 2027.", sources: [2]}
+    risks:
+      - {text: "Global LNG supply wave in 2027–28 could narrow export margins.", sources: [2]}
+    sizing_and_triggers:
+      - "Conviction tilt +0.7% over the 1.8% base, inside the 3% single-name cap."
+    sources:
+      - {id: 1, title: "PLACEHOLDER — power demand and gas burn outlook", ref: "", date: "2026-10"}
+      - {id: 2, title: "PLACEHOLDER — LNG supply pipeline", ref: "", date: "2026-10"}
+    demo: true
+
+  - id: kmlm-trim
+    symbol: "KMLM"
+    instrument: "KMLM"
+    theme: "Diversifiers"
+    sec_type: STK
+    units: -40
+    price: 29.62
+    start_weight: 0.0520
+    suggested_weight: 0.0500
+    end_weight: 0.0500
+    reason_short: "Hedge rallied into the dip; sell into it and redeploy"
+    summary:
+      thesis: "The rebalancing mechanic: sell the hedge that rallied into the drawdown."
+      risk: "Trend signals may keep working if the drawdown deepens."
+      trigger: "Rebalance date."
+    commentary:
+      - {text: "Managed futures gained while equity beta fell, as the sleeve is built to do.", sources: [1]}
+    risks:
+      - {text: "Reducing the hedge early in a drawdown leaves less protection if it deepens.", sources: []}
+    sizing_and_triggers:
+      - "Constant-mix rule restores the 5% target; proceeds fund the EM and energy adds."
+    sources:
+      - {id: 1, title: "Rebalancing as realised P&L (Phase 2 study)", ref: "src/pipelines/rebalance_study.py", date: "2026-07"}
+    demo: true
+
+  - id: es-dec26-7300p
+    symbol: "ES"
+    instrument: "ES Dec18'26 7300 P"
+    theme: "Diversifiers"
+    sec_type: FOP
+    multiplier: 50
+    units: 1
+    price: 42.50
+    start_weight: 0.0000
+    suggested_weight: 0.0021
+    end_weight: 0.0021
+    reason_short: "Re-open the tail hedge: by the next roll date, sooner if VIX < 18"
+    summary:
+      thesis: "The book needs a put floor; the last one was monetised into the spike."
+      risk: "Premium drag if no drawdown arrives before expiry."
+      trigger: "Reopen by 2026-12-18 at the latest, or earlier if VIX falls below 18."
+    commentary:
+      - {text: "The previous put was monetised on 2026-11-20 after the drawdown trigger fired.", sources: [1]}
+      - {text: "Implied vol is still elevated, so buying now would pay for the spike.", sources: [2]}
+    risks:
+      - {text: "Unhedged between monetisation and reopening: a second leg down would land unprotected.", sources: [1]}
+      - {text: "max_flat_bars caps how long the book may sit unhedged.", sources: [1]}
+    sizing_and_triggers:
+      - "Hedging need: one ES put per ~$330k of equity beta, struck ~0.95x spot."
+      - "Wait for cheap insurance: reopen as soon as VIX < 18."
+      - "Hard stop on waiting: 2026-12-18 at the latest (the next roll date), whatever the vol level."
+    sources:
+      - {id: 1, title: "Option monetisation policy (13-01)", ref: ".paul/phases/13-walk-forward-validation/13-01-SUMMARY.md", date: "2026-09"}
+      - {id: 2, title: "PLACEHOLDER — VIX term structure snapshot", ref: "", date: "2026-12"}
+    demo: true

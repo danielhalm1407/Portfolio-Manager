@@ -1,0 +1,285 @@
+# MACHINE-WRITTEN by src/pipelines/resolve_pie_contracts.py (plan 10-08).
+# Trading 212 ticker -> the one IBKR listing it trades on. Hand edits are kept:
+# a ticker already here is never re-resolved. Delete a line to resolve it again.
+contracts:
+  5MVL:
+    con_id: 395578220
+    currency: EUR
+    exchange: SMART
+    long_name: ISHARES EDGE MSCI EM VALUE
+    price_magnifier: 1
+    primary_exchange: IBIS2
+    sec_type: STK
+  AIAA:
+    con_id: 747043244
+    currency: GBP
+    exchange: SMART
+    long_name: ISHRS AI ADP & APP UCITS ETF
+    price_magnifier: 1
+    primary_exchange: LSEETF
+    sec_type: STK
+  AINF:
+    con_id: 747043250
+    currency: GBP
+    exchange: SMART
+    long_name: ISHRS AI INFRASTRC UCITS ETF
+    price_magnifier: 1
+    primary_exchange: LSEETF
+    sec_type: STK
+  ALAG:
+    con_id: 310035764
+    currency: GBP
+    exchange: SMART
+    long_name: AMUNDI MSCI EM LATIN AME ETF
+    price_magnifier: 100
+    primary_exchange: LSEETF
+    sec_type: STK
+  ARMR:
+    con_id: 728162797
+    currency: USD
+    exchange: SMART
+    long_name: GLOBAL X DEFC TECH UCITS ETF
+    price_magnifier: 1
+    primary_exchange: LSEETF
+    sec_type: STK
+  BNKE:
+    con_id: 375664602
+    currency: GBP
+    exchange: SMART
+    long_name: AM EURO STOXX BANKS-ETF ACC
+    price_magnifier: 1
+    primary_exchange: LSEETF
+    sec_type: STK
+  BTEC:
+    con_id: 310621407
+    currency: USD
+    exchange: SMART
+    long_name: ISHARES NSDQ US BIOTECH UCIT
+    price_magnifier: 1
+    primary_exchange: LSEETF
+    sec_type: STK
+  COPG:
+    con_id: 528621070
+    currency: GBP
+    exchange: SMART
+    long_name: GX COPPER MINERS UCITS
+    price_magnifier: 1
+    primary_exchange: LSEETF
+    sec_type: STK
+  EMLB:
+    con_id: 95039425
+    currency: USD
+    exchange: SMART
+    long_name: PIMCO ADV EMG MRK LO BN E-UA
+    price_magnifier: 1
+    primary_exchange: LSEETF
+    sec_type: STK
+  EMLC:
+    con_id: 273154900
+    currency: USD
+    exchange: SMART
+    long_name: VANECK JPM EM LOC CUR BD ETF
+    price_magnifier: 1
+    primary_exchange: LSEETF
+    sec_type: STK
+  EQGB:
+    con_id: 292729981
+    currency: GBP
+    exchange: SMART
+    long_name: INVESCO NASDAQ 100 GBP HDG
+    price_magnifier: 100
+    primary_exchange: LSEETF
+    sec_type: STK
+  ESIF:
+    con_id: 456674962
+    currency: GBP
+    exchange: SMART
+    long_name: ISHARES EUROPE FINANCL EUR A
+    price_magnifier: 1
+    primary_exchange: LSEETF
+    sec_type: STK
+  FCHP:
+    con_id: 747742127
+    currency: GBP
+    exchange: SMART
+    long_name: FT BBG GLBL SEMICON SPPLY
+    price_magnifier: 100
+    primary_exchange: LSEETF
+    sec_type: STK
+  FGRD:
+    con_id: 557964615
+    currency: GBP
+    exchange: SMART
+    long_name: FT NSDQ CLN EDG SMRT GRID
+    price_magnifier: 100
+    primary_exchange: LSEETF
+    sec_type: STK
+  GGRG:
+    con_id: 236177965
+    currency: GBP
+    exchange: SMART
+    long_name: WISDOMTREE GLB QLY DIV GRWTH
+    price_magnifier: 100
+    primary_exchange: LSEETF
+    sec_type: STK
+  IAIX:
+    con_id: 739040292
+    currency: GBP
+    exchange: SMART
+    long_name: IVZ AI ENABLERS ACC
+    price_magnifier: 100
+    primary_exchange: LSEETF
+    sec_type: STK
+  IGUS:
+    con_id: 79667181
+    currency: GBP
+    exchange: SMART
+    long_name: ISHARES S&P 500 GBP-H
+    price_magnifier: 100
+    primary_exchange: LSEETF
+    sec_type: STK
+  IJPH:
+    con_id: 111605942
+    currency: GBP
+    exchange: SMART
+    long_name: ISHARES MSCI JAPAN GBP-H
+    price_magnifier: 1
+    primary_exchange: LSEETF
+    sec_type: STK
+  IWFQ:
+    con_id: 169449228
+    currency: GBP
+    exchange: SMART
+    long_name: ISHR EDGE MSCI WRLD QLY FCTR
+    price_magnifier: 100
+    primary_exchange: LSEETF
+    sec_type: STK
+  LITG:
+    con_id: 531668608
+    currency: GBP
+    exchange: SMART
+    long_name: GX LITH BATRY TECH UCITSAUSD
+    price_magnifier: 1
+    primary_exchange: LSEETF
+    sec_type: STK
+  LTAM:
+    con_id: 59731450
+    currency: GBP
+    exchange: SMART
+    long_name: ISHARES MSCI EM LATAM
+    price_magnifier: 100
+    primary_exchange: LSEETF
+    sec_type: STK
+  NRJL:
+    con_id: 452198536
+    currency: GBP
+    exchange: SMART
+    long_name: AMI MSCI NEY ESG SR UCTS ETF
+    price_magnifier: 1
+    primary_exchange: LSEETF
+    sec_type: STK
+  NUCG:
+    con_id: 612858529
+    currency: GBP
+    exchange: SMART
+    long_name: VANECK URANIUM & NUCLEAR ETF
+    price_magnifier: 1
+    primary_exchange: LSEETF
+    sec_type: STK
+  SDG9:
+    con_id: 609474720
+    currency: USD
+    exchange: SMART
+    long_name: X MSCI SDG 9 INDUSTRY 1C
+    price_magnifier: 1
+    primary_exchange: LSEETF
+    sec_type: STK
+  SGLP:
+    con_id: 98753345
+    currency: GBP
+    exchange: SMART
+    long_name: INVESCO PHYSICAL GOLD ETC
+    price_magnifier: 100
+    primary_exchange: LSEETF
+    sec_type: STK
+  SLVP:
+    con_id: 325898320
+    currency: GBP
+    exchange: SMART
+    long_name: INVESCO PHYSICAL SILVER ETC
+    price_magnifier: 100
+    primary_exchange: LSEETF
+    sec_type: STK
+  SPFD:
+    con_id: 392294736
+    currency: EUR
+    exchange: SMART
+    long_name: SS SPDR BBG EML BN UC-USD BA
+    price_magnifier: 1
+    primary_exchange: IBIS2
+    sec_type: STK
+  SRSA:
+    con_id: 72140887
+    currency: GBP
+    exchange: SMART
+    long_name: ISHARES MSCI SOUTH AFRICA
+    price_magnifier: 100
+    primary_exchange: LSEETF
+    sec_type: STK
+  URNG:
+    con_id: 557964621
+    currency: GBP
+    exchange: SMART
+    long_name: GLOBAL X URANIUM UCITS USD-A
+    price_magnifier: 1
+    primary_exchange: LSEETF
+    sec_type: STK
+  URNM:
+    con_id: 560062324
+    currency: USD
+    exchange: SMART
+    long_name: SPROTT URANIUM UCITS ETF
+    price_magnifier: 1
+    primary_exchange: LSEETF
+    sec_type: STK
+  VPNG:
+    con_id: 531668602
+    currency: GBP
+    exchange: SMART
+    long_name: GX DATA CENTR REIT UCITSAUSD
+    price_magnifier: 1
+    primary_exchange: LSEETF
+    sec_type: STK
+  WDEP:
+    con_id: 767907362
+    currency: GBP
+    exchange: SMART
+    long_name: WT EUROPE DEFENCE UCITS ETF
+    price_magnifier: 100
+    primary_exchange: LSEETF
+    sec_type: STK
+  WREE:
+    con_id: 695992713
+    currency: GBP
+    exchange: SMART
+    long_name: WITR SM AND RE MINE UC ET-US
+    price_magnifier: 100
+    primary_exchange: LSEETF
+    sec_type: STK
+  XFVT:
+    con_id: 59226797
+    currency: GBP
+    exchange: SMART
+    long_name: XTRACKERS VIETNAM SWAP-1C UA
+    price_magnifier: 100
+    primary_exchange: LSEETF
+    sec_type: STK
+  XSMW:
+    con_id: 647600323
+    currency: GBP
+    exchange: SMART
+    long_name: X MSCI WORLD MATERIALS 1C
+    price_magnifier: 1
+    primary_exchange: LSEETF
+    sec_type: STK
+unresolved: []

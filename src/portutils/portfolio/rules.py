@@ -12,6 +12,9 @@ Two rules ship here, and they compose in one simulator run:
   * ``DrawdownRotationRule``— the policy behind the motivating question: hold a hedge
     sleeve, cut it into a drawdown, rotate the proceeds into a high-beta basket to ride
     the recovery, then rotate back.
+  * ``DrawdownTiltRule``    — the same drawdown cut expressed as a TEMPORARY CHANGE OF
+    TARGET inside a daily constant-mix rebalance, so the two policies never fight over
+    the same book (see the class docstring for why stacking the two rules does not work).
 
 Rules are stateful across bars (a drawdown policy must remember the equity peak), so each
 one implements ``reset()`` and the simulator calls it before a run.
@@ -244,6 +247,121 @@ class ConstantMixRule(RebalanceRule):
                 continue
             deltas[sym] = delta
         return deltas
+
+
+class DrawdownTiltRule(ConstantMixRule):
+    """Daily constant-mix rebalance whose TARGET is tilted out of the hedge while the book
+    is in a drawdown, and restored once it has recovered.
+
+    Why this exists rather than stacking ``ConstantMixRule`` + ``DrawdownRotationRule`` in
+    one simulator: the simulator SUMS every rule's deltas. On the cut bar that works (the
+    rebalance proposes ~0, the rotation sells hedge and buys beta), but on the very next bar
+    the rebalance sees a book off target and trades it straight back, so the cut lives for
+    one day. Worse, on the recovery bar the rotation sells the WHOLE beta position — the
+    base allocation included — and the book sits at 0% beta for a day until the rebalance
+    buys it all back. Two rules with opposing targets fighting over one book.
+
+    Here there is one target at any moment, so there is nothing to fight:
+
+      * Normal state: target = ``weights`` (e.g. SPY 60 / KMLM 40).
+      * Cut: the first bar the drawdown from the equity high-water mark reaches
+        ``dd_trigger``, each hedge weight is scaled by ``1 - cut_frac`` and the freed weight
+        is handed to the beta legs pro rata to their own weights (60/40 with cut_frac 0.5
+        → SPY 80 / KMLM 20). The daily rebalance then HOLDS that tilt bar after bar.
+      * Recovery: once equity has clawed back ``recovery_frac`` of the peak-to-trough loss,
+        the target reverts to ``weights``, and that same bar's rebalance lands the book
+        exactly back on 60/40 — only the excess beta is sold, never the base position.
+
+    At most ``max_rotations`` cut-and-recover round trips, as in DrawdownRotationRule.
+    """
+
+    def __init__(self, weights, hedge, beta, dd_trigger=0.10, cut_frac=0.5,
+                 recovery_frac=0.5, max_rotations=1, **mix_kwargs):
+        # The untilted target. Kept separately from self.weights, which the parent class
+        # rebalances to and which this rule swaps between base and tilted each bar.
+        self.base_weights = dict(weights)
+        # Which legs are the hedge (cut in a drawdown) and which are beta (receive the
+        # freed weight). Passed in rather than read from config so the rule stays pure.
+        self.hedge = list(hedge)
+        self.beta = list(beta)
+        # Drawdown from the running equity peak that triggers the cut, as a POSITIVE
+        # fraction (0.03 = a 3% drawdown).
+        self.dd_trigger = float(dd_trigger)
+        # Fraction of each hedge leg's target weight removed while cut.
+        self.cut_frac = float(cut_frac)
+        # Fraction of the peak-to-trough loss that must be recovered before un-tilting.
+        self.recovery_frac = float(recovery_frac)
+        self.max_rotations = int(max_rotations)
+        self.tilted_weights = self._tilt()
+        # Parent sets self.weights and calls reset(); our reset() then puts the base target
+        # back in place, so construction order does not matter.
+        super().__init__(weights, **mix_kwargs)
+
+    def _tilt(self):
+        # Build the cut-state target once. Each hedge leg gives up cut_frac of its weight;
+        # the total freed weight goes to the beta legs in proportion to their base weights,
+        # so the beta basket keeps its internal mix and the weights still sum to the same.
+        w = dict(self.base_weights)
+        freed = 0.0
+        for sym in self.hedge:
+            cut = w[sym] * self.cut_frac
+            w[sym] -= cut
+            freed += cut
+        beta_total = sum(self.base_weights[s] for s in self.beta)
+        if beta_total <= 0:
+            # No beta leg to receive the weight — refuse rather than silently go to cash.
+            raise ValueError("DrawdownTiltRule needs at least one beta leg with weight > 0")
+        for sym in self.beta:
+            w[sym] += freed * self.base_weights[sym] / beta_total
+        return w
+
+    def reset(self):
+        super().reset()
+        # Always start a run on the untilted target.
+        self.weights = dict(self.base_weights)
+        self._rotated = False       # are we currently holding the tilted target?
+        self._peak = None           # running equity high-water mark
+        self._trough = None         # lowest equity seen since the cut
+        self._rotations = 0         # completed cut→recover round trips
+        # Audit trail in the same (ts, event, equity, drawdown) shape DrawdownRotationRule
+        # uses, so the study's event table reads either rule unchanged.
+        self.events = []
+
+    def propose(self, ts, prices, book):
+        # Equity BEFORE this bar's trades — the drawdown is measured on what the book is
+        # worth at today's marks, and the decision then shapes today's rebalance.
+        equity = book.equity(prices)
+        # First bar: the book is still empty, so its equity is just base capital; seed the
+        # peak there. Peak tracking only ever ratchets up.
+        self._peak = equity if self._peak is None else max(self._peak, equity)
+        drawdown = 0.0 if self._peak <= 0 else (self._peak - equity) / self._peak
+
+        # ---- cut: drawdown deep enough, not already tilted, rotations left. ----
+        if (not self._rotated and drawdown >= self.dd_trigger
+                and self._rotations < self.max_rotations):
+            self._rotated = True
+            self._trough = equity
+            # Swap the target; the rebalance below makes the actual trades (sell hedge,
+            # buy beta) and keeps holding this tilt on every following bar.
+            self.weights = dict(self.tilted_weights)
+            self.events.append((ts, "ROTATE_TO_GROWTH", equity, drawdown))
+
+        # ---- recovery: tilted, and enough of the loss has been won back. ----
+        elif self._rotated:
+            self._trough = min(self._trough, equity)
+            loss = self._peak - self._trough
+            # A zero-loss denominator means we never really fell; treat it as recovered.
+            recovered = 1.0 if loss <= 0 else (equity - self._trough) / loss
+            if recovered >= self.recovery_frac:
+                self._rotated = False
+                self._rotations += 1
+                # Restore the base target; today's rebalance sells only the EXCESS beta and
+                # buys the hedge back, landing the book on the original weights.
+                self.weights = dict(self.base_weights)
+                self.events.append((ts, "ROTATE_TO_SLEEVE", equity, drawdown))
+
+        # Same daily rebalance as ConstantMixRule, against whichever target is live.
+        return super().propose(ts, prices, book)
 
 
 class DrawdownRotationRule(RebalanceRule):

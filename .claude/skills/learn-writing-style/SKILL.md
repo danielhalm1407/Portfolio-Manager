@@ -1,6 +1,6 @@
 ---
 name: learn-writing-style
-description: Learn from Daniel's own edits to published prose and update the style guide. Use automatically whenever Daniel's hand-written changes to a front-facing write-up become visible — an uncommitted diff or a recent commit touching research/site/*.md or research/validation/*.md that Claude did not write, Daniel saying they have edited, rewritten or reworded a page, or Daniel asking to commit their manual edits — and whenever they ask to update, learn or capture their writing style. Updates .claude/skills/publish-writing-style/STYLE.md.
+description: Learn from Daniel's own edits to published prose and update the style guide. Use automatically whenever Daniel's hand-written changes to a front-facing write-up become visible — an uncommitted diff or a recent commit touching research/site/*.md or research/put_option_hedging/*.md that Claude did not write, Daniel saying they have edited, rewritten or reworded a page, or Daniel asking to commit their manual edits — and whenever they ask to update, learn or capture their writing style. Updates .claude/skills/publish-writing-style/STYLE.md.
 ---
 
 # Learn writing style
@@ -22,9 +22,9 @@ with them. Claude's own Edit/Write and shell edits are recorded by the same hook
 Evidence must be their writing, never Claude's. Sources, in order:
 
 - **Uncommitted changes** to the published write-ups that Claude did not make in this session:
-  `git diff -- research/site research/validation/*.md`.
+  `git diff -- research/site research/put_option_hedging/*.md`.
 - **Commits since the last processed one.** STYLE.md records `Evidence processed through commit:`.
-  List the newer commits with `git log --format='%h %s%n%b' <that-commit>..HEAD -- research/site research/validation/*.md`.
+  List the newer commits with `git log --format='%h %s%n%b' <that-commit>..HEAD -- research/site research/put_option_hedging/*.md`.
   A commit is Daniel's if it has NO `Co-Authored-By: Claude` trailer, or its subject says
   "hand edits". Read each with `git show <hash> -- <file>` (add `--word-diff=plain` to see
   exactly which words they swapped).

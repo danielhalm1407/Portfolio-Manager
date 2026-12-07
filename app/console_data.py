@@ -1,0 +1,452 @@
+"""Side-effecting data layer for the console: reads price files, pulls fresh ones, writes theme edits.
+
+Every panel reads through the functions here, never through a file path of its own. That is the
+seam plan 10-02 promises: the day the watch list reads the live IBKR account instead of the demo
+book, only this module changes — the layout and the pure maths in ``portutils.console`` do not.
+
+Lives in ``app/`` rather than ``portutils`` because it touches disk and the network, and the repo
+rule is that ``portutils`` stays import-safe.
+"""
+
+from __future__ import annotations
+
+import socket
+from datetime import datetime
+from pathlib import Path
+
+import pandas as pd
+import yaml
+
+from portutils.console.suggestions import load_suggestions
+from portutils.utils import config
+
+ROOT = config.PROJECT_ROOT
+MARKET_DIR = ROOT / "data" / "raw" / "market"
+# The last hedge-sleeve pull (hedge_sleeves.py writes it). The default source until a Refresh
+# has produced a newer console_prices_<stamp>.csv.
+BASE_PRICES = MARKET_DIR / "portfolio_prices.csv"
+XLE_PRICES = MARKET_DIR / "yfinance_XLE_daily.csv"
+DEMO_ORDERS = Path(__file__).resolve().parent / "demo" / "suggested_orders.yaml"
+
+# Demo book: the hedge-sleeve weights on this notional, in USD.
+DEMO_NOTIONAL = 1_000_000.0
+DEMO_PORTFOLIO = "hedge_sleeves"
+
+# TWS paper port and a client id no other script uses (rebalance_live 151, debug 161,
+# log_positions 131), so a Refresh can run alongside them.
+TWS_HOST, TWS_PORT, REFRESH_CLIENT_ID = "127.0.0.1", 7497, 171
+
+# Lines that need a contract spec (non-US listing, or no market-data subscription) and so are
+# left out of the quick Refresh pull. They keep showing "—" until the live account feed lands.
+NON_US = {"BARC", "HSBA", "5MVL", "AINF", "CSPX"}
+
+
+# Parsed CSVs, keyed by (path, modification time): a watch-list or chart redraw re-read the same
+# five or six files every time (about half a second of every click, measured 2026-12-07). A
+# rebuild rewrites a file, which changes its time, so a stale copy can never be served.
+_CSV_CACHE: dict = {}
+
+
+def _read_wide_csv(path: Path) -> pd.DataFrame:
+    """A Date + one-column-per-ticker CSV as a DatetimeIndex frame (cached; see _CSV_CACHE)."""
+    key = (str(path), path.stat().st_mtime_ns)
+    if key not in _CSV_CACHE:
+        df = pd.read_csv(path)
+        df["Date"] = pd.to_datetime(df["Date"])
+        _CSV_CACHE[key] = df.set_index("Date").sort_index().astype(float)
+    # A copy: callers add and drop columns, which must never reach the cached frame.
+    return _CSV_CACHE[key].copy()
+
+
+def _read_yfinance_close(path: Path, ticker: str) -> pd.Series:
+    """The Close column of a yfinance download, which carries two extra header rows."""
+    df = pd.read_csv(path, header=0, skiprows=[1, 2])
+    df = df.rename(columns={"Price": "Date"})
+    df["Date"] = pd.to_datetime(df["Date"])
+    return df.set_index("Date")["Close"].astype(float).rename(ticker)
+
+
+def latest_price_file() -> Path:
+    """The newest console_prices_<stamp>.csv, else the base hedge-sleeve file."""
+    pulls = sorted(MARKET_DIR.glob("console_prices_*.csv"))
+    return pulls[-1] if pulls else BASE_PRICES
+
+
+def load_prices() -> tuple[pd.DataFrame, pd.Timestamp, str]:
+    """(wide prices, last date of the main file, source label for the badge)."""
+    path = latest_price_file()
+    prices = _read_wide_csv(path)
+    # The data end is the main file's own last bar. XLE's cache runs later; letting it set the
+    # end would put every window's last bar on a date the rest of the book has no price for.
+    data_end = prices.index.max()
+    if XLE_PRICES.exists() and "XLE" not in prices.columns:
+        xle = _read_yfinance_close(XLE_PRICES, "XLE")
+        prices = prices.join(xle, how="left")
+    label = f"{path.name} · prices to {data_end:%Y-%m-%d}"
+    return prices, data_end, label
+
+
+def demo_weights() -> dict:
+    """The demo book's weight vector (hedge_sleeves, gross ~1.6)."""
+    return config.portfolio_weights(DEMO_PORTFOLIO)
+
+
+def demo_quantities(prices: pd.DataFrame, start, weights: dict | None = None) -> dict:
+    """Units for the demo book: weight x notional / price on the window's first bar.
+
+    Held constant across the window, so unrealised P&L is the whole period's mark-to-market and
+    realised P&L is zero — the demo book has no fills. Recomputed per window, so the book always
+    "starts" at the notional on the chosen start date. ``weights`` (10-02.2) values another
+    portfolio's starting weights instead of the demo vector.
+    """
+    w = demo_weights() if weights is None else weights
+    first = prices.loc[prices.index >= pd.Timestamp(start)].ffill().iloc[0]
+    return {t: wt * DEMO_NOTIONAL / first[t] for t, wt in w.items()
+            if t in first.index and pd.notna(first[t]) and first[t] > 0}
+
+
+def load_theme_overrides() -> dict:
+    return config.theme_overrides()
+
+
+def load_colour_overrides() -> dict:
+    return config.theme_colour_overrides()
+
+
+def save_theme_overrides(overrides: dict | None = None, colours: dict | None = None) -> None:
+    """Write the machine-owned overrides file. themes.yaml is never touched.
+
+    Either half may be omitted, in which case the half already on disk is kept — a colour edit
+    must not wipe the ticker moves, nor the reverse.
+    """
+    overrides = load_theme_overrides() if overrides is None else overrides
+    colours = load_colour_overrides() if colours is None else colours
+    header = ("# MACHINE-WRITTEN by the portfolio console (app/console_data.py) whenever a ticker\n"
+              "# is re-themed or a theme re-coloured from the page. Laid over config/themes.yaml.\n"
+              "# Delete this file to return every ticker and colour to its default.\n")
+    body = yaml.safe_dump({"tickers": overrides, "colours": colours}, sort_keys=True,
+                          allow_unicode=True)
+    config.THEME_OVERRIDES_PATH.write_text(header + body, encoding="utf-8")
+
+
+def load_demo_suggestions():
+    with open(DEMO_ORDERS, encoding="utf-8") as f:
+        return load_suggestions(yaml.safe_load(f) or {})
+
+
+LIVE_DIR = ROOT / "data" / "outputs" / "live"
+
+
+def load_live_payload() -> dict | None:
+    """The newest daily suggestion run (suggest_orders.py), or None before the first one."""
+    import json
+    files = sorted(LIVE_DIR.glob("suggested_*.json"))
+    return json.loads(files[-1].read_text(encoding="utf-8")) if files else None
+
+
+def load_live_suggestions():
+    """(rows, meta) for the suggested-orders panel (plan 10-08).
+
+    Rows come from the newest daily run of the target book, with the reason text from
+    config/target_books.yaml; meta carries the book, the run's status ("sent ... active one
+    hour after its market opens" / "not sent: TWS not connected"), when it ran, and the
+    targets the editor starts from. Before the first run, the demo fixture is shown, with
+    its demo badge, so an empty panel never looks like "nothing to do".
+    """
+    payload = load_live_payload()
+    if not payload or not payload.get("orders"):
+        meta = {"demo": True, "status": (payload or {}).get("status", "no daily run yet"),
+                "book": (payload or {}).get("book", ""), "generated_at": (payload or {}).get("generated_at", ""),
+                "targets": (payload or {}).get("targets", {}), "reserve": (payload or {}).get("reserve", 0.0)}
+        return load_demo_suggestions(), meta
+    rows = load_suggestions({"orders": [
+        {**r, "id": f"{r['id']}-{i}", "theme": r.get("theme", ""),
+         "summary": {"thesis": r["reason_short"], "risk": "", "trigger": r.get("status", "")}}
+        for i, r in enumerate(payload["orders"])]})
+    for row, raw in zip(rows, payload["orders"]):
+        # Run-time facts the panel shows per row (not part of the SuggestedOrder schema).
+        row.status = raw.get("status", "")
+        row.fires_at = raw.get("fires_at") or ""
+        row.ack = raw.get("ack") or ""
+    meta = {k: payload.get(k) for k in ("book", "status", "generated_at", "targets", "reserve",
+                                         "edited", "net_liq", "base_ccy")}
+    if meta.get("reserve") is None:
+        # Runs before the reserve was recorded: whatever the targets leave unallocated.
+        meta["reserve"] = max(0.0, 1.0 - sum((meta.get("targets") or {}).values()))
+    meta["demo"] = False
+    return rows, meta
+
+
+def tws_reachable(timeout: float = 1.0) -> bool:
+    """Is anything listening on the TWS port? Checked before a pull so a closed TWS fails in a
+    second with a clear message, instead of hanging the callback on a connect timeout."""
+    try:
+        with socket.create_connection((TWS_HOST, TWS_PORT), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
+def ib_window(start, end, today=None) -> tuple[str, str]:
+    """(duration, end_date) for reqHistoricalData covering [start, end].
+
+    IB asks for a duration counted BACK from an end time, not a start date, so the start is
+    turned into a duration. Spans over a year go in whole years ("2 Y"), because IB's day
+    durations are meant for short windows; the extra bars are trimmed after the pull. The end
+    is '' (now) when it is today or later, else the UTC dash form this repo standardised on
+    (`yyyymmdd-HH:MM:SS`, no timezone suffix — see PROJECT.md's constraints).
+    """
+    today = pd.Timestamp(today or pd.Timestamp.today()).normalize()
+    s, e = pd.Timestamp(start).normalize(), pd.Timestamp(end).normalize()
+    days = max(1, (e - s).days + 1)
+    duration = f"{-(-days // 365)} Y" if days > 365 else f"{days} D"
+    end_date = "" if e >= today else f"{e:%Y%m%d}-23:59:59"
+    return duration, end_date
+
+
+def refresh_prices(symbols, start=None, end=None) -> tuple[bool, str]:
+    """Pull daily closes for [start, end] from TWS into a NEW stamped file. Returns (ok, message).
+
+    Never overwrites: data/raw/ is append-only, so each pull is its own file and the loader
+    picks the newest. On any failure the previous file stays the source.
+    """
+    if not tws_reachable():
+        return False, f"TWS not reachable on {TWS_HOST}:{TWS_PORT}; showing the last pull"
+    # Imported here, not at module top: ibapi is heavy and only a Refresh needs it.
+    from portutils.ingestion.ibkr_requests import get_equity_data
+    today = pd.Timestamp.today().normalize()
+    start = pd.Timestamp(start) if start else pd.Timestamp(year=today.year - 1, month=1, day=1)
+    end = pd.Timestamp(end) if end else today
+    duration, end_date = ib_window(start, end, today)
+    syms = sorted(s for s in set(symbols) if s not in NON_US)
+    name = f"console_prices_{datetime.now():%Y%m%d_%H%M%S}.csv"
+    try:
+        # output_dir=None: the rows are trimmed to [start, end] below and THEN written, so the
+        # file on disk holds exactly the window asked for.
+        df = get_equity_data(symbols=syms, host=TWS_HOST, port=TWS_PORT, duration=duration,
+                             end_date=end_date, client_id=REFRESH_CLIENT_ID, output_dir=None,
+                             output_format="combined")
+    except Exception as exc:  # a failed pull must leave the page usable
+        return False, f"refresh failed: {exc}"
+    if df is None or len(df) == 0:
+        return False, "refresh returned no bars; showing the last pull"
+    dates = pd.to_datetime(df["Date"])
+    df = df[(dates >= start) & (dates <= end + pd.Timedelta(days=1))]
+    if df.empty:
+        return False, "refresh returned no bars inside the chosen window"
+    MARKET_DIR.mkdir(parents=True, exist_ok=True)
+    df.to_csv(MARKET_DIR / name, index=False)
+    return True, (f"refreshed {len(syms)} symbols, {start:%d %b %y} → {end:%d %b %y}, "
+                  f"into {name}")
+
+
+# ---- Saved views and the portfolio library (plans 10-02.1 / 10-02.2) -----------------------
+# Readers go through portutils.utils.config; the writers are here because they touch disk.
+
+from portutils.console import portfolios as _pf  # noqa: E402
+from portutils.console import views as _views  # noqa: E402
+
+_MACHINE_HEADER = ("# MACHINE-WRITTEN by the portfolio console (app/console_data.py).\n"
+                   "# {what}\n")
+
+
+def load_views() -> list:
+    """[default view] + saved views. A broken file falls back to the default alone, so a bad
+    hand edit can never stop the console opening."""
+    try:
+        return _views.load_views(config.console_views())
+    except ValueError:
+        return [_views.DEFAULT_VIEW]
+
+
+def save_views(views: list) -> None:
+    body = yaml.safe_dump(_views.user_views_dict(views), sort_keys=False, allow_unicode=True)
+    config.CONSOLE_VIEWS_PATH.write_text(
+        _MACHINE_HEADER.format(what="Saved chart views; the default view lives in code, not here.")
+        + body, encoding="utf-8")
+
+
+def load_library() -> dict:
+    """name -> Portfolio: asset_universe.yaml's portfolios (built-in, read-only) + the user's."""
+    builtin = (config.ASSET_UNIVERSE.get("portfolios") or {})
+    user = (config.console_portfolios().get("portfolios") or {})
+    return _pf.load_library(builtin, user)
+
+
+def save_user_portfolio(p) -> None:
+    """Add or replace one USER portfolio. Built-ins are never written here."""
+    user = dict(config.console_portfolios().get("portfolios") or {})
+    user[p.name] = _pf.to_spec(p)
+    body = yaml.safe_dump({"portfolios": user}, sort_keys=False, allow_unicode=True)
+    config.CONSOLE_PORTFOLIOS_PATH.write_text(
+        _MACHINE_HEADER.format(what="User portfolios: {targets, rebalance} or {weights_file}. "
+                                    "Built-ins stay in asset_universe.yaml.") + body,
+        encoding="utf-8")
+
+
+def load_weight_file(path: str) -> pd.DataFrame | None:
+    """A recorded weight path: CSV with a Date column and one column per ticker (fractions).
+    Relative paths resolve from the repo root. Returns None if the file is missing."""
+    p = Path(path)
+    p = p if p.is_absolute() else ROOT / p
+    if not p.exists():
+        return None
+    return _read_wide_csv(p)
+
+
+def load_invested_cash(history_file: str) -> pd.DataFrame | None:
+    """Read the audited cash-deployment series beside an imported transaction history."""
+    path = Path(history_file).with_name("invested_cash.csv")
+    path = path if path.is_absolute() else ROOT / path
+    return _read_wide_csv(path) if path.exists() else None
+
+
+def portfolio_tickers() -> list[str]:
+    """Include recorded holdings in theme/series pickers even when absent from demo prices."""
+    tickers = set()
+    for p in load_library().values():
+        if p.weights_file:
+            path = Path(p.weights_file)
+            path = path if path.is_absolute() else ROOT / path
+            if path.exists():
+                tickers.update(c for c in pd.read_csv(path, nrows=0).columns if c != "Date")
+    return sorted(tickers)
+
+
+def load_recorded_table(p, filename: str, numeric=True) -> pd.DataFrame | None:
+    """Read one derived table next to a recorded portfolio, through the app data layer."""
+    if not p.holdings_file:
+        return None
+    if not numeric:
+        path = Path(p.holdings_file).with_name(filename)
+        path = path if path.is_absolute() else ROOT / path
+        return pd.read_csv(path, index_col="Date", parse_dates=["Date"]) if path.exists() else None
+    return load_weight_file(str(Path(p.holdings_file).with_name(filename)))
+
+
+def load_trade_history(p) -> pd.DataFrame:
+    """Original executed trade fields, retained alongside the replay for inspection."""
+    if not p or not p.history_file:
+        return pd.DataFrame()
+    path = Path(p.history_file)
+    path = path if path.is_absolute() else ROOT / path
+    return pd.read_csv(path) if path.exists() else pd.DataFrame()
+
+
+def config_stamp() -> tuple:
+    """Modification times of the files the theme map and the portfolio library come from: a
+    cache keyed on this is refreshed the moment any of them is rewritten (2026-12-07)."""
+    paths = [config.THEME_OVERRIDES_PATH, config.CONSOLE_PORTFOLIOS_PATH,
+             ROOT / "config" / "themes.yaml", ROOT / "config" / "asset_universe.yaml",
+             ROOT / "data/processed/saved_portfolios/personal/transactions.csv",
+             ROOT / "data/processed/saved_portfolios/personal/weights.csv"]
+    return tuple(q.stat().st_mtime_ns if q.exists() else 0 for q in paths)
+
+
+_NAMES_CACHE: dict = {}
+
+
+def instrument_names() -> dict[str, str]:
+    """Names from the configured universe, with broker export names taking precedence.
+
+    Cached on config_stamp(): every callback of a click used to rebuild this (about 50 ms each),
+    and a click fires a dozen callbacks."""
+    key = config_stamp()
+    if key not in _NAMES_CACHE:
+        _NAMES_CACHE.clear()
+        _NAMES_CACHE[key] = _instrument_names()
+    return dict(_NAMES_CACHE[key])
+
+
+def _instrument_names() -> dict[str, str]:
+    names = {t: spec.get("name", t) for t, spec in config.ASSET_UNIVERSE.get("universe", {}).items()}
+    names.setdefault("XLE", "Energy Select Sector SPDR Fund")
+    names.setdefault("XLB", "Materials Select Sector SPDR Fund")
+    for portfolio in load_library().values():
+        rows = load_trade_history(portfolio)
+        if {"Ticker", "Name"}.issubset(rows.columns):
+            valid = rows[["Ticker", "Name"]].dropna().drop_duplicates("Ticker", keep="last")
+            names.update(dict(zip(valid.Ticker, valid.Name)))
+    return names
+
+
+# ---- Put hedge inputs (10-05) ----------------------------------------------------------------
+# The long daily histories 11-01 built from IBKR: closes and ATM implied vol for SPY, QQQ and SMH.
+# Read-only here; the put programme in portutils.console.hedge prices its puts from them.
+HEDGE_PRICES = ROOT / "data" / "processed" / "prices_long_history.parquet"
+HEDGE_IV = ROOT / "data" / "processed" / "iv_long_history.parquet"
+# The programme starts a year before the console's price history (January 2025), so every chart
+# window opens on a hedge already running: rolled, monetised or flat as it really stood then.
+HEDGE_RUN_START = pd.Timestamp("2024-01-02")
+
+
+def load_hedge_inputs() -> tuple[pd.DataFrame, pd.DataFrame] | None:
+    """(spot closes, ATM implied vol), one column per hedge underlying; None if either is missing.
+
+    A missing file leaves the console exactly as it was: the hedge selector says why instead.
+    """
+    if not (HEDGE_PRICES.exists() and HEDGE_IV.exists()):
+        return None
+    spot = pd.read_parquet(HEDGE_PRICES)
+    iv = pd.read_parquet(HEDGE_IV)
+    # Both carry a "ts" DatetimeIndex; normalise so slicing by chart dates works on either.
+    spot.index, iv.index = pd.to_datetime(spot.index), pd.to_datetime(iv.index)
+    return spot.sort_index(), iv.sort_index()
+
+
+def load_fills(p) -> pd.DataFrame:
+    """The personal book's fills (fills.csv beside its holdings): one row per execution, with
+    its GBP price and the realised P&L it booked. Empty for a portfolio without a ledger."""
+    if not p or not p.holdings_file:
+        return pd.DataFrame()
+    path = Path(p.holdings_file).with_name("fills.csv")
+    path = path if path.is_absolute() else ROOT / path
+    if not path.exists():
+        return pd.DataFrame()
+    key = (str(path), path.stat().st_mtime_ns)
+    if key not in _CSV_CACHE:
+        fills = pd.read_csv(path)
+        fills["Date"] = pd.to_datetime(fills["ts"], utc=True).dt.tz_convert(None).dt.normalize()
+        _CSV_CACHE[key] = fills
+    return _CSV_CACHE[key].copy()
+
+
+def load_book_records(p) -> dict | None:
+    """The recorded book's own accounting, for P&L and money-weighted returns (plan 10-07).
+
+    Read from the files the rebuild writes beside the holdings, never from the weight path:
+      value       day -> market value of the holdings (book_ledger.csv)
+      flows       day -> money put into the holdings: purchases +, sale proceeds - (the
+                  ledger's "Net flow (GBP)" column, or the same sum from fills.csv when the
+                  folder predates that column)
+      realised    day x ticker cumulative realised P&L (realised_gbp.csv)
+      unrealised  day x ticker unrealised P&L at the day's mark (unrealised_gbp.csv); a held
+                  day with no mark reads as 0 here, the same as the ledger's totals treat it
+    None for a portfolio without a ledger (a model book): its weight changes are its trades.
+    """
+    if not p or not p.holdings_file:
+        return None
+    book = load_recorded_table(p, "book_ledger.csv", numeric=False)
+    realised = load_recorded_table(p, "realised_gbp.csv", numeric=False)
+    unrealised = load_recorded_table(p, "unrealised_gbp.csv", numeric=False)
+    if book is None or realised is None or unrealised is None:
+        return None
+    if "Net flow (GBP)" in book.columns:
+        flows = book["Net flow (GBP)"].astype(float)
+    else:
+        # A folder rebuilt before 10-07: the same flows, summed from the fills themselves.
+        from portutils.portfolio.run_records import net_flows
+        fills = load_fills(p)
+        fills = fills.assign(price=fills.price_gbp) if len(fills) else fills
+        flows = net_flows(fills, book.index)
+    return {"value": book["Market value (GBP)"].astype(float), "flows": flows,
+            "realised": realised.astype(float), "unrealised": unrealised.astype(float).fillna(0.0)}
+
+
+def load_gbpusd() -> pd.Series | None:
+    """USD per GBP by day, from the newest personal price cache (for values shown in $)."""
+    caches = sorted((MARKET_DIR).glob("personal_*/GBPUSD=X.csv"))
+    if not caches:
+        return None
+    df = pd.read_csv(caches[-1], index_col="Date", parse_dates=True)
+    return df["Close"].astype(float)

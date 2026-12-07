@@ -40,7 +40,7 @@ import sys
 REPO = pathlib.Path(__file__).resolve().parents[3]
 # The published write-ups: the two hub pages and the three study write-ups. Globs, so a new
 # write-up in either directory is covered without editing this file.
-WATCHED = ("research/site/*.md", "research/validation/*.md")
+WATCHED = ("research/site/*.md", "research/put_option_hedging/*.md")
 # Hook state. Gitignored: it describes this working copy, not the project.
 STATE = REPO / ".claude" / "hooks" / "state" / "hand-edits.json"
 # Where the style guide records the newest commit it has learnt from. Commits older than this were

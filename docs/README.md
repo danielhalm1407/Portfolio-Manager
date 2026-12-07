@@ -7,7 +7,7 @@ and `figures/` its content.
 ## What is on the page (added 2026-09-20, plan 10-01)
 
 `index.html` is the **narrative report**, not a link list: the whole of
-[`research/validation/option_ladder_prices_probe.md`](../research/validation/option_ladder_prices_probe.md) — the question, all seven
+[`research/put_option_hedging/option_ladder_prices_probe.md`](../research/put_option_hedging/option_ladder_prices_probe.md) — the question, all seven
 findings, the pricing call-chain section, the caveats and the scoped-but-unbuilt next steps — with
 each figure embedded inline at the finding it belongs to (the smirk under Finding 2, the valued
 ladder under Finding 3, the v1/v2 vols under Finding 5, the drawdown episode under Finding 6, the
@@ -24,9 +24,9 @@ Two properties are deliberate and worth keeping:
 The five standalone per-figure pages under `figures/` stay: the write-up links to them, and they are
 what the "Published figures" section points at.
 
-## Why here and not `outputs/`
+## Why here and not `data/outputs/`
 
-`outputs/` is gitignored ([`.gitignore:37`](../.gitignore)) — correct for scenario runs, which are
+`data/outputs/` is gitignored ([`.gitignore`](../.gitignore)) — correct for scenario runs, which are
 scratch. A published page has to be committed to be served, so it needs a directory git actually
 tracks. `docs/` is also the one folder GitHub Pages will serve from the default branch without a
 workflow, and there is no CI in this repo yet.
@@ -38,7 +38,7 @@ python -m pipelines.option_probe_figures      # figures/ + the report at index.h
 python -m pipelines.build_report              # the report alone, reusing the built figures
 ```
 
-Or run cell 10 of [`research/validation/option_ladder_prices_probe.py`](../research/validation/option_ladder_prices_probe.py), which
+Or run cell 10 of [`research/put_option_hedging/option_ladder_prices_probe.py`](../research/put_option_hedging/option_ladder_prices_probe.py), which
 calls the same `main()`. The figure builders live in
 [`src/pipelines/option_probe_figures.py`](../src/pipelines/option_probe_figures.py) and are shared
 with the research cells, so what is shown inline and what is published cannot drift apart.

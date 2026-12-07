@@ -51,7 +51,7 @@ from pipelines.build_report import render_markdown, rewrite_links
 
 DOCS = PROJECT_ROOT / "docs"
 INDEX_PATH = DOCS / "index.html"
-# The hub write-ups. research/site/ rather than research/validation/, because neither is a piece
+# The hub write-ups. research/site/ rather than research/put_option_hedging/, because neither is a piece
 # of validation evidence — they are the site's own navigation prose.
 SITE_WRITE_UPS = PROJECT_ROOT / "research" / "site"
 

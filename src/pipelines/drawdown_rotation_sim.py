@@ -17,7 +17,7 @@ That distinction is invisible to a returns-compounding backtester, which is exac
 runs on the fill/cost-basis engine in portutils.portfolio instead.
 
 Reads data/processed/prices_<tag>.parquet (see cache_prices.py). Writes the per-bar state
-frames, the trade blotters and a summary to outputs/scenarios/.
+frames, the trade blotters and a summary to data/outputs/scenarios/.
 
 Usage:
     python src/pipelines/drawdown_rotation_sim.py
@@ -46,7 +46,7 @@ from portutils.portfolio import (                               # noqa: E402
 # so a role list wider than the parquet does not break the run.
 from portutils.utils import config as cfg                       # noqa: E402
 
-OUT_DIR = REPO / "outputs" / "scenarios"
+OUT_DIR = REPO / "data" / "outputs" / "scenarios"
 
 
 def equal_weights(symbols, total=1.0):

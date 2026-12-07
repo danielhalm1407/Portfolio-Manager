@@ -41,7 +41,7 @@ import math
 import pathlib
 import threading
 import time
-from datetime import datetime, timedelta, timezone  # timedelta builds the executions lookback window; timezone stamps it UTC
+from datetime import date, datetime, timedelta, timezone  # timedelta builds the executions lookback window; timezone stamps it UTC; date dates option expiries
 from threading import Thread  # connect_ib spins app.run() on a daemon reader thread
 
 import pandas as pd
@@ -69,7 +69,7 @@ def connect_ib(app, host='127.0.0.1', port=7497, client_id=123):
     A deamon thread is just a thread that automatically dies when the main process
     exits, so we don't have to worry about cleaning it up manually.
 
-    he main thread is then free to call
+    The main thread is then free to call
     request methods (reqHistoricalData, etc.) while the daemon thread routes
     the asynchronous responses to our EWrapper callbacks.
 
@@ -123,14 +123,43 @@ def disconnect_ib(app):
 
 def contract(
     symbol,
-    sec_type='STK',  # stock (vs. OPT, FUT, etc.)
+    sec_type='STK',  # stock (vs. OPT, FUT, FOP, IND, CASH, CRYPTO)
     exchange='SMART',  # IBKR's smart-routing engine
     currency='USD',
     primary_exchange=None,
     last_trade_date_or_contract_month=None,
     con_id=None,
+    strike=None,
+    right=None,
+    multiplier=None,
+    trading_class=None,
 ):
-    """Build a Contract object for the requested instrument."""
+    """Build a Contract object for the requested instrument.
+
+    One builder serves every instrument class the project trades or prices:
+
+    =========  ===============================================================
+    sec_type   what it describes, and which of the optional fields it needs
+    =========  ===============================================================
+    STK        a share or ETF (SPY, SMH). The defaults are exactly this.
+    IND        a cash index (SPX, NDX). Quotable, NOT tradable: the index is
+               priced here and traded through its options.
+    FUT        a future (ES, NQ): ``last_trade_date_or_contract_month``.
+    OPT        an option on a stock, ETF or index: expiry, ``strike``,
+               ``right`` and usually ``multiplier``; index options also need
+               ``trading_class`` to separate e.g. SPX (monthly) from SPXW
+               (weeklies and dailies).
+    FOP        an option on a future: as OPT, plus ``trading_class`` to pick
+               the quarterly / monthly / weekly series.
+    CASH       an FX pair; CRYPTO a crypto pair.
+    =========  ===============================================================
+
+    The option fields (``strike``, ``right``, ``multiplier``,
+    ``trading_class``) were added for 12-02 and default to None, so every
+    existing caller builds the identical Contract it always did. A partially
+    specified option (no strike or expiry) is deliberately allowed: that is
+    what ``resolve_contract`` sends to ask TWS which listings match.
+    """
     c = Contract()
     c.symbol = symbol
     c.secType = sec_type
@@ -150,7 +179,83 @@ def contract(
     if last_trade_date_or_contract_month:
         c.lastTradeDateOrContractMonth = last_trade_date_or_contract_month
 
+    # --- Option and futures-option fields (12-02) ---------------------------
+    # Each is set ONLY when supplied, mirroring the fields above: leaving an
+    # ibapi default untouched is what keeps every pre-12-02 caller's Contract
+    # byte-for-byte what it was.
+    #
+    # Strike is tested with `is not None`, not truthiness, so a strike of 0 —
+    # meaningless for a listed option, but a value a caller might still pass
+    # while probing — is not silently dropped and left for TWS to reject.
+    if strike is not None:
+        c.strike = float(strike)
+    # Normalise the put/call flag to IB's one-letter form. TWS accepts both
+    # "P" and "PUT", but one canonical form keeps keys, logs and test
+    # expectations consistent, and an unknown value fails HERE with a clear
+    # message rather than as an opaque error 200 from TWS later.
+    if right is not None:
+        c.right = _normalise_right(right)
+    # ibapi types multiplier as a STRING ("100", "50"), not a number. Coercing
+    # here means callers can pass 100 or "100" interchangeably.
+    if multiplier is not None:
+        c.multiplier = str(multiplier)
+    # tradingClass separates listings that share a symbol, expiry and strike:
+    # SPX (monthly, AM-settled) versus SPXW (weekly/daily, PM-settled), or ES's
+    # quarterly versus weekly option series. Without it such a request matches
+    # several contracts and resolve_contract refuses to guess.
+    if trading_class:
+        c.tradingClass = trading_class
+
     return c
+
+
+# Accepted spellings of an option's right, mapped to IB's one-letter form.
+# Upper-cased before lookup, so "put", "Put" and "P" are all accepted.
+_RIGHT_ALIASES = {"P": "P", "PUT": "P", "C": "C", "CALL": "C"}
+
+
+# tickOptionComputation tick types -> (label, delayed?). 10-13 are the live
+# bid/ask/last/model computations; 80-83 are the same four on the delayed tier.
+_OPTION_COMPUTATION_TICKS = {
+    10: ('bid', False), 11: ('ask', False), 12: ('last', False), 13: ('model', False),
+    80: ('bid', True), 81: ('ask', True), 82: ('last', True), 83: ('model', True),
+}
+
+
+def _clean_greek(value, non_negative=False, bounds=None, sentinel=None):
+    """Return a greek as a float, or None when IB sent a not-computed sentinel."""
+    # None or a non-number from a future ibapi change: treat as missing.
+    if value is None:
+        return None
+    value = float(value)
+    # Double.MAX_VALUE (1.7976931348623157e308) and NaN are IB's "unset"
+    # markers in every field, whatever its range.
+    if not math.isfinite(value) or abs(value) > 1e300:
+        return None
+    # An explicit sentinel for fields whose valid range includes negatives.
+    if sentinel is not None and value == sentinel:
+        return None
+    # Fields that cannot be negative (vol, prices, gamma, vega): any negative
+    # value is IB's -1 / -2 sentinel, never a real reading.
+    if non_negative and value < 0:
+        return None
+    # Bounded fields (delta in [-1, 1]): a value outside is a sentinel.
+    if bounds is not None and not (bounds[0] <= value <= bounds[1]):
+        return None
+    return value
+
+
+def _normalise_right(right):
+    """Map 'P'/'PUT'/'C'/'CALL' (any case) to 'P' or 'C'; raise on anything else."""
+    # Strip and upper-case first so stray whitespace or lower case from a
+    # config file or a notebook cell cannot produce a near-miss.
+    key = str(right).strip().upper()
+    # Refuse unknown values loudly: an unrecognised right would otherwise reach
+    # TWS and come back as a generic "no security definition" error that hides
+    # the real cause.
+    if key not in _RIGHT_ALIASES:
+        raise ValueError(f"right must be one of P/PUT/C/CALL, got {right!r}")
+    return _RIGHT_ALIASES[key]
 
 
 def contract_specs_from_portfolio(portfolio_df, symbol_col='symbol'):
@@ -229,10 +334,15 @@ def contract_specs_from_portfolio(portfolio_df, symbol_col='symbol'):
     return specs
 
 
-def market_order(action, quantity):
+def market_order(action, quantity, good_after=None):
     """
     Builds a basic market order, in the standard IBKR Order
     object format
+
+    ``good_after`` (plan 10-08) is an optional IBKR goodAfterTime string,
+    'YYYYMMDD-HH:MM:SS' in UTC (``console.targets.good_after_string``): the order
+    is accepted now but stays inactive until then, so a rebalance computed in the
+    evening fires one hour after the next open. None leaves the order as before.
     """
     order = Order()
     order.action = action.upper()
@@ -256,6 +366,10 @@ def market_order(action, quantity):
         order.eTradeOnly = False
     if hasattr(order, "firmQuoteOnly"):
         order.firmQuoteOnly = False
+    # Timed activation (plan 10-08). Set only when asked, so every existing caller sends
+    # exactly the order it sent before.
+    if good_after:
+        order.goodAfterTime = good_after
     return order
 
 
@@ -537,6 +651,27 @@ class IBApp(EWrapper, EClient):
         self._account_events = {}
         self._pnl_events = {}
 
+        # --- Option contract state (12-02) ----------------------------------
+        # Option chains from reqSecDefOptParams, keyed by reqId -> list of one
+        # dict per (exchange, tradingClass) row that securityDefinitionOption-
+        # Parameter delivers. A list, not a single dict, because ONE request
+        # answers once per exchange the underlying's options list on.
+        self.option_chains = {}
+        # Completion events for those chain requests, set by
+        # securityDefinitionOptionParameterEnd (or by error() on a refusal).
+        self._chain_events = {}
+        # ContractDetails from reqContractDetails, keyed by reqId -> list. A
+        # partially specified contract can match MANY listings, so every match
+        # is kept; resolve_contract decides whether exactly one came back.
+        self.contract_details = {}
+        # Completion events for contract-details requests, set by
+        # contractDetailsEnd (or by error() on a refusal).
+        self._details_events = {}
+        # Implied vol and greeks from tickOptionComputation, keyed by
+        # reqId -> {tick label -> fields}. Filled while a reqMktData
+        # subscription on an option is open; see tickOptionComputation.
+        self.option_greeks = {}
+
         # Terminal request errors, keyed by reqId -> (errorCode, errorString),
         # written by error().  TWS answers a REJECTED request with an error and
         # then nothing else — no historicalDataEnd, no accountSummaryEnd — so the
@@ -591,6 +726,12 @@ class IBApp(EWrapper, EClient):
 
         # Market-data style state.
         self.managed_accounts = []
+        # Error codes whose console line is suppressed (13-04, 2026-12-06). Empty by default, so
+        # every existing caller prints exactly as before. A research script sets e.g.
+        # {200, 2188, 366} when a strike search triggers dozens of expected refusals (200) and
+        # option bars arrive with the harmless 2188 / 366 advisories. error() still records and
+        # unblocks every code; only the print is skipped.
+        self.quiet_error_codes = set()
         # Latest trade price, written by tickPrice() when tickType is LAST (4/68).
         # note that tickPrice is the built-in EWrapper callback that IBKR fires 
         # when a new price tick arrives, and it passes the price and tickType as arguments.
@@ -819,7 +960,11 @@ class IBApp(EWrapper, EClient):
         # don't clutter the console.
         if errorCode in (2104, 2106, 2158, 2176):
             return
-        print(f"IB Error {reqId}: {errorCode} - {errorString}")
+        # Codes a caller has chosen not to see (quiet_error_codes, 13-04): ONLY the print is
+        # skipped. The bookkeeping below still runs, because a muted 200 must still unblock the
+        # waiter at once, or the candidate search would sit out a full timeout per strike.
+        if errorCode not in self.quiet_error_codes:
+            print(f"IB Error {reqId}: {errorCode} - {errorString}")
 
         # --- Unblock whoever is waiting on this request ----------------------
         # TWS sends NO terminating callback for a request it refused: a rejected
@@ -886,7 +1031,13 @@ class IBApp(EWrapper, EClient):
         # The reqId space is shared across request types, so at most one of these
         # dicts holds the id; setting all three that match is safe and saves the
         # caller from having to tell error() which kind of request it issued.
-        for pending in (self._hist_events, self._account_events, self._pnl_events):
+        # 12-02 added the option-chain and contract-details events to the same
+        # sweep (now five dicts): reqSecDefOptParams and reqContractDetails are
+        # refused exactly like reqHistoricalData — error 200 and then silence —
+        # so without them here a bad conId or strike would stall for the full
+        # timeout instead of returning the reason at once.
+        for pending in (self._hist_events, self._account_events, self._pnl_events,
+                        self._chain_events, self._details_events):
             event = pending.get(reqId)
             if event:
                 event.set()
@@ -1086,6 +1237,14 @@ class IBApp(EWrapper, EClient):
                 'averageCost': averageCost,
                 'unrealizedPnL': unrealizedPNL,
                 'realizedPnL': realizedPNL,
+                # Option identity (plan 10-08). An option row's `symbol` is its UNDERLYING's
+                # ticker, so without these a SPY put is indistinguishable from SPY stock, and
+                # its averageCost (per contract) cannot be put on a per-unit basis.
+                'localSymbol': contract_obj.localSymbol,
+                'lastTradeDateOrContractMonth': contract_obj.lastTradeDateOrContractMonth,
+                'right': contract_obj.right,
+                'strike': contract_obj.strike,
+                'multiplier': contract_obj.multiplier,
             }
 
     def accountDownloadEnd(self, accountName):
@@ -1167,6 +1326,8 @@ class IBApp(EWrapper, EClient):
                 # request, and to know whether a multiplier applies to the price.
                 'secType': contract_obj.secType,
                 'currency': contract_obj.currency,
+                # The listing's own name (an option's full description), plan 10-08.
+                'localSymbol': contract_obj.localSymbol,
                 'side': execution.side,
                 'shares': execution.shares,
                 'price': execution.price,
@@ -1238,6 +1399,111 @@ class IBApp(EWrapper, EClient):
         event = self._pnl_events.get(reqId)
         if event:
             event.set()
+
+    # --- EWrapper callbacks: option chains and contract details (12-02) ---
+
+    def securityDefinitionOptionParameter(self, reqId, exchange, underlyingConId,
+                                          tradingClass, multiplier, expirations, strikes):
+        # ========================================================================
+        # OPTION CHAIN ROW — one per (exchange, tradingClass) for the underlying.
+        # Fired on the reader thread in answer to reqSecDefOptParams, once for
+        # every exchange the options list on (SMART, CBOE, PHLX, ... for SPY), and
+        # once per trading class where an underlying has several (SPX and SPXW).
+        # The stream ends with securityDefinitionOptionParameterEnd.
+        # ========================================================================
+
+        # IB hands expirations and strikes as SETS, which are unordered; sort them
+        # here so every consumer sees ascending expiries and strikes without having
+        # to remember to. Expiries are 'YYYYMMDD' strings, so a string sort is a
+        # date sort.
+        row = {
+            'exchange': exchange,
+            'trading_class': tradingClass,
+            'multiplier': multiplier,
+            'expirations': sorted(expirations),
+            'strikes': sorted(float(k) for k in strikes),
+            'underlying_con_id': underlyingConId,
+        }
+        # Append under the lock: the caller thread reads this list as soon as the
+        # End callback fires, and the reader thread is still writing until then.
+        with self.lock:
+            self.option_chains.setdefault(reqId, []).append(row)
+
+    def securityDefinitionOptionParameterEnd(self, reqId):
+        # Every exchange row has arrived: release the waiting get_option_chain.
+        event = self._chain_events.get(reqId)
+        if event:
+            event.set()
+
+    def contractDetails(self, reqId, contractDetails):
+        # ========================================================================
+        # CONTRACT DETAILS — one per listing that matches the requested Contract.
+        # A fully specified option matches one listing; a partial one (no strike,
+        # no class) can match hundreds. All are kept and resolve_contract judges
+        # whether the answer is unambiguous. The stream ends with
+        # contractDetailsEnd.
+        # ========================================================================
+        with self.lock:
+            self.contract_details.setdefault(reqId, []).append(contractDetails)
+
+    def contractDetailsEnd(self, reqId):
+        # Every matching listing has arrived: release the waiting resolve_contract.
+        event = self._details_events.get(reqId)
+        if event:
+            event.set()
+
+    # --- EWrapper callbacks: option greeks (12-02) ------------------------
+
+    def tickOptionComputation(self, reqId, tickType, tickAttrib, impliedVol, delta,
+                              optPrice, pvDividend, gamma, vega, theta, undPrice):
+        # ========================================================================
+        # OPTION GREEKS — implied vol, greeks and the underlying price for one
+        # option subscription. Fired on the reader thread while a reqMktData
+        # subscription on an OPT/FOP contract is open, once per tick type:
+        #   10 bid / 11 ask / 12 last computation, 13 IB's model computation
+        #   80-83 the same four on the DELAYED tier (reqMarketDataType(3))
+        # Mirrors tickPrice's live/delayed handling, so a delayed-only account
+        # still populates the store instead of looking silent.
+        #
+        # Signature matches ibapi 10.47.1 (checked 2026-12-06). If IB widens it
+        # again, as it did error()'s (see the errorTime trap there), this is the
+        # method to revisit.
+        #
+        # Live greeks need market-data entitlements for BOTH the option and its
+        # underlying (TWS API docs); without them nothing arrives here at all.
+        # ========================================================================
+
+        # Map the tick type to a label and a delayed flag. Unknown types are
+        # ignored rather than stored under a number nobody will look up.
+        label, delayed = _OPTION_COMPUTATION_TICKS.get(tickType, (None, False))
+        if label is None:
+            return
+
+        # IB marks a field it could not compute with a sentinel (-1 / -2 or
+        # Double.MAX_VALUE), not with None. Stored as a number, a sentinel
+        # poisons every downstream sum or plot (a delta of -2 on a put, an IV of
+        # 1.8e308), so each field is cleaned by its own valid range.
+        row = {
+            'impliedVol': _clean_greek(impliedVol, non_negative=True),
+            'delta': _clean_greek(delta, bounds=(-1.0, 1.0)),
+            'optPrice': _clean_greek(optPrice, non_negative=True),
+            'pvDividend': _clean_greek(pvDividend, non_negative=True),
+            'gamma': _clean_greek(gamma, non_negative=True),
+            'vega': _clean_greek(vega, non_negative=True),
+            # Theta is legitimately negative and can exceed -2 per day on an
+            # index option, so only the exact -2 sentinel is treated as missing.
+            'theta': _clean_greek(theta, sentinel=-2.0),
+            'undPrice': _clean_greek(undPrice, non_negative=True),
+            'delayed': delayed,
+            'tickAttrib': tickAttrib,
+            # Arrival time, so a consumer can tell a fresh model tick from a
+            # stale one left over from before the market closed.
+            'ts': time.time(),
+        }
+        # Write under the lock: the caller thread (a probe cell, the dashboard)
+        # reads this dict while the reader thread keeps updating it.
+        with self.lock:
+            self.option_greeks.setdefault(reqId, {})[label] = row
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1830,8 +2096,13 @@ def submit_rebalance_orders(
     units_col='units_diff',
     dry_run=True,
     contract_specs=None,
+    good_after=None,
 ):
     """Submit a batch of market orders implied by a rebalance table.
+
+    ``good_after`` (plan 10-08): None (send active now, as before), one goodAfterTime string
+    for every order, or a callable ``good_after(symbol, spec) -> str | None`` so each order
+    can wait for its OWN market's open (London ETFs and US options open at different times).
 
     Lives here, in the library, rather than in a runnable script. It was originally defined
     in ``orders/rebalance_port.py`` (now ``rebalance_port_basic.py``) — but that file is a
@@ -1966,7 +2237,10 @@ def submit_rebalance_orders(
         # **spec carries currency and, where known, con_id / exchange / sec_type — so the
         # order names the same contract the dry run printed, not a re-resolution of the bare
         # ticker. The keys match submit_market_order's parameter names exactly.
-        order_id = order_app.submit_market_order(symbol, action, quantity, **spec)
+        # Each order's activation time: per symbol when a callable is given (plan 10-08).
+        when = good_after(symbol, spec) if callable(good_after) else good_after
+        order_id = order_app.submit_market_order(symbol, action, quantity, good_after=when,
+                                                 **spec)
 
         # confirms that the order was submitted with the given specifications and the order ID that
         #  IBKR assigned to it. This is useful for tracking and debugging.
@@ -2780,6 +3054,307 @@ def get_pnl_single_data(
 
 
 # ═══════════════════════════════════════════════════════════════════════════
+# Listed options: resolve a contract, discover a chain (12-02)
+# ═══════════════════════════════════════════════════════════════════════════
+#
+# The two-step flow for addressing a real option:
+#   1. get_option_chain  -> which expiries, strikes and trading classes exist
+#   2. resolve_contract  -> confirm ONE chosen (expiry, strike, right, class) is
+#                           a real listing, and get its conId
+# Step 2 matters because the chain is a cross product: IB's own docs warn that
+# not every (expiry, strike) pair it lists is a valid contract.
+#
+# Both follow section 0 of ibkr_requests.md: reserve a reqId, register a store
+# and an Event, send, _wait_for, check req_errors, and clean up in `finally`.
+
+def get_contract_details(app, contract_obj, timeout=15):
+    # ============================================================================
+    # ALL MATCHING LISTINGS — reqContractDetails, returning every match.
+    # Split out of resolve_contract during 12-02's checkpoint (2026-12-06): the
+    # chain's strike list is the UNION across all expiries, so picking a strike
+    # for one expiry needs that expiry's own listed strikes. A partial spec
+    # (symbol, OPT, expiry, right, class, no strike) sent here returns exactly
+    # those, one ContractDetails per listed strike.
+    #
+    # reqContractDetails is THROTTLED by IB and must not be looped over a whole
+    # option chain; use get_option_chain for discovery and resolve only the
+    # contracts actually chosen.
+    #
+    # Returns a list of ibapi ContractDetails (possibly empty). Raises
+    # RuntimeError when TWS refuses the request, TimeoutError when nothing comes
+    # back at all.
+    # ============================================================================
+
+    # Reserve a reqId from the shared counter: request and order ids share one
+    # numeric space at IB, so a private counter would collide with order ids.
+    req_id = app.next_req_id()
+    # One Event per request, so several resolutions in flight cannot release
+    # each other.
+    event = threading.Event()
+    # Register the store and the Event BEFORE sending: the first callback can
+    # arrive on the reader thread before reqContractDetails even returns.
+    with app.lock:
+        app.contract_details[req_id] = []
+        app._details_events[req_id] = event
+
+    try:
+        # Send the request and block until contractDetailsEnd, or until error()
+        # sets the same Event on a refusal.
+        app.reqContractDetails(req_id, contract_obj)
+        _wait_for(event, timeout, 'contract details')
+
+        # Read both outcomes under the lock: matches and any terminal error.
+        with app.lock:
+            matches = list(app.contract_details.get(req_id, []))
+            refusal = app.req_errors.get(req_id)
+
+        # A refusal (e.g. 200 "No security definition has been found") unblocks
+        # the Event with no matches. Report TWS's own reason rather than "no
+        # match", because the reason is usually the fix (wrong exchange, class).
+        if refusal and not matches:
+            code, text = refusal
+            raise RuntimeError(f'TWS refused contract details for {_describe(contract_obj)}: '
+                               f'{code} {text}')
+        return matches
+
+    finally:
+        # Drop the per-request state whatever happened, so a long-lived app
+        # (the dashboard) does not accumulate dead entries.
+        with app.lock:
+            app.contract_details.pop(req_id, None)
+            app._details_events.pop(req_id, None)
+
+
+def resolve_contract(app, contract_obj, timeout=15):
+    # ============================================================================
+    # RESOLVE ONE CONTRACT — reqContractDetails, demanding exactly one match.
+    # Called before quoting or ordering a listed instrument, and by
+    # get_option_chain to find an underlying's conId. Blocks the caller thread
+    # until contractDetailsEnd (or a refusal) arrives on the reader thread; the
+    # request plumbing itself lives in get_contract_details.
+    #
+    # reqContractDetails is THROTTLED by IB and must not be looped over a whole
+    # option chain; use get_option_chain for discovery and resolve only the
+    # contracts actually chosen.
+    #
+    # Returns the single ibapi ContractDetails. Raises LookupError when zero or
+    # several listings match (never picks one silently), RuntimeError when TWS
+    # refuses the request, TimeoutError when nothing comes back at all.
+    # ============================================================================
+
+    # Every match (or the refusal / timeout) from the shared request helper.
+    matches = get_contract_details(app, contract_obj, timeout=timeout)
+
+    # Zero matches without an error is possible for an over-tight spec.
+    if not matches:
+        raise LookupError(f'No listing matches {_describe(contract_obj)}.')
+    # Several matches means the spec is ambiguous (typically a missing
+    # tradingClass or exchange). List them so the caller can tighten it.
+    if len(matches) > 1:
+        listed = '; '.join(
+            f'{d.contract.localSymbol or d.contract.symbol} '
+            f'class={d.contract.tradingClass} exch={d.contract.exchange} '
+            f'conId={d.contract.conId}'
+            for d in matches[:10]
+        )
+        more = f' (+{len(matches) - 10} more)' if len(matches) > 10 else ''
+        raise LookupError(f'{len(matches)} listings match {_describe(contract_obj)}: '
+                          f'{listed}{more}')
+    # Exactly one: the unambiguous answer.
+    return matches[0]
+
+
+def get_option_chain(app, symbol, sec_type='STK', con_id=None, fut_fop_exchange='',
+                     exchange='SMART', currency='USD', timeout=15):
+    # ============================================================================
+    # OPTION CHAIN — reqSecDefOptParams for one underlying.
+    # Called to discover which expiries, strikes and trading classes exist
+    # before choosing a contract. Blocks the caller thread until
+    # securityDefinitionOptionParameterEnd (or a refusal) arrives.
+    #
+    # Arguments follow IB's request: the UNDERLYING's symbol, its secType
+    # ('STK' for SPY/SMH, 'IND' for SPX/NDX, 'FUT' for ES/NQ) and its conId.
+    # fut_fop_exchange is '' for stock and index options and the futures
+    # exchange ('CME') for futures options.
+    #
+    # Returns a DataFrame with one row per (exchange, trading_class): exchange,
+    # trading_class, multiplier, expirations (sorted 'YYYYMMDD' strings),
+    # strikes (sorted floats), underlying_con_id. Unlike reqContractDetails this
+    # request is NOT throttled (IB, API 9.72+).
+    # ============================================================================
+
+    # reqSecDefOptParams REQUIRES the underlying's conId. If the caller has not
+    # got one, resolve the underlying first: one throttled call, made once.
+    if con_id is None:
+        underlying = contract(symbol, sec_type=sec_type, exchange=exchange, currency=currency)
+        con_id = resolve_contract(app, underlying, timeout=timeout).contract.conId
+
+    # Reserve a reqId and register store + Event before sending, as above.
+    req_id = app.next_req_id()
+    event = threading.Event()
+    with app.lock:
+        app.option_chains[req_id] = []
+        app._chain_events[req_id] = event
+
+    try:
+        # Send and block until the End callback, or until error() sets the Event.
+        app.reqSecDefOptParams(req_id, symbol, fut_fop_exchange, sec_type, int(con_id))
+        _wait_for(event, timeout, 'option chain')
+
+        # Read the collected rows and any refusal together under the lock.
+        with app.lock:
+            rows = list(app.option_chains.get(req_id, []))
+            refusal = app.req_errors.get(req_id)
+
+        # A refusal with nothing collected is a failed request: report TWS's
+        # reason (bad conId, wrong secType) rather than an empty frame that looks
+        # like "this underlying has no options".
+        if refusal and not rows:
+            code, text = refusal
+            raise RuntimeError(f'TWS refused the option chain for {symbol}: {code} {text}')
+
+        # One row per (exchange, trading_class), in a stable order so printed
+        # chains and test expectations do not depend on callback arrival order.
+        columns = ['exchange', 'trading_class', 'multiplier', 'expirations',
+                   'strikes', 'underlying_con_id']
+        frame = pd.DataFrame(rows, columns=columns)
+        if not frame.empty:
+            frame = frame.sort_values(['exchange', 'trading_class']).reset_index(drop=True)
+        return frame
+
+    finally:
+        # Clean up the per-request state in every outcome.
+        with app.lock:
+            app.option_chains.pop(req_id, None)
+            app._chain_events.pop(req_id, None)
+
+
+def select_chain_row(frame, trading_class, exchange='SMART'):
+    """The chain row for one trading class, preferring the given exchange.
+
+    Extracted from the 12-02 probe and order harness so the console (10-03) can
+    reuse it. Pure: reads a get_option_chain() frame, sends nothing to TWS.
+    """
+    # The chain lists every exchange separately and, for SPY, three classes:
+    # the standard SPY plus the non-standard 2SPY and B1SPY series, which carry
+    # only a handful of expiries. Taking "the first row" picked 2SPY on the
+    # first run, so the class is named explicitly.
+    rows = frame[frame['trading_class'] == trading_class]
+    if rows.empty:
+        raise LookupError(f'no {trading_class} rows; classes seen: '
+                          f'{sorted(set(frame["trading_class"]))}')
+    # Every exchange carries the same expiry/strike lists for a class, so the
+    # preferred exchange only matters for readability; fall back to any row.
+    preferred = rows[rows['exchange'] == exchange]
+    return (preferred if not preferred.empty else rows).iloc[0]
+
+
+def candidate_expiries(expirations, target_days, n=3, rule='nearest', today=None):
+    """Up to n chain expiries ('YYYYMMDD') ordered by how well they fit target_days.
+
+    rule='nearest'  : closest to target_days calendar days out, either side.
+    rule='at_least' : only expiries at least target_days out, soonest first, so a
+                      hedge is never shorter than planned (the 12-02 follow-up:
+                      "nearest 90 days" picked a February SPY expiry, 82 days out).
+    Pure: no TWS call. `today` is injectable for tests.
+    """
+    # Day counts are calendar days from today, the same basis as TARGET_DAYS in
+    # the scripts and the 63-bar (~90 calendar day) roll the research uses.
+    today = today or date.today()
+    dated = [(e, (datetime.strptime(e, '%Y%m%d').date() - today).days) for e in expirations]
+    if rule == 'nearest':
+        # Closest either side; ties resolve to the earlier expiry via the stable sort.
+        ordered = sorted(dated, key=lambda pair: abs(pair[1] - target_days))
+    elif rule == 'at_least':
+        # Drop anything shorter than the target, then take the soonest remaining.
+        ordered = sorted([p for p in dated if p[1] >= target_days], key=lambda pair: pair[1])
+    else:
+        raise ValueError(f"rule must be 'nearest' or 'at_least', got {rule!r}")
+    return [e for e, _ in ordered[:n]]
+
+
+def find_listed_option(app, symbol, chain_row, target_strike, target_days, right='P',
+                       sec_type='OPT', exchange='SMART', trading_class=None,
+                       expiry_rule='nearest', n_expiries=3, n_strikes=6, timeout=10):
+    # ============================================================================
+    # NEAREST LISTED OPTION — candidate search over one chain row.
+    # Called after get_option_chain() + select_chain_row() to turn a target
+    # (strike, days to expiry) into a REAL listed contract. Blocks the caller
+    # thread for at most n_expiries x n_strikes resolve_contract() calls.
+    #
+    # Why a search: the chain's expiry list is exact, but its strike list is a
+    # UNION across every expiry, so an (expiry, strike) pair taken from it need
+    # not exist. Measured 2026-12-06: a partial-spec lookup (no strike) is
+    # unreliable on this account, refused in 0.3 s for an SPY expiry the chain
+    # lists and silent for 120 s on SPX, while a FULLY specified lookup answers
+    # within a second either way. So candidates are tried fully specified,
+    # closest first, and the first that lists wins: usually one or two calls.
+    #
+    # Returns (ContractDetails or None, number of candidates tried).
+    # ============================================================================
+
+    # Strikes nearest the target first; the expiry order comes from the rule.
+    strikes = sorted(chain_row['strikes'], key=lambda k: abs(k - target_strike))[:n_strikes]
+    expiries = candidate_expiries(chain_row['expirations'], target_days,
+                                  n=n_expiries, rule=expiry_rule)
+    # The chain row knows its own class; an explicit argument overrides it.
+    cls = trading_class or chain_row.get('trading_class') or None
+    tried = 0
+    # Expiry is the outer loop: staying on the best-fitting expiry and moving
+    # outward in strike beats jumping to a worse expiry at the exact strike.
+    for expiry in expiries:
+        for strike in strikes:
+            tried += 1
+            spec = contract(symbol, sec_type=sec_type, exchange=exchange,
+                            last_trade_date_or_contract_month=expiry, strike=strike,
+                            right=right, trading_class=cls)
+            try:
+                return resolve_contract(app, spec, timeout=timeout), tried
+            except (LookupError, RuntimeError, TimeoutError):
+                # Not listed (or ambiguous / silent): try the next candidate.
+                continue
+    return None, tried
+
+
+def last_option_price(app, contract_obj, duration='3 D', bar_size='1 hour'):
+    """Most recent option price from intraday bars (MIDPOINT, then TRADES), or None.
+
+    Measured 2026-12-06: TWS refuses DAILY bars for options ("No data of type
+    EODChart is available ... security type 'Option' ... '1 day'"), and serves
+    hourly / 4-hour bars only back to roughly six weeks before today, whatever
+    duration is asked for. Expired options have no history at all.
+    """
+    # MIDPOINT first: a thin option may not have printed a trade in the final
+    # hour, while its quote midpoint always moves. TRADES is the fallback.
+    for what in ('MIDPOINT', 'TRADES'):
+        try:
+            bars = get_historical_bars(app, contract_obj, duration, bar_size, what_to_show=what)
+        except Exception:  # a refusal for one basis should not stop the other
+            continue
+        if bars:
+            return float(bars[-1]['close'])
+    return None
+
+
+def _describe(contract_obj):
+    """One-line, human-readable rendering of a Contract for error messages."""
+    # Only the fields that were actually set, so a partial spec reads as partial.
+    parts = [contract_obj.symbol, contract_obj.secType, contract_obj.exchange]
+    if contract_obj.lastTradeDateOrContractMonth:
+        parts.append(contract_obj.lastTradeDateOrContractMonth)
+    # ibapi's unset strike is UNSET_DOUBLE (Double.MAX_VALUE), not 0, so a plain
+    # truthiness test printed "1.79769e+308" for every non-option contract.
+    # Only a real, finite strike is shown.
+    if contract_obj.strike and abs(contract_obj.strike) < 1e300:
+        parts.append(f'{contract_obj.strike:g}')
+    if contract_obj.right:
+        parts.append(contract_obj.right)
+    if contract_obj.tradingClass:
+        parts.append(f'class={contract_obj.tradingClass}')
+    return ' '.join(str(p) for p in parts if p)
+
+
+# ═══════════════════════════════════════════════════════════════════════════
 # Submit and manage orders and trades
 # ═══════════════════════════════════════════════════════════════════════════
 
@@ -2827,8 +3402,20 @@ class OrderApp:
         currency='USD',
         primary_exchange=None,
         con_id=None,
+        good_after=None,
+        **contract_fields,
     ):
-        """Place a market order for the specified contract."""
+        """Place a market order for the specified contract.
+
+        ``good_after``: optional goodAfterTime (see ``market_order``). ``contract_fields``
+        passes option fields (strike, right, multiplier, trading_class,
+        last_trade_date_or_contract_month) through to ``contract()``, so a resolved put can
+        be sent through the same call as a stock (plan 10-08). Keys a spec carries for the
+        caller's own use (long_name) are dropped before the contract is built.
+        """
+        allowed = {"strike", "right", "multiplier", "trading_class",
+                   "last_trade_date_or_contract_month"}
+        extra = {k: v for k, v in contract_fields.items() if k in allowed and v is not None}
         # Build the IB contract first so the order points at the right
         # instrument.
         #
@@ -2846,10 +3433,11 @@ class OrderApp:
             currency=currency,
             primary_exchange=primary_exchange,
             con_id=con_id,
+            **extra,
         )
 
         # Build a market order and submit it through the shared app.
-        order = market_order(action, quantity)
+        order = market_order(action, quantity, good_after=good_after)
         return self.place_order(contract_obj, order)
 
     def submit_limit_order(

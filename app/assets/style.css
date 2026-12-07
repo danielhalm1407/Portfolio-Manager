@@ -1,13 +1,539 @@
 /* Dash auto-serves everything in app/assets/ */
+/* Dark palette mirrors src/portutils/viz/theme.py (PAGE_BG #111, PAPER_BG rgb(17,17,17), INK
+   #e0e0e0, GRID #526070, MUTED #6e7681) so the figures and the page read as one surface. */
+
+:root {
+    --bg: #0d0d0d;
+    --panel: rgb(17, 17, 17);
+    --line: #2a2f36;
+    --grid: #526070;
+    --ink: #e0e0e0;
+    --muted: #6e7681;
+    --accent: #7eb8f7;
+    --pos: #3fb950;
+    --neg: #f85149;
+}
+
 body {
-    font-family: sans-serif;
-    margin: 2rem;
-    background-color: #0f0f0f;
-    color: #e0e0e0;
+    font-family: "Segoe UI", system-ui, sans-serif;
+    /* Dense by default: a trading screen, so more rows beat more air. */
+    font-size: 12px;
+    margin: 0;
+    background-color: var(--bg);
+    color: var(--ink);
+}
+
+nav {
+    padding: 6px 14px;
+    border-bottom: 1px solid var(--line);
 }
 
 nav a {
     margin-right: 1.5rem;
-    color: #7eb8f7;
+    color: var(--accent);
     text-decoration: none;
 }
+
+/* ---- Console grid: chart top-left, orders under it, watch list spanning the right ---- */
+.console { padding: 8px 12px; }
+
+.topbar {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.console-grid {
+    display: grid;
+    /* The watch list needs the room: ten columns of numbers. */
+    /* --left-w is set by assets/console_split.js when the splitter is dragged. */
+    grid-template-columns: var(--left-w, 45%) 6px minmax(0, 1fr);
+    grid-template-rows: var(--chart-h, 56vh) 6px minmax(120px, 1fr);
+    grid-template-areas:
+        "chart  split watch"
+        "rowsplit split watch"
+        "orders split watch";
+    column-gap: 4px;
+    row-gap: 4px;
+    height: calc(100vh - 90px);
+    min-height: 480px;
+}
+
+.panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 8px 10px;
+    min-width: 0;
+    position: relative;
+}
+
+.splitter { grid-area: split; cursor: col-resize; border-radius: 3px; background: transparent; }
+.splitter:hover, body.resizing .splitter { background: var(--grid); }
+body.resizing { cursor: col-resize; user-select: none; }
+.chart-panel { grid-area: chart; display: flex; flex-direction: column; }
+.orders-panel { grid-area: orders; overflow: auto; }
+/* Panel sizing responds to THIS panel's width (set by the splitter), not the window's.
+   Column dropping is replaced below by the watchlist's own scrolling viewport. */
+.watch-panel { grid-area: watch; overflow: auto; container-type: inline-size; container-name: wl; }
+.chart-graph { flex: 1; min-height: 0; }
+
+/* The horizontal handle gives orders their own height without changing the watch list. */
+.row-splitter { grid-area: rowsplit; cursor: row-resize; border-radius: 3px; touch-action: none; position: relative; }
+.row-splitter::after { content: ""; position: absolute; width: 40px; height: 2px; top: 2px; left: calc(50% - 20px); background: var(--muted); }
+.row-splitter:hover, .row-splitter:focus, body.resizing-rows .row-splitter { background: var(--grid); }
+body.resizing-rows { cursor: row-resize; user-select: none; }
+.chart-panel { min-height: 0; }
+/* Keep a large recorded portfolio's selected tickers from consuming the plot. */
+#chart-series .Select-multi-value-wrapper { max-height: 76px; overflow-y: auto; }
+.chart-panel.expanded { position: fixed; inset: 12px; z-index: 1500; overflow: auto; }
+body.chart-expanded { overflow: hidden; }
+
+.panel-head {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 6px;
+}
+.panel-head.wrap { flex-wrap: wrap; }
+.panel-title { font-weight: 600; font-size: 14px; margin-right: auto; }
+.sub-head { color: var(--muted); font-size: 11px; margin: 0 0 4px; display: flex; gap: 10px; align-items: center; }
+.sub-head > span { margin-right: auto; }
+.filter { background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; padding: 2px 6px; font-size: 11px; width: 150px; }
+.kebab { padding: 0 8px; font-size: 14px; line-height: 18px; }
+.col-menu { top: 96px; width: 170px; }
+.col-list label { display: block; padding: 2px 0; cursor: pointer; }
+
+/* Segmented radio buttons */
+.seg label {
+    margin-right: 2px;
+    padding: 2px 7px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    cursor: pointer;
+}
+.seg input { display: none; }
+.seg label:has(input:checked) { background: #1f2a37; border-color: var(--accent); color: var(--accent); }
+.match { color: var(--muted); }
+
+.badge {
+    padding: 2px 8px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    color: var(--muted);
+    font-size: 12px;
+}
+.badge.demo { border-color: #9e6a03; color: #d29922; }
+
+/* Every console button looks like the page tabs in the nav line (Console / Themes /
+   Conviction): blue lettering on the near-black panel, in a bordered rectangle, with the accent
+   edge on hover (user, 2026-12-07; was a grey-blue fill with white text). A lit or primary
+   button takes the tabs' "open" look: the #1f2a37 fill with the accent edge. */
+.btn {
+    background: var(--panel);
+    color: var(--accent);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 3px 10px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.btn:hover { border-color: var(--accent); }
+.btn:disabled { color: var(--muted); border-color: var(--line); cursor: default; }
+.btn.primary { border-color: var(--accent); color: var(--accent); background: #1f2a37; }
+
+/* Date picker on the dark background */
+.dates .DateInput_input { background: var(--panel); color: var(--ink); font-size: 12px; padding: 2px 6px; }
+.dates .DateRangePickerInput { background: var(--panel); border-color: var(--line); }
+
+/* ---- Watch list rows ---- */
+.wl-row {
+    /* FLEX, not a fixed grid: a column explicitly chosen off gives its width to the rest;
+       selected columns squeeze before horizontal scrolling takes over. */
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    padding: 2px 4px;
+    white-space: nowrap;
+    font-size: 11.5px;
+}
+/* Each column's width comes from two variables on #watchlist: --w-<col> (basis, px) and
+   --g-<col> (grow). Unset, a numeric column grows to share the space; once its header
+   edge is dragged, console_cols.js sets both and the column holds that width. */
+/* border-box: the header cell carries padding for its ⋮ and resize handle, and without this
+   that padding would be ADDED to the width, pushing every header out of line with its data. */
+/* min-width is the narrowest a column may be squeezed to: wide enough that a whole value such as
+   "−$137,812" or "$1,662,140" still reads. Past that, the list scrolls sideways instead of
+   cutting numbers off. console_cols.js sums these same computed minimums for the row width. */
+.wl-row > * { min-width: 64px; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box; }
+.wl-row > .c-realised_pnl, .wl-row > .c-unrealised_pnl { min-width: 78px; }
+.wl-row > .c-value { min-width: 86px; }
+.wl-row > .c-peak, .wl-row > .c-last_price { min-width: 70px; }
+/* The symbol column squeezes FIRST (260px down to 190px) so every data column stays on screen as
+   long as possible; only then does the list scroll horizontally. */
+.wl-row > .c-symbol { flex: var(--g-symbol, 0) 1 var(--w-symbol, 260px); min-width: 190px; }
+.wl-row > .c-total_return { flex: var(--g-total_return, 1) 1 var(--w-total_return, 60px); }
+.wl-row > .c-realised_pnl { flex: var(--g-realised_pnl, 1) 1 var(--w-realised_pnl, 60px); }
+.wl-row > .c-unrealised_pnl { flex: var(--g-unrealised_pnl, 1) 1 var(--w-unrealised_pnl, 64px); }
+.wl-row > .c-max_drawdown { flex: var(--g-max_drawdown, 1) 1 var(--w-max_drawdown, 60px); }
+.wl-row > .c-peak { flex: var(--g-peak, 1) 1 var(--w-peak, 60px); }
+.wl-row > .c-weight { flex: var(--g-weight, 1) 1 var(--w-weight, 56px); }
+.wl-row > .c-value { flex: var(--g-value, 1) 1 var(--w-value, 70px); }
+.wl-row > .c-last_price { flex: var(--g-last_price, 1) 1 var(--w-last_price, 56px); }
+.wl-row > .c-theme { flex: var(--g-theme, 0) 1 var(--w-theme, 118px); }
+.wl-row > .c-sub_theme { flex: var(--g-sub_theme, 0) 1 var(--w-sub_theme, 108px); }
+
+/* Columns used to leave from the RIGHT as the panel narrowed. They now squeeze to readable
+   widths, then scroll horizontally; only an explicit column choice hides a column. */
+.watch-panel { display: flex; flex-direction: column; overflow: hidden; min-height: 0; }
+.watch-panel > .panel-head, .watch-panel > .sub-head, .watch-panel > .match { flex-shrink: 0; }
+#watchlist { flex: 1; min-height: 0; overflow: auto; position: relative; }
+/* The row never gets narrower than every column's minimum added up (the symbol column's own
+   minimum included, measured by console_cols.js); narrower than that and #watchlist scrolls. */
+.wl-row { min-width: var(--wl-data-min, 860px); }
+.wl-head { z-index: 4; }
+.sym-name, .wl-overall .c-symbol > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.wl-head { color: var(--muted); font-size: 10.5px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); z-index: 1; }
+.wl-item { border-bottom: 1px solid #1a1e23; cursor: grab; }
+.wl-item:hover { background: #161b22; }
+.wl-item.dragging { opacity: 0.4; }
+.hdr { background: none; border: none; color: var(--muted); padding: 0; font: inherit; cursor: pointer; text-align: left; }
+.hdr.num { text-align: right; }
+.hdr:hover { color: var(--ink); }
+.wl-overall { font-weight: 600; }
+.wl-group > summary { list-style: none; cursor: pointer; border-bottom: 1px solid var(--line); }
+.wl-group > summary::-webkit-details-marker { display: none; }
+.wl-group > summary .sym::before { content: "▸ "; color: var(--muted); }
+.wl-group[open] > summary .sym::before { content: "▾ "; }
+.wl-group { margin-bottom: 4px; border-radius: 4px; }
+.wl-group.drop-target { outline: 1px dashed var(--accent); background: #10202f; }
+.wl-group.overview { border-bottom: 2px solid var(--line); margin-bottom: 8px; }
+
+.sym { overflow: hidden; text-overflow: ellipsis; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.pos { color: var(--pos); }
+.neg { color: var(--neg); }
+.sub { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.muted { color: var(--muted); }
+
+.dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-right: 6px;
+    vertical-align: middle;
+}
+
+.theme-cell {
+    background: none;
+    border: 1px solid transparent;
+    color: var(--ink);
+    text-align: left;
+    padding: 1px 4px;
+    border-radius: 3px;
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12px;
+}
+.theme-cell:hover { border-color: var(--line); background: #1f2a37; }
+
+.popover {
+    position: absolute;
+    top: 70px;
+    right: 14px;
+    width: 260px;
+    background: #161b22;
+    border: 1px solid var(--accent);
+    border-radius: 6px;
+    padding: 10px;
+    z-index: 10;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+}
+.popover .dd { margin: 4px 0; color: var(--ink); font-size: 12px; }
+.popover { color-scheme: dark; scrollbar-color: #59616c #20252b; scrollbar-width: thin; }
+.popover .Select-control, .popover .Select-menu-outer {
+    background: #272d34; border-color: #46505b; color: var(--ink);
+}
+.popover .Select-control { height: 30px; min-height: 30px; }
+.popover .Select-placeholder, .popover .Select--single > .Select-control .Select-value {
+    line-height: 28px; color: #aeb8c4;
+}
+.popover .Select-value-label, .popover .Select-input > input { color: var(--ink) !important; }
+.popover .Select-input { height: 28px; }
+.popover .Select-input > input { padding: 4px 0; }
+.popover .Select-value { background: #343d47; border-color: #536171; color: var(--ink); }
+.popover .VirtualizedSelectOption { background: #272d34; color: var(--ink); }
+.popover .VirtualizedSelectFocusedOption { background: #3b4652; }
+.popover .Select.is-focused > .Select-control { background: #303943; }
+.popover .row { display: flex; gap: 6px; justify-content: flex-end; }
+
+/* ---- Orders panel ---- */
+.tabs { margin-bottom: 6px; }
+.tab { background: var(--panel) !important; color: var(--muted) !important; border-color: var(--line) !important; padding: 4px 10px !important; }
+.tab--selected { color: var(--ink) !important; border-top: 2px solid var(--accent) !important; }
+.placeholder { color: var(--muted); padding: 12px 4px; }
+
+.orders-table { width: 100%; border-collapse: collapse; }
+.orders-table th { color: var(--muted); font-weight: 500; font-size: 11px; border-bottom: 1px solid var(--line); padding: 4px; }
+.orders-table td { padding: 4px; border-bottom: 1px solid #1a1e23; white-space: nowrap; }
+.orders-table td.reason { white-space: normal; max-width: 340px; }
+
+.reason-wrap { position: relative; }
+.reason-link { color: var(--accent); text-decoration: none; }
+.reason-link:hover { text-decoration: underline; }
+.hover-card {
+    display: none;
+    position: absolute;
+    /* Anchored RIGHT and opening leftwards: the reason column is the table's last, and a
+       card opening rightwards is clipped by the panel edge (the panel scrolls, so it clips). */
+    bottom: 100%;
+    right: 0;
+    width: 340px;
+    background: #161b22;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 8px 10px;
+    z-index: 20;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+    white-space: normal;
+}
+.reason-wrap:hover .hover-card { display: block; }
+/* The first rows sit just under the tab strip, where an upward card would be clipped by the
+   panel's top edge, so those open downwards instead. */
+.orders-table tbody tr:nth-child(-n+2) .hover-card { bottom: auto; top: 100%; }
+.hover-card > div { margin-bottom: 4px; }
+.card-title { font-weight: 600; margin-bottom: 6px; }
+.card-foot { color: var(--accent); font-size: 11px; }
+
+/* ---- Reasoning page ---- */
+.reasoning { max-width: 860px; margin: 16px auto; padding: 0 16px; line-height: 1.5; font-size: 14px; }
+.reasoning a { color: var(--accent); }
+.reasoning h3 { border-bottom: 1px solid var(--line); padding-bottom: 4px; margin-top: 22px; }
+.pills { display: flex; gap: 8px; flex-wrap: wrap; }
+.pill { border: 1px solid var(--line); border-radius: 10px; padding: 2px 10px; color: var(--muted); }
+.lede { font-size: 15px; }
+.cite { text-decoration: none; font-size: 12px; }
+code { color: #d2a8ff; }
+
+/* ---- Per-column header: label (sort), ⋮ menu, resize handle ---- */
+.hdr-cell { position: relative; display: flex; align-items: center; gap: 2px; padding-right: 6px; }
+.hdr-cell.num { justify-content: flex-end; }
+.hdr-cell .hdr { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hdr.filtered { color: var(--accent); }
+.col-kebab {
+    background: none; border: none; color: var(--muted); cursor: pointer; padding: 0 2px;
+    font-size: 12px; line-height: 1; opacity: 0.35;
+}
+.hdr-cell:hover .col-kebab, .col-kebab:hover { opacity: 1; color: var(--ink); }
+/* The drag target sits ON the boundary between this column and the next. */
+.col-resize {
+    position: absolute; right: -4px; top: 0; bottom: 0; width: 8px; cursor: col-resize; z-index: 2;
+}
+.col-resize:hover, body.resizing .col-resize:hover { background: var(--grid); opacity: 0.6; }
+
+/* ---- The ⋮ menu and the 🎨 menu ---- */
+.colpop { display: none; width: 280px; right: auto; }
+.colpop.open { display: block; }
+.pop-label { color: var(--muted); font-size: 11px; margin: 8px 0 3px; }
+.popover .row { margin-top: 6px; flex-wrap: wrap; }
+.popover .row.left { justify-content: flex-start; }
+.num-in { width: 80px; }
+.colourpop { top: 96px; width: 240px; }
+.colour-row { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
+.colour-in { width: 34px; height: 20px; padding: 0; border: 1px solid var(--line); background: none; cursor: pointer; }
+
+/* ---- Chart tools: mode / grouping / units / series, and the date slider ---- */
+.chart-tools { gap: 10px; }
+.series-dd { min-width: 220px; flex: 1; font-size: 11px; }
+.series-dd .Select-control, .series-dd .Select-menu-outer { background: var(--panel); border-color: var(--line); }
+.series-dd .Select-value { background: #1f2a37 !important; border-color: var(--line) !important; color: var(--ink) !important; }
+.series-dd .Select-value-label { color: var(--ink) !important; }
+.chart-slider { padding: 4px 8px 0; }
+.chart-slider .rc-slider-track { background-color: var(--accent); }
+.chart-slider .rc-slider-rail { background-color: var(--line); }
+.chart-slider .rc-slider-handle { border-color: var(--accent); background: var(--panel); }
+.dates .SingleDatePickerInput { background: var(--panel); border-color: var(--line); }
+
+/* ---- Symbols as chart show/hide buttons; faded = not on the chart ---- */
+.sym-btn { background: none; border: none; color: var(--ink); font: inherit; text-align: left; padding: 0; cursor: pointer; white-space: nowrap; }
+.sym-btn:disabled { cursor: default; }
+.wl-overall .sym-btn { font-weight: 600; }
+.faded { opacity: 0.35; }
+.sym-btn:not(:disabled):hover { opacity: 1; text-decoration: underline dotted; }
+.refreshpop { top: 34px; left: 660px; right: auto; width: 330px; }
+
+/* ---- 10-02.1: TradingView-style chart header, view menu, ⊕ compare, ⚙ strategy ---- */
+.chart-head { gap: 8px; }
+.chart-head .panel-title { margin-right: 0; }
+.btn.icon { font-size: 15px; line-height: 18px; padding: 2px 8px; }
+.view-btn { margin-left: auto; font-weight: 600; }
+.dirty { color: #d29922; }
+.chart-pop { top: 44px; z-index: 30; }
+.chart-pop.left { left: 10px; right: auto; width: 300px; }
+.chart-pop.right { right: 10px; left: auto; }
+.view-pop { width: 300px; max-height: 70vh; overflow: auto; }
+.strat-pop { width: 380px; max-height: 75vh; overflow: auto; }
+.menu-item {
+    display: block; width: 100%; text-align: left; background: none; border: none;
+    color: var(--ink); padding: 4px 6px; border-radius: 4px; cursor: pointer; font: inherit;
+    white-space: pre;
+}
+.menu-item:hover:not(:disabled) { background: #1f2a37; }
+.menu-item:disabled { color: var(--muted); cursor: default; }
+.popover hr { border: none; border-top: 1px solid var(--line); margin: 8px 0; }
+.strat-table { margin: 6px 0; }
+.strat-row { display: flex; gap: 6px; align-items: center; padding: 1px 0; }
+.strat-tk { width: 70px; }
+.btn.mini { padding: 0 6px; font-size: 11px; }
+
+/* The watch-list marker: "+" circle when off the chart, green circle with a white tick when on. */
+.cmp-box {
+    width: 15px; height: 15px; border-radius: 50%; border: 1px solid var(--muted);
+    background: none; color: var(--muted); font-size: 11px; line-height: 13px; padding: 0;
+    margin-right: 5px; cursor: pointer; vertical-align: middle; flex: none;
+}
+.cmp-box:hover { border-color: var(--ink); color: var(--ink); }
+.cmp-box.on { background: #2ea043; border-color: #2ea043; color: #fff; font-weight: 700; }
+.sym-name { background: none; border: none; color: var(--ink); font: inherit; padding: 0; cursor: pointer; }
+.sym-name:hover { text-decoration: underline dotted; }
+.wl-row > .c-symbol { display: flex; align-items: center; }
+.popover .row.left .dd { flex: 1; min-width: 150px; }
+
+/* ---- Icons drawn as SVG, not font glyphs (user feedback, 10-02.1) ----
+   A "+" or "✓" CHARACTER sits wherever the font puts it — off-centre in the circle — and the
+   font's tick is a curved brush stroke. These are drawn instead: a plus of two straight strokes
+   and a tick of two straight strokes, both with ROUNDED caps and joins, centred in the circle.
+   The marker buttons keep their "+" / "✓" text for screen readers and tests, hidden visually. */
+.cmp-box {
+    width: 16px; height: 16px; line-height: 16px; font-size: 0; color: transparent;
+    background-repeat: no-repeat; background-position: center; background-size: 12px 12px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M6 2.6v6.8M2.6 6h6.8' stroke='%238b949e' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+.cmp-box:hover {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M6 2.6v6.8M2.6 6h6.8' stroke='%23e0e0e0' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+.cmp-box.on, .cmp-box.on:hover {
+    background-color: #2ea043; border-color: #2ea043;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 6.3l2 2 4-4.6' fill='none' stroke='white' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.add-cmp-icon {
+    width: 24px; height: 24px; padding: 0; border-radius: 50%; border: 1.5px solid var(--muted);
+    background-color: transparent; background-repeat: no-repeat; background-position: center;
+    background-size: 14px 14px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M6 2v8M2 6h8' stroke='%23e0e0e0' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+.add-cmp-icon:hover { border-color: var(--accent); background-color: #1f2a37; }
+
+/* ---- Compact, collapsible chart controls (user, 2026-12-06) ----
+   The rows under the chart head (range buttons + dates, mode / grouping / units, put hedge)
+   sit in one wrapping container, so on a wide panel they share lines instead of stacking.
+   Everything inside is a size smaller than the rest of the page: these are settings, the plot
+   is the content. "Controls ▴" in the head row folds the whole container away. */
+.chart-controls { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; margin-bottom: 4px; }
+.chart-controls > .panel-head { margin-bottom: 0; gap: 6px; }
+.chart-controls .seg label { font-size: 10.5px; padding: 1px 5px; margin-right: 1px; }
+.chart-controls .muted { font-size: 10.5px; }
+.chart-controls .dates .DateInput { width: 74px; }
+.chart-controls .dates .DateInput_input { font-size: 10.5px; padding: 1px 4px; line-height: 16px; }
+.chart-controls .hedge-note { flex-basis: 100%; }
+.chart-panel.controls-collapsed .chart-controls { display: none; }
+.btn.small { font-size: 11px; padding: 1px 7px; }
+/* A lit toggle button (the "Trades: all" switch): the accent edge and text, like a chosen seg. */
+.btn.small.on { border-color: var(--accent); color: var(--accent); background: #1f2a37; }
+/* Head-row buttons stay on one line; the title gives way (ellipsis) on a narrow panel instead. */
+.chart-head .btn { white-space: nowrap; flex-shrink: 0; }
+.chart-head .panel-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The watch list's fold button keeps its label on one line. */
+#wl-collapse-btn { white-space: nowrap; flex-shrink: 0; }
+/* The put hedge block inside the strategy panel: a little air below it. */
+.hedge-tools { margin: 6px 0 8px; }
+
+
+/* ---- 2026-12-07: nav tabs, top bar folded into the nav line, round dots, R / U switches ---- */
+/* The page tabs: blue lettering as before, each in its own rectangle; the open one is filled. */
+nav { position: relative; display: flex; align-items: center; gap: 4px; min-height: 30px; padding: 4px 12px; }
+nav a { margin-right: 0; padding: 3px 12px; border: 1px solid var(--line); border-radius: 4px;
+        background: var(--panel); font-weight: 600; }
+nav a:hover { border-color: var(--accent); }
+nav a.active { background: #1f2a37; border-color: var(--accent); }
+/* The data badges and Refresh sit at the right of the nav line instead of a row of their own. */
+.topbar { position: absolute; top: 4px; right: 14px; margin: 0; z-index: 20; gap: 6px; }
+.topbar .badge { font-size: 10.5px; padding: 1px 7px; }
+.topbar .btn { font-size: 11px; padding: 1px 8px; }
+.topbar .refreshpop { top: 26px; right: 0; left: auto; }
+.console { padding-top: 6px; }
+.console-grid { height: calc(100vh - 52px); }
+/* A dot is a circle at any name length: it must never be squeezed by the flex row. */
+.dot { flex: 0 0 8px; min-width: 8px; }
+/* The R / U switches, right of the name. Lit = that part is drawn on the chart. */
+.parts { margin-left: auto; padding-left: 4px; display: inline-flex; gap: 2px; flex-shrink: 0; }
+.part-btn { font: 600 9.5px/14px system-ui; width: 16px; padding: 0; border: 1px solid var(--line);
+            border-radius: 3px; background: none; color: var(--muted); cursor: pointer; }
+.part-btn.on { background: #1f2a37; border-color: var(--accent); color: var(--accent); }
+.sym-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+/* ---- The separate chart window (/chart): the chart panel alone, the whole window ---- */
+body:has(.console.popout) nav { display: none; }
+.console.popout { padding: 6px; }
+.console.popout .console-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
+                                grid-template-areas: "chart"; height: calc(100vh - 12px); }
+.console.popout .watch-panel, .console.popout .orders-panel, .console.popout .splitter,
+.console.popout .row-splitter, .console.popout .topbar, .console.popout #chart-expand { display: none; }
+
+
+/* ---- 2026-12-07 (later): row ⋮ menus, marker and fold-arrow sizes ---- */
+/* The + / ✓ marker the size of the colour dot's neighbourhood: 13px, not 16px. */
+.cmp-box { width: 13px; height: 13px; line-height: 13px; background-size: 10px 10px; margin-right: 4px; }
+/* The fold arrow of a theme group: bigger, so it reads as a control. */
+.wl-group > summary .sym::before { font-size: 14px; line-height: 12px; margin-right: 2px; }
+/* The row's ⋮ (chart options) sits at the right end of the name cell. */
+.row-kebab { margin-left: auto; flex-shrink: 0; background: none; border: 1px solid transparent;
+             color: var(--muted); font-size: 13px; line-height: 13px; padding: 0 4px; cursor: pointer;
+             border-radius: 3px; }
+.row-kebab:hover, .row-kebab.open { color: var(--ink); border-color: var(--line); background: #1f2a37; }
+/* The open menu under its row: three switches, lit = shown. */
+.row-menu { display: flex; gap: 4px; padding: 3px 6px 5px 34px; background: #0f141a;
+            border-bottom: 1px solid var(--line); }
+.menu-chip { font-size: 10.5px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 10px;
+             background: none; color: var(--muted); cursor: pointer; }
+.menu-chip.on { background: #1f2a37; border-color: var(--accent); color: var(--accent); }
+.col-menu .pop-label { margin-top: 4px; }
+/* A tick or menu switch waiting for the server (console_sync.js): a pulsing ring. */
+.cmp-box.pending, .menu-chip.pending { box-shadow: 0 0 0 2px rgba(59,156,255,.55); animation: pending-pulse .8s ease-in-out infinite alternate; }
+@keyframes pending-pulse { from { box-shadow: 0 0 0 1px rgba(59,156,255,.25); } to { box-shadow: 0 0 0 3px rgba(59,156,255,.7); } }
+
+/* The one floating ⋮ menu (#row-pop), placed under the clicked ⋮ by console_sync.js. */
+.row-pop { width: 320px; z-index: 40; padding: 6px 8px; }
+.row-pop .row-menu { padding: 2px 0; background: none; border: none; flex-wrap: wrap; }
+.row-pop-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.row-pop-title { font-weight: 600; font-size: 11.5px; }
+.row-pop-close { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 12px; }
+
+/* Row chart controls follow the selected mode and remain readable in a narrow panel. */
+.row-pop { width: 310px; max-width: calc(100% - 16px); border-radius: 10px;
+    box-shadow: 0 12px 32px #0008; padding: 12px; max-height: 70vh; overflow-y: auto; }
+.row-pop .row-menu { gap: 6px; }
+.row-mode-label { flex-basis: 100%; color: var(--accent); font-size: 11px; padding-bottom: 4px; }
+.row-menu-label { flex-basis: 100%; color: var(--muted); font-size: 11px;
+    border-top: 1px solid #ffffff18; padding-top: 10px; margin-top: 4px; }
+.row-pop .menu-chip { min-height: 30px; padding: 5px 10px; border-radius: 6px; }
+.row-pop button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.row-pop { position: fixed; top: var(--row-pop-top, 100px); left: var(--row-pop-left, 50%); }
+
+/* ---- 2026-12-07: orders actions, "More ▾" plot settings, watch-list All / None ---- */
+/* Edit and Run & send now, styled like the page tabs in the nav line (Console / Themes /
+   Conviction): blue lettering, a bordered rectangle on the panel colour, accent edge on hover.
+   The row's wider gap keeps the two apart, so one is not clicked for the other. */
+.orders-actions { display: flex; gap: 14px; justify-content: flex-start; align-items: center; margin-bottom: 6px; }
+.btn.nav-btn { padding: 3px 12px; border: 1px solid var(--line); border-radius: 4px;
+               background: var(--panel); color: var(--accent); font-weight: 600; font-size: 12px; }
+.btn.nav-btn:hover { border-color: var(--accent); background: #1f2a37; }
+/* The "More ▾" menu: narrow, its sections stacked like the ⚙ panel's. */
+.more-pop { width: 250px; }
+.more-pop .seg { margin: 2px 0 4px; }
+/* "All" / "None" on the Portfolio overview row, a little apart from its label. */
+.wl-all { margin-left: 6px; }

@@ -1,0 +1,240 @@
+# Theme taxonomy for the local portfolio console (Phase 10 Track B, plan 10-02).
+#
+# WHY A SEPARATE FILE FROM asset_universe.yaml
+# --------------------------------------------
+# asset_universe.yaml's `sleeve` field already feeds the existing attribution roll-ups
+# (rebalance_study, check_existing_port). Themes are a DIFFERENT axis: what market story a
+# ticker expresses ("Hyperscalers & AI", "European banks"), not how the research books were
+# sleeved. Folding them into the universe file would mean one edit in the console could move
+# a number in a study that has nothing to do with it.
+#
+# WHO WRITES WHAT
+# ---------------
+# This file is HAND-WRITTEN and the console never rewrites it (yaml.safe_dump would strip
+# every comment here). Re-theming a ticker from the page — clicking its theme cell or dragging
+# its row onto another group — writes config/theme_overrides.yaml instead, which the loader
+# lays OVER the `tickers:` map below. Delete that file to get back to these defaults.
+#
+# Read it via portutils.utils.config (THEMES / theme_overrides), never by opening it directly.
+
+# ---- Themes, in DISPLAY ORDER (the watch list renders them top to bottom) ----
+# colour   : the dot in the group header and the line colour in the sleeve chart. Chosen to be
+#            distinct on the dark background, and kept in the same families hedge_sleeves.py
+#            used where a sleeve maps straight onto a theme (blues = equity, purples =
+#            financials, greens = EM/income, ambers = metals, yellow = managed futures).
+# tradable : false for reference-only groups (Benchmarks) — shown for comparison, never
+#            sized, so they carry no weight and no P&L.
+themes:
+  # Order and colours set by the user at the 10-02 checkpoint, 2026-12-06. Colours can also be
+  # changed from the console's 🎨 menu; those edits go to theme_overrides.yaml, not here.
+  - name: "Benchmarks"
+    colour: "#9aa4b2"          # grey: reference lines, not holdings
+    tradable: false
+    sub_themes: ["US large cap", "US tech"]
+  - name: "Global & quality equity"
+    colour: "#2ca02c"          # green (the colour Emerging markets had before 2026-12-06)
+    tradable: true
+    sub_themes: ["Global ex-US", "US large cap", "Quality factor", "Quality income", "Developed markets", "Consumer & industrials"]
+  - name: "Hyperscalers & broad tech"
+    colour: "#1f77b4"          # dark blue: hyperscalers and broad tech, software included
+    tradable: true
+    sub_themes: ["Hyperscalers", "Software", "Broad tech"]
+  - name: "AI enablers"
+    colour: "#6baed6"          # light blue: the picks-and-shovels of AI, largely semis
+    tradable: true
+    sub_themes: ["Semiconductors", "AI infrastructure"]
+  - name: "Emerging markets"
+    colour: "#e377c2"          # pink
+    tradable: true
+    sub_themes: ["Broad EM", "EM quality dividend", "EM high dividend", "Latin America", "Asia", "South Africa"]
+  - name: "Financials"
+    colour: "#9467bd"          # purple
+    tradable: true
+    sub_themes: ["US banks", "European banks", "Reinsurance", "Insurance", "Banks & financial services"]
+  - name: "Energy"
+    colour: "#e8590c"
+    tradable: true
+    sub_themes: ["LNG export", "Integrated energy", "Energy infrastructure", "Energy transition", "Inverse oil"]
+  - name: "Metals"
+    colour: "#f5a623"          # orange-amber
+    tradable: true
+    sub_themes: ["Copper", "Base metals", "Precious metals"]
+  - name: "Materials"
+    colour: "#ffd43b"          # the yellow Diversifiers had, a shade brighter
+    tradable: true
+    sub_themes: ["Broad materials", "Chemicals", "Mining", "Battery materials"]
+  - name: "Diversifiers"
+    colour: "#98df8a"          # faint green
+    tradable: true
+    sub_themes: ["Managed futures", "Merger arbitrage", "Alt risk premia", "AI adopters", "Healthcare & biotech", "Defence", "Infrastructure", "Real estate", "Blockchain"]
+
+  - name: "Fixed income"
+    colour: "#a87950"          # brown: bond and mortgage-income exposure
+    tradable: true
+    sub_themes: ["EM local currency bonds", "Corporate bonds", "Mortgage income"]
+
+# ---- Default ticker -> (theme, sub_theme) ----
+# `also` lists other themes the ticker touches. It is shown, never used for sizing or
+# roll-ups — a ticker counts toward exactly ONE theme, or the theme totals would double-count.
+tickers:
+  # Benchmarks — reference lines, not holdings.
+  SPY:   {theme: "Benchmarks", sub_theme: "US large cap", also: []}
+  QQQ:   {theme: "Benchmarks", sub_theme: "US tech", also: ["Hyperscalers & broad tech", "AI enablers"]}
+
+  # Hyperscalers & broad tech. MSFT/AMZN/GOOGL/META are a WATCH LIST for now: no position.
+  # Split from "AI enablers" on 2026-12-06: the platforms that SPEND on AI are a different
+  # bet from the suppliers they spend it with.
+  MSFT:  {theme: "Hyperscalers & broad tech", sub_theme: "Hyperscalers", also: ["AI enablers"]}
+  AMZN:  {theme: "Hyperscalers & broad tech", sub_theme: "Hyperscalers", also: []}
+  GOOGL: {theme: "Hyperscalers & broad tech", sub_theme: "Hyperscalers", also: ["AI enablers"]}
+  META:  {theme: "Hyperscalers & broad tech", sub_theme: "Hyperscalers", also: []}
+
+  # AI enablers — semiconductors, data infrastructure, smart grid and nuclear power supply.
+  FTXL:  {theme: "AI enablers", sub_theme: "Semiconductors", also: []}
+  # AINF is confirmed by the broker export as iShares AI Infrastructure.
+  # This replaces the original provisional classification based on its ticker name.
+  AINF:  {theme: "AI enablers", sub_theme: "AI infrastructure", also: []}
+
+  # Emerging markets.
+  "5MVL": {theme: "Emerging markets", sub_theme: "Broad EM", also: []}
+  DGRE:  {theme: "Emerging markets", sub_theme: "EM quality dividend", also: ["Global & quality equity"]}
+  DVYE:  {theme: "Emerging markets", sub_theme: "EM high dividend", also: []}
+
+  # Financials.
+  JPM:   {theme: "Financials", sub_theme: "US banks", also: []}
+  BARC:  {theme: "Financials", sub_theme: "European banks", also: []}
+  HSBA:  {theme: "Financials", sub_theme: "European banks", also: ["Emerging markets"]}
+  RNR:   {theme: "Financials", sub_theme: "Reinsurance", also: ["Diversifiers"]}
+
+  # Energy — the gas / power value chain this project's commodity extension is built around.
+  LNG:   {theme: "Energy", sub_theme: "LNG export", also: []}
+  XLE:   {theme: "Energy", sub_theme: "Integrated energy", also: []}
+
+  # Global & quality equity.
+  ACWX:  {theme: "Global & quality equity", sub_theme: "Global ex-US", also: ["Emerging markets"]}
+  CSPX:  {theme: "Global & quality equity", sub_theme: "US large cap", also: []}
+  EQLT:  {theme: "Global & quality equity", sub_theme: "Quality factor", also: []}
+  QDIV:  {theme: "Global & quality equity", sub_theme: "Quality income", also: []}
+
+  # Materials — a watch line until a position is chosen. XLB is the US materials sector ETF.
+  XLB:   {theme: "Materials", sub_theme: "Broad materials", also: ["Metals"]}
+
+  # Metals.
+  CPER:  {theme: "Metals", sub_theme: "Copper", also: ["Energy"]}
+  DBB:   {theme: "Metals", sub_theme: "Base metals", also: []}
+
+  # Diversifiers — the hedge legs of the hedge_sleeves book.
+  KMLM:  {theme: "Diversifiers", sub_theme: "Managed futures", also: []}
+  MNA:   {theme: "Diversifiers", sub_theme: "Merger arbitrage", also: []}
+  FLSP:  {theme: "Diversifiers", sub_theme: "Alt risk premia", also: []}
+
+  # Personal export instruments: thematic display buckets, not risk-equivalence claims.
+  # Leveraged/inverse products retain their specific sub-themes; EM bonds group with bonds.
+  2PAL: {theme: "Metals", sub_theme: "Precious metals", also: []}
+  3SOI: {theme: "Energy", sub_theme: "Inverse oil", also: []}
+  8PSB: {theme: "Metals", sub_theme: "Precious metals", also: []}
+  AAPL: {theme: "Hyperscalers & broad tech", sub_theme: "Hyperscalers", also: []}
+  ACGL: {theme: "Financials", sub_theme: "Insurance", also: []}
+  AGNC: {theme: "Fixed income", sub_theme: "Mortgage income", also: []}
+  AIAA: {theme: "Diversifiers", sub_theme: "AI adopters", also: []}
+  ALAG: {theme: "Emerging markets", sub_theme: "Latin America", also: []}
+  AMAT: {theme: "AI enablers", sub_theme: "Semiconductors", also: []}
+  AMD: {theme: "AI enablers", sub_theme: "Semiconductors", also: []}
+  ANET: {theme: "AI enablers", sub_theme: "AI infrastructure", also: []}
+  ARMR: {theme: "Diversifiers", sub_theme: "Defence", also: []}
+  ASML: {theme: "AI enablers", sub_theme: "Semiconductors", also: []}
+  AZO: {theme: "Global & quality equity", sub_theme: "Consumer & industrials", also: []}
+  BATG: {theme: "Materials", sub_theme: "Battery materials", also: []}
+  BKCG: {theme: "Diversifiers", sub_theme: "Blockchain", also: []}
+  BNKE: {theme: "Financials", sub_theme: "Banks & financial services", also: []}
+  BRLA: {theme: "Emerging markets", sub_theme: "Latin America", also: []}
+  BRO: {theme: "Financials", sub_theme: "Insurance", also: []}
+  BTEC: {theme: "Diversifiers", sub_theme: "Healthcare & biotech", also: []}
+  BX: {theme: "Financials", sub_theme: "Banks & financial services", also: []}
+  BYDDY: {theme: "Emerging markets", sub_theme: "Asia", also: []}
+  CBUK: {theme: "Emerging markets", sub_theme: "Asia", also: []}
+  CNX1: {theme: "Hyperscalers & broad tech", sub_theme: "Broad tech", also: []}
+  COPG: {theme: "Metals", sub_theme: "Copper", also: []}
+  CPRT: {theme: "Global & quality equity", sub_theme: "Consumer & industrials", also: []}
+  CRM: {theme: "Hyperscalers & broad tech", sub_theme: "Software", also: []}
+  DECK: {theme: "Global & quality equity", sub_theme: "Consumer & industrials", also: []}
+  DOCT: {theme: "Diversifiers", sub_theme: "Healthcare & biotech", also: []}
+  EMLB: {theme: "Fixed income", sub_theme: "EM local currency bonds", also: []}
+  EMLC: {theme: "Fixed income", sub_theme: "EM local currency bonds", also: []}
+  EQGB: {theme: "Hyperscalers & broad tech", sub_theme: "Broad tech", also: []}
+  ESIF: {theme: "Financials", sub_theme: "Banks & financial services", also: []}
+  ETN: {theme: "AI enablers", sub_theme: "AI infrastructure", also: []}
+  FCHP: {theme: "AI enablers", sub_theme: "Semiconductors", also: []}
+  FGRD: {theme: "AI enablers", sub_theme: "AI infrastructure", also: []}
+  FJTSY: {theme: "Hyperscalers & broad tech", sub_theme: "Software", also: []}
+  FTNT: {theme: "Hyperscalers & broad tech", sub_theme: "Software", also: []}
+  GDGB: {theme: "Metals", sub_theme: "Precious metals", also: []}
+  GGRG: {theme: "Global & quality equity", sub_theme: "Quality income", also: []}
+  GOLD: {theme: "Metals", sub_theme: "Precious metals", also: []}
+  GRMN: {theme: "Global & quality equity", sub_theme: "Consumer & industrials", also: []}
+  GWW: {theme: "Global & quality equity", sub_theme: "Consumer & industrials", also: []}
+  HEMC: {theme: "Emerging markets", sub_theme: "Broad EM", also: []}
+  HUBB: {theme: "AI enablers", sub_theme: "AI infrastructure", also: []}
+  HWM: {theme: "Global & quality equity", sub_theme: "Consumer & industrials", also: []}
+  IAIX: {theme: "AI enablers", sub_theme: "AI infrastructure", also: []}
+  IBN: {theme: "Emerging markets", sub_theme: "Asia", also: []}
+  IGUS: {theme: "Global & quality equity", sub_theme: "US large cap", also: []}
+  IJPH: {theme: "Global & quality equity", sub_theme: "Developed markets", also: []}
+  IWFQ: {theme: "Global & quality equity", sub_theme: "Quality factor", also: []}
+  KSPI: {theme: "Emerging markets", sub_theme: "Asia", also: []}
+  L: {theme: "Global & quality equity", sub_theme: "Consumer & industrials", also: []}
+  LIN: {theme: "Materials", sub_theme: "Broad materials", also: []}
+  LITG: {theme: "Materials", sub_theme: "Battery materials", also: []}
+  LKOR: {theme: "Emerging markets", sub_theme: "Asia", also: []}
+  LLY: {theme: "Diversifiers", sub_theme: "Healthcare & biotech", also: []}
+  LPLA: {theme: "Metals", sub_theme: "Precious metals", also: []}
+  LQDA: {theme: "Fixed income", sub_theme: "Corporate bonds", also: []}
+  LTAM: {theme: "Emerging markets", sub_theme: "Latin America", also: []}
+  MSCI: {theme: "Financials", sub_theme: "Banks & financial services", also: []}
+  MU: {theme: "AI enablers", sub_theme: "Semiconductors", also: []}
+  MUFG: {theme: "Financials", sub_theme: "Banks & financial services", also: []}
+  MUV2: {theme: "Financials", sub_theme: "Insurance", also: []}
+  NECB: {theme: "Financials", sub_theme: "Banks & financial services", also: []}
+  NRJL: {theme: "Energy", sub_theme: "Energy transition", also: []}
+  NUCG: {theme: "AI enablers", sub_theme: "AI infrastructure", also: []}
+  NVDA: {theme: "AI enablers", sub_theme: "Semiconductors", also: []}
+  NVO: {theme: "Diversifiers", sub_theme: "Healthcare & biotech", also: []}
+  "ON": {theme: "AI enablers", sub_theme: "Semiconductors", also: []}
+  ORLY: {theme: "Global & quality equity", sub_theme: "Consumer & industrials", also: []}
+  PAVE: {theme: "Diversifiers", sub_theme: "Infrastructure", also: []}
+  PCAR: {theme: "Global & quality equity", sub_theme: "Consumer & industrials", also: []}
+  PGR: {theme: "Financials", sub_theme: "Insurance", also: []}
+  PH: {theme: "Global & quality equity", sub_theme: "Consumer & industrials", also: []}
+  PHM: {theme: "Global & quality equity", sub_theme: "Consumer & industrials", also: []}
+  S2HGBA: {theme: "Global & quality equity", sub_theme: "Developed markets", also: []}
+  SDG9: {theme: "Diversifiers", sub_theme: "Infrastructure", also: []}
+  SDHA: {theme: "Fixed income", sub_theme: "Corporate bonds", also: []}
+  SDHG: {theme: "Fixed income", sub_theme: "Corporate bonds", also: []}
+  SGLP: {theme: "Metals", sub_theme: "Precious metals", also: []}
+  SLB: {theme: "Energy", sub_theme: "Integrated energy", also: []}
+  SLVP: {theme: "Metals", sub_theme: "Precious metals", also: []}
+  SMCI: {theme: "AI enablers", sub_theme: "AI infrastructure", also: []}
+  SMSN: {theme: "AI enablers", sub_theme: "Semiconductors", also: []}
+  SPFD: {theme: "Fixed income", sub_theme: "EM local currency bonds", also: []}
+  SPXP: {theme: "Global & quality equity", sub_theme: "US large cap", also: []}
+  SRSA: {theme: "Emerging markets", sub_theme: "South Africa", also: []}
+  STLA: {theme: "Global & quality equity", sub_theme: "Consumer & industrials", also: []}
+  TKOMY: {theme: "Financials", sub_theme: "Insurance", also: []}
+  TMUS: {theme: "Global & quality equity", sub_theme: "Consumer & industrials", also: []}
+  TRI: {theme: "Global & quality equity", sub_theme: "Consumer & industrials", also: []}
+  TSM: {theme: "AI enablers", sub_theme: "Semiconductors", also: []}
+  URI: {theme: "Global & quality equity", sub_theme: "Consumer & industrials", also: []}
+  URNG: {theme: "AI enablers", sub_theme: "AI infrastructure", also: []}
+  URNM: {theme: "AI enablers", sub_theme: "AI infrastructure", also: []}
+  URW: {theme: "Diversifiers", sub_theme: "Real estate", also: []}
+  VER: {theme: "Energy", sub_theme: "Energy transition", also: []}
+  VHYL: {theme: "Global & quality equity", sub_theme: "Quality income", also: []}
+  VPNG: {theme: "AI enablers", sub_theme: "AI infrastructure", also: []}
+  VRTX: {theme: "Diversifiers", sub_theme: "Healthcare & biotech", also: []}
+  VWESQ: {theme: "Global & quality equity", sub_theme: "Consumer & industrials", also: []}
+  WDEP: {theme: "Diversifiers", sub_theme: "Defence", also: []}
+  WENS: {theme: "Energy", sub_theme: "Integrated energy", also: []}
+  WREE: {theme: "Materials", sub_theme: "Battery materials", also: []}
+  XFVT: {theme: "Emerging markets", sub_theme: "Asia", also: []}
+  XLFS: {theme: "Financials", sub_theme: "Banks & financial services", also: []}
+  XSMW: {theme: "Materials", sub_theme: "Broad materials", also: []}

@@ -5,7 +5,7 @@ WHY THIS EXISTS (Phase 10, Track A / plan 10-01)
 ------------------------------------------------
 ``option_probe_figures.main()`` publishes five standalone figure pages and a link list. A reader
 following that link list lands on a chart with no argument around it: the findings, the caveats and
-the next steps all live in ``research/validation/option_ladder_prices_probe.md`` and were never published. This
+the next steps all live in ``research/put_option_hedging/option_ladder_prices_probe.md`` and were never published. This
 module renders that write-up to HTML and splices each figure in at the finding it belongs to, so
 one page carries the analysis AND its evidence.
 
@@ -50,9 +50,11 @@ from portutils.viz import theme
 # WHAT IS PUBLISHED, AND WHERE EACH FIGURE GOES
 # ============================================================================
 
-# The write-up this page renders, and the page it writes. `docs/` rather than `outputs/` because
-# `outputs/` is gitignored (.gitignore:37) and a published page must be committed to be served.
-WRITE_UP = PROJECT_ROOT / "research" / "validation" / "option_ladder_prices_probe.md"
+# The write-up this page renders, and the page it writes. `docs/` rather than `data/outputs/` because
+# `data/outputs/` is gitignored (.gitignore:37) and a published page must be committed to be served.
+# The write-up folder is named once, in pipelines.site_paths (13-04), so a rename cannot break this build.
+from pipelines.site_paths import RESEARCH_WRITEUPS  # noqa: E402
+WRITE_UP = RESEARCH_WRITEUPS / "option_ladder_prices_probe.md"
 DOCS = PROJECT_ROOT / "docs"
 # docs/probing/ since 13-01's 2026-09-26 amendment. docs/index.html is now the site HUB, which
 # links down to this report and to the 13-01 validation report; it is written by
@@ -480,7 +482,7 @@ def build_report(figures=None, write_up=WRITE_UP, out_path=REPORT_PATH, figure_a
     # is written rather than from an assumed docs/index.html. Same treatment for the write-up's own
     # directory: it defaulted to a hardcoded "research", which was silently correct only because
     # every write-up so far sat directly in research/ — the GFC write-up sits one level deeper, at
-    # research/validation/, and a link written relative to THAT (e.g. "../../docs/...") needs the
+    # research/put_option_hedging/, and a link written relative to THAT (e.g. "../../docs/...") needs the
     # matching source_dir or it resolves against the wrong base and 404s past the link check.
     page_dir = out_path.parent.relative_to(PROJECT_ROOT).as_posix()
     source_dir = write_up.parent.relative_to(PROJECT_ROOT).as_posix()

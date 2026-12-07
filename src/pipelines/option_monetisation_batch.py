@@ -11,7 +11,7 @@ demonstration run, not a parameter search:
 
 WHY A SCRIPT AND NOT MORE PROBE CELLS
 -------------------------------------
-``research/validation/option_ladder_prices_probe.py`` is twelve cells written to EXPLAIN the pricer one window at
+``research/put_option_hedging/option_ladder_prices_probe.py`` is twelve cells written to EXPLAIN the pricer one window at
 a time, and its mechanism work is finished (findings 1-9). A 5,204-bar run across several
 configurations is the wrong shape for that format. The data loading is IMPORTED from
 ``option_probe_figures`` rather than re-derived — one implementation of "what is the real IV
@@ -27,7 +27,7 @@ Cartesian product properly, on a stated metric, with the trial count recorded.
 
 WHAT THIS RUN HANDS FORWARD
 ---------------------------
-1. A per-bar equity series per configuration, written under ``outputs/option_monetisation/
+1. A per-bar equity series per configuration, written under ``data/outputs/option_monetisation/
    series/``. Max drawdown is NOT recoverable from an aggregate, so the stored primitive has to
    be the series: 13-02 and 13-03 score any window by SLICING these rather than re-running the
    simulator per origin, which is what collapses their cost from (grid x origins) runs to (grid).
@@ -70,7 +70,7 @@ from pipelines.option_probe_figures import (
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 PRICE_HISTORY = PROJECT_ROOT / "data" / "processed" / "prices_long_history.parquet"
-OUT_DIR = PROJECT_ROOT / "outputs" / "option_monetisation"
+OUT_DIR = PROJECT_ROOT / "data" / "outputs" / "option_monetisation"
 SERIES_DIR = OUT_DIR / "series"
 # The decision record, one file per configuration. Kept beside the per-bar series rather than
 # inside it because it is a different SHAPE: one row per fill, not one row per bar.
@@ -78,7 +78,10 @@ BLOTTER_DIR = OUT_DIR / "blotter"
 
 # 63 bars, the same quarterly cadence every prior plan used. Held FIXED here: tenor is a third
 # sweep axis and it belongs to a later plan, not to the engine's demonstration run.
-RESET_BARS = 63
+# The VALUE is owned by the library (portutils.strategies.hedge_overlay.DEFAULTS, 2026-12-06) so the
+# console's hedge overlay and this study can never drift apart; the rationale above stays here.
+from portutils.strategies.hedge_overlay import DEFAULTS as _HEDGE_DEFAULTS  # noqa: E402
+RESET_BARS = _HEDGE_DEFAULTS["reset_bars"]
 
 # Named drawdown episodes, for the "what did the hedge actually capture" columns. Chosen because
 # they are the three the milestone's claim rests on and the ones 11-01's COVERAGE.md confirms.
@@ -175,7 +178,7 @@ def run_one(name, rule, spot):
     # 13-01.1 exists to replace: over 5,201 bars and ~82 rolls per hedged configuration, that is
     # the ~6.5-minute-per-run cost 13-01.1's SUMMARY records, not the ~1-2s this plan's own
     # progress log has been quoting — which was always measured from
-    # research/validation/option_hedge_structures_probe.py's run_one, the ONLY place the fix had actually
+    # research/put_option_hedging/option_hedge_structures_probe.py's run_one, the ONLY place the fix had actually
     # been wired in. This script — the one AC-5/AC-6 name, the one meant to run "in one command"
     # — had silently never completed a run against the current engine: `python -m
     # pipelines.option_monetisation_batch` was still timing out past two minutes on a 5-config
@@ -336,7 +339,7 @@ def build_series_frame(state, rule, spot):
     and the rule's own per-bar read-outs, all joined by timestamp into ONE frame.
 
     Extracted from ``main()``'s loop (13-01 amendment, 2026-09-26) so a single ad hoc run — the
-    GFC-window figures in ``research/validation/option_hedge_structures_probe.py``, or a one-off
+    GFC-window figures in ``research/put_option_hedging/option_hedge_structures_probe.py``, or a one-off
     full-history smoke test of a single configuration — produces the EXACT SAME artefact this
     batch's own named-set run does, through one join rather than two copies of it that could
     drift. Nothing here re-derives what ``run_one`` already computed; this only reshapes it.

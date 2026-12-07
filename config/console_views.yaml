@@ -1,0 +1,101 @@
+# MACHINE-WRITTEN by the portfolio console (app/console_data.py).
+# Saved chart views; the default view lives in code, not here.
+views:
+- name: Tech overlay
+  portfolio: hedge_sleeves
+  mode: stack
+  group: theme
+  units: pct
+  series:
+  - Global & quality equity
+  - AI enablers
+  - Emerging markets
+  - Financials
+  - Metals
+  - Diversifiers
+  - Book total
+  - SPY (benchmark)
+  compare:
+  - MSFT
+  range: 3M
+  hedge: null
+  hedge_budget: 0.05
+  hidden: []
+- name: Tech and gas EW
+  portfolio: Tech and gas EW
+  mode: stack
+  group: theme
+  units: pct
+  series: null
+  compare: []
+  range: 3M
+  hedge: null
+  hedge_budget: 0.05
+  hidden: []
+- name: Personal portfolio
+  portfolio: Personal portfolio
+  mode: compare
+  group: ticker
+  units: pct
+  series: null
+  compare:
+  - SPY
+  range: All
+  hedge: null
+  hedge_budget: 0.05
+  hidden: []
+- name: Personal portfolio by theme
+  portfolio: Personal portfolio
+  mode: stack
+  group: theme
+  units: pct
+  series: null
+  compare: []
+  range: 3M
+  hedge: null
+  hedge_budget: 0.05
+  hidden: []
+- name: spy_kmlm
+  portfolio: spy_kmlm
+  mode: stack
+  group: theme
+  units: pct
+  series: null
+  compare: []
+  range: 3M
+  hedge: null
+  hedge_budget: 0.05
+  hidden: []
+- name: Personal portfolio (3)
+  portfolio: Personal portfolio
+  mode: stack
+  group: theme
+  units: pct
+  series: null
+  compare: []
+  range: 3M
+  hedge: null
+  hedge_budget: 0.05
+  hidden: []
+- name: Personal portfolio (4)
+  portfolio: Personal portfolio
+  mode: stack
+  group: theme
+  units: pct
+  series: null
+  compare: []
+  range: 3M
+  hedge: null
+  hedge_budget: 0.05
+  hidden: []
+- name: hedge_sleeves
+  portfolio: hedge_sleeves
+  mode: stack
+  group: theme
+  units: pct
+  series: null
+  compare: []
+  range: 3M
+  hedge: null
+  hedge_budget: 0.05
+  hidden: []

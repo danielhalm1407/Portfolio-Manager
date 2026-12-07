@@ -10,15 +10,19 @@ Run by path, from the repo root:
 python src/pipelines/<name>.py [--flags]
 ```
 
-## The ten
+## The pipelines
 
 | pipeline | what it does | broker? | doc |
 |---|---|---|---|
 | [`rebalance_live.py`](rebalance_live.py) | **The live constant-mix rebalancer.** The studied policy pointed at a real IBKR account. Dry run unless `--live`. | **places orders** | [rebalance_live.md](rebalance_live.md) |
+| [`suggest_orders.py`](suggest_orders.py) | **The daily paper rebalance** to the target book (Trading 212 pie x 0.95 plus a quarterly put hedge). Writes `data/outputs/live/suggested_<date>.json` for the console panel; with `--send`, submits market orders active one hour after each market opens (`--now` for at once). Once a day, never doubled. Plans 10-08 / 10-09. | **places orders (paper)** | [app.md](../../app/app.md) |
+| [`paper_order_log.py`](paper_order_log.py) | The paper account's append-only order log and daily book snapshot, in `data/processed/saved_portfolios/paper/`. | reads | [orders_fills_and_book.md](../portutils/portfolio/orders_fills_and_book.md) |
+| [`resolve_pie_contracts.py`](resolve_pie_contracts.py) | Maps each Trading 212 pie ticker to one IBKR listing (and its pence magnifier) in `config/contract_map.yaml`. | reads | — |
+| [`save_run_records.py`](save_run_records.py) | The one writer of the standard saved record set for a simulator run (plan 10-07). | offline | [orders_fills_and_book.md](../portutils/portfolio/orders_fills_and_book.md) |
 | [`cancel_orders.py`](cancel_orders.py) | The undo. Cancel one order or everything on the account, across all client ids. | **cancels orders** | [cancel_orders.md](cancel_orders.md) |
 | [`log_positions.py`](log_positions.py) | Daily position snapshot — the only permanent fix for TWS's ~7-day history ceiling. | reads | [log_positions.md](log_positions.md) |
 | [`cache_prices.py`](cache_prices.py) | Caches a wide daily close-price panel to `data/processed/` for offline scenario work. | reads | — |
-| [`rebalance_study.py`](rebalance_study.py) | Rebalancing as the source of realised P&L — three books, one price panel. | offline | [research/rebalance_realisation.md](../../research/rebalance_realisation.md) |
+| [`rebalance_study.py`](rebalance_study.py) | Rebalancing as the source of realised P&L — three books, one price panel. | offline | [research/rebalancing/rebalance_realisation.md](../../research/rebalancing/rebalance_realisation.md) |
 | [`drawdown_rotation_sim.py`](drawdown_rotation_sim.py) | Scenario: what happens to realised vs unrealised P&L if the hedge is cut on a drawdown. | offline | — |
 | [`scrape_commentary.py`](scrape_commentary.py) | Scrapes Reuters commentary into `data/raw/commentary/`. | web | — |
 | [`theme_scan.py`](theme_scan.py) | Extracts and scores themes from that commentary. | offline | — |
@@ -44,5 +48,5 @@ pipeline's own functions instead of restating them.
 
 ## Outputs
 
-`outputs/live/orders_*.csv` — one file per run, dry runs included (suffixed `_dryrun`), recording
+`data/outputs/live/orders_*.csv` — one file per run, dry runs included (suffixed `_dryrun`), recording
 what was intended **and what TWS actually said** about it.

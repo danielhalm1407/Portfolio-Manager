@@ -12,7 +12,9 @@
       "Bash(~/miniconda3/envs/venv-stats/python.exe -c ' *)",
       "Bash(grep -o \"html,body{background:#111;color:#e0e0e0;margin:0}\" docs/validation/protective_put.html)",
       "mcp__claude-in-chrome__tabs_context_mcp",
-      "ClaudeInChromeDomain(127.0.0.1:8765)"
+      "ClaudeInChromeDomain(127.0.0.1:8765)",
+      "mcp__claude-in-chrome__tabs_create_mcp",
+      "mcp__claude-in-chrome__browser_batch"
     ],
     "deny": [
       "Bash(rm -rf *)",

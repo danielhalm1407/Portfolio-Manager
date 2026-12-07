@@ -85,7 +85,7 @@ Output is always **labelled by provenance** (`real` / `backcast (buy_and_hold)` 
 
 ## 3. `research/check_existing_port.py` — the read side
 
-Cell script in the [rebalance_realisation.py](../../research/rebalance_realisation.py) idiom (`# %%` cells, reload block, `PanelBuilder` → `make_level_figure`, explicit colour/label maps):
+Cell script in the [rebalance_realisation.py](../../research/rebalancing/rebalance_realisation.py) idiom (`# %%` cells, reload block, `PanelBuilder` → `make_level_figure`, explicit colour/label maps):
 
 1. Connect (`client_id` distinct from other scripts), `get_account_updates` → holdings, `get_account_data` → NetLiq.
 2. `book_from_portfolio` → a `Book` mirroring the account; print IBKR's figures beside ours, `reconcile` proves agreement.

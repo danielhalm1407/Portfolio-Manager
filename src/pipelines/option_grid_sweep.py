@@ -11,7 +11,7 @@ The reason is 13-02's own build order, confirmed with the user on 2026-09-26 and
 2026-10-17: this plan is worked ONE MECHANISM AT A TIME, in the spirit of 13-01's ladder where
 rungs 3a/3b/3c each changed exactly one thing and each was its own stop. The first two steps are
 the moneyness axis in isolation (a blind roll at four strikes) and then the monetisation trigger
-added on top. Both are driven from ``research/validation/option_moneyness_ladder.py``, a cell
+added on top. Both are driven from ``research/put_option_hedging/option_moneyness_ladder.py``, a cell
 script, and both call ``run_config`` below.
 
 WHY THE RUNNER LIVES HERE AND NOT IN THAT CELL SCRIPT
@@ -113,8 +113,11 @@ LADDER_MONETISE_DRAWDOWN = 0.10
 # are 13-01 parameters, not 13-02 axes — this plan sweeps moneyness and monetisation drawdown and
 # nothing else — but they cannot be left unset, because `max_flat_bars=None` waits forever and in
 # 2008-09 that is an unhedged book straight through the drawdown.
-LADDER_REENTRY_IV = 0.18
-LADDER_MAX_FLAT_BARS = 126
+# The VALUE is owned by the library (portutils.strategies.hedge_overlay.DEFAULTS, 2026-12-06) so the
+# console's hedge overlay and this study can never drift apart; the rationale above stays here.
+from portutils.strategies.hedge_overlay import DEFAULTS as _HEDGE_DEFAULTS  # noqa: E402
+LADDER_REENTRY_IV = _HEDGE_DEFAULTS["reentry_iv"]
+LADDER_MAX_FLAT_BARS = _HEDGE_DEFAULTS["max_flat_bars"]
 
 # ============================================================================
 # SIZING (13-02.1, decisions D2 and D3, 2026-10-18). 13-02 bought ONE put per
@@ -124,7 +127,7 @@ LADDER_MAX_FLAT_BARS = 126
 # contracts at strike K as the premium of one BUDGET_MONEYNESS put buys, per
 # unit held (BudgetMatchedPutRule). Spend is then constant across strikes and
 # the grid asks the real question: for the same money, which strike protects
-# best. 13-02's one-per-unit results are kept in outputs/option_grid/.
+# best. 13-02's one-per-unit results are kept in data/outputs/option_grid/.
 # ============================================================================
 BUDGET_MONEYNESS = 0.95
 
@@ -132,7 +135,9 @@ BUDGET_MONEYNESS = 0.95
 # value spent on puts each year (PortfolioBudgetPutRule), at the ladder's default strike and
 # trigger. It answers the allocation question as a holder would state it ("I will spend 5% a
 # year on insurance") beside the grid's budget-matched answer.
-PORTFOLIO_BUDGET_PCT = 0.05
+# The VALUE is owned by the library (portutils.strategies.hedge_overlay.DEFAULTS, 2026-12-06) so the
+# console's hedge overlay and this study can never drift apart; the rationale above stays here.
+PORTFOLIO_BUDGET_PCT = _HEDGE_DEFAULTS["budget_pct"]
 REFERENCE_FLOOR = 0.90
 
 # THE PROFITABLE-MONETISE GUARD (13-02.1 round 2, 2026-10-19). The drawdown trigger is not
@@ -140,7 +145,9 @@ REFERENCE_FLOOR = 0.90
 # ordinary roll replace it instead. Found on the GFC: the standing 0.80x programme sold a put
 # struck at the October 2007 peak for 0.009x premium four bars before expiry, then sat unhedged
 # for four months. See _ProfitableMonetiseMixin in rules/options.py for the measurement.
-MONETISE_MIN_MULTIPLE = 1.0
+# The VALUE is owned by the library (portutils.strategies.hedge_overlay.DEFAULTS, 2026-12-06) so the
+# console's hedge overlay and this study can never drift apart; the rationale above stays here.
+MONETISE_MIN_MULTIPLE = _HEDGE_DEFAULTS["monetise_min_multiple"]
 
 
 # ============================================================================
@@ -340,7 +347,7 @@ def config_slug(floor, monetise_drawdown):
     Separate from ``config_label`` because the label carries ``/`` and ``%`` — fine in a legend,
     and on Windows a ``/`` silently turns one file into a directory that is not there. The slug
     keeps the parameters readable (``m0900_dd10``) rather than hashing them, so a parquet in
-    ``outputs/`` can still be matched to a row of the score table by eye.
+    ``data/outputs/`` can still be matched to a row of the score table by eye.
     """
     dd = "blind" if monetise_drawdown is None else f"dd{monetise_drawdown * 100:.0f}"
     return f"m{floor * 1000:.0f}_{dd}"
@@ -351,17 +358,17 @@ def config_slug(floor, monetise_drawdown):
 #
 # Everything above is the runner. Everything below runs it once per combination
 # of the two axes, scores every window by SLICING the stored series, fits the
-# response surfaces and writes the lot to outputs/option_grid/.
+# response surfaces and writes the lot to data/outputs/option_grid/.
 # ============================================================================
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 # 13-02.1: budget-sized results land in their OWN directory. 13-02's one-put-per-unit sweep stays
-# untouched in outputs/option_grid/ (UNIT_OUT_DIR) so the two sizings can be compared directly.
-UNIT_OUT_DIR = PROJECT_ROOT / "outputs" / "option_grid"
+# untouched in data/outputs/option_grid/ (UNIT_OUT_DIR) so the two sizings can be compared directly.
+UNIT_OUT_DIR = PROJECT_ROOT / "data" / "outputs" / "option_grid"
 # Round 2 (2026-10-19): the guarded rerun lands in its own directory too, leaving the first
 # budget-sized run (no guard, pro-rata 5% reference) in UNGUARDED_OUT_DIR for comparison.
-UNGUARDED_OUT_DIR = PROJECT_ROOT / "outputs" / "option_grid_budget"
-OUT_DIR = PROJECT_ROOT / "outputs" / "option_grid_budget_guarded"
+UNGUARDED_OUT_DIR = PROJECT_ROOT / "data" / "outputs" / "option_grid_budget"
+OUT_DIR = PROJECT_ROOT / "data" / "outputs" / "option_grid_budget_guarded"
 SERIES_DIR = OUT_DIR / "series"
 BLOTTER_DIR = OUT_DIR / "blotter"
 HISTORY_DIR = OUT_DIR / "rule_history"
@@ -373,7 +380,7 @@ HISTORY_DIR = OUT_DIR / "rule_history"
 #
 # Corroborated twice since, on the same structure this sweep varies: 1.0-1.8 s per full-history
 # run in the ladder probe, and 2-6 s per run measured across the nine-strike ladder in
-# research/validation/option_moneyness_optimisation.py on 2026-10-17. The LARGER 13-01.1 number
+# research/put_option_hedging/option_moneyness_optimisation.py on 2026-10-17. The LARGER 13-01.1 number
 # is kept deliberately — a projection that comes in under budget and then overruns is worse than
 # one that is pessimistic and beaten.
 SINGLE_RUN_SECONDS = 6.3
@@ -653,7 +660,9 @@ def fit_vs_raw(scores, fits, optima):
 
 DOCS_DIR = PROJECT_ROOT / "docs" / "optimisation"
 DOCS_FIGURES_DIR = DOCS_DIR / "figures"
-WRITE_UP = PROJECT_ROOT / "research" / "validation" / "option_moneyness_optimisation.md"
+# The write-up folder is named once, in pipelines.site_paths (13-04), so a rename cannot break this build.
+from pipelines.site_paths import RESEARCH_WRITEUPS  # noqa: E402
+WRITE_UP = RESEARCH_WRITEUPS / "option_moneyness_optimisation.md"
 
 # The ONE vendored plotly.min.js at docs/assets/, spelled relative to each page that loads it. A
 # page in docs/optimisation/figures/ is two levels below docs/; the section index is one. Getting
@@ -1201,7 +1210,7 @@ def main(persist=True):
             theme.apply_export_theme(fig)
             theme.apply_export_spacing(fig)
             path = OUT_DIR / f"{name}.html"
-            # CDN here rather than the vendored docs/assets/plotly.min.js: outputs/ is gitignored
+            # CDN here rather than the vendored docs/assets/plotly.min.js: data/outputs/ is gitignored
             # scratch and is not served, so a relative path up into docs/ would break the moment
             # anyone moved the file. Nothing under docs/ is written by this plan.
             fig.write_html(path, include_plotlyjs="cdn")

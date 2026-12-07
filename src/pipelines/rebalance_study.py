@@ -1,7 +1,7 @@
 """
 REBALANCING AS THE SOURCE OF REALISED P&L — three books, one price panel.
 
-The question behind this pipeline: `research/hedge_sleeves/hedge_sleeves.py` hands a
+The question behind this pipeline: `research/themes/hedge_sleeves.py` hands a
 CONSTANT weight vector to ``PanelBuilder.attribution``, which computes ``contrib =
 weights * rets``. Holding weights fixed on every bar is mathematically a daily-rebalanced
 constant-mix portfolio — it already assumes you trade back to target every day, selling
@@ -15,13 +15,13 @@ visible, and answers a second question at the same time — whether the discreti
 drawdown-rotation overlay adds anything on top of plain rebalancing.
 
 Three books over one panel:
-    drift        BuyAndHoldRule            — no rebalancing. Realised P&L is exactly zero.
-    mix          ConstantMixRule(every=1)  — the hedge_sleeves.py assumption made explicit.
-    mix+overlay  ConstantMix + Drawdown    — does the cutoff rule earn its complexity?
+    buy and hold                    BuyAndHoldRule            — no rebalancing. Realised P&L is exactly zero.
+    daily rebalance                 ConstantMixRule(every=1)  — the hedge_sleeves.py assumption made explicit.
+    daily rebalance + drawdown cut  ConstantMix + Drawdown    — does the cutoff rule earn its complexity?
 
 Reads data/processed/prices_<tag>.parquet (see cache_prices.py); universe, weights and
 roles come from config/asset_universe.yaml. Writes per-bar state, blotters, a summary and
-five HTML figures to outputs/scenarios/.
+five HTML figures to data/outputs/scenarios/.
 
 Usage:
     python src/pipelines/rebalance_study.py
@@ -73,17 +73,21 @@ from portutils.analysis.performance import (                         # noqa: E40
 from portutils.portfolio import (                                    # noqa: E402
     BuyAndHoldRule,
     ConstantMixRule,
-    DrawdownRotationRule,
+    DrawdownTiltRule,
     PortfolioSimulator,
 )
 from portutils.utils import config as cfg                            # noqa: E402
+from portutils.portfolio.run_records import records_from_simulator   # noqa: E402
+# The one writer of the standard record set (plan 10-07); a sibling pipeline module.
+sys.path.insert(0, str(REPO / "src" / "pipelines"))
+from save_run_records import save as save_run_records                # noqa: E402
 from portutils.viz.dash_timeseries_app import make_level_figure      # noqa: E402
 from portutils.viz import theme                                      # noqa: E402
 
-OUT_DIR = REPO / "outputs" / "scenarios"
+OUT_DIR = REPO / "data" / "outputs" / "scenarios"
 
 # Palettes are DEFINED in portutils.viz.theme, not here — a pipeline should not own the
-# repo's colour vocabulary, and research/rebalance_realisation.py imports these names from
+# repo's colour vocabulary, and research/rebalancing/rebalance_realisation.py imports these names from
 # this module (`study.TICKER_COLOURS`). Re-exported under the same names so that keeps working.
 BOOK_COLOURS = theme.BOOK_COLOURS
 TICKER_COLOURS = theme.TICKER_COLOURS
@@ -93,6 +97,21 @@ ticker_colour_map = theme.ticker_colour_map
 SPLIT_COLOURS = theme.SPLIT_COLOURS
 RESIDUAL_LABEL = theme.RESIDUAL_LABEL
 RESIDUAL_COLOUR = theme.RESIDUAL_COLOUR
+
+# Book names. These are the frame keys, the summary-table index, and the legend labels, so
+# they are written as plain-English policy names rather than code shorthand. Defined once
+# here so research/rebalancing/rebalance_realisation.py can say `study.REBAL` instead of repeating the
+# literal, and must match the keys of theme.BOOK_COLOURS.
+BUY_HOLD = "buy and hold"
+REBAL = "daily rebalance"
+REBAL_DD = "daily rebalance + drawdown cut"
+
+
+def _slug(name):
+    # Book names contain spaces and '+', neither of which belongs in an output filename.
+    # Collapse them to underscores so "daily rebalance + drawdown cut" saves as
+    # daily_rebalance_drawdown_cut.
+    return "_".join(name.replace("+", " ").split())
 
 # Shared figure styling — the hedge_sleeves.py call style, factored out so five figures do
 # not repeat eleven keyword arguments each.
@@ -118,31 +137,35 @@ def run_books(prices, weights, capital, dd_trigger, cut_frac, recovery_frac,
     # policy rather than to sizing.
     books = {}
 
-    # drift — open the target book once, then never trade again. Weights wander with the
+    # buy and hold — open the target book once, then never trade again. Weights wander with the
     # market. Realised P&L must come out at exactly zero; it is the control.
-    books["drift"] = PortfolioSimulator(
+    books[BUY_HOLD] = PortfolioSimulator(
         prices, [BuyAndHoldRule(weights)],
         starting_capital=capital, slippage_k=slippage_k)
 
-    # mix — rebalance to target every bar. Sizing off live equity makes it contrarian:
+    # daily rebalance (constant mix) — rebalance to target every bar. Sizing off live equity makes it contrarian:
     # sell what rallied, buy what fell, continuously and without any trigger.
-    books["mix"] = PortfolioSimulator(
+    books[REBAL] = PortfolioSimulator(
         prices, [ConstantMixRule(weights, every=1)],
         starting_capital=capital, slippage_k=slippage_k)
 
-    # mix+overlay — the same daily rebalance PLUS the discretionary drawdown cut. Both
-    # rules propose deltas into the same book and the simulator merges them, so this is
-    # strictly "rebalancing, and also the overlay" — the clean test of what the overlay adds.
+    # daily rebalance + drawdown cut — the same daily rebalance PLUS the discretionary drawdown cut.
+    # Expressed as ONE rule (DrawdownTiltRule) whose rebalance target is tilted out of the
+    # hedge while the book is in drawdown and restored on recovery. It used to be
+    # ConstantMixRule + DrawdownRotationRule stacked, but the simulator sums their deltas, so
+    # the rebalance undid the cut the next bar and the rotate-back sold the whole beta leg
+    # (base allocation included) — see the DrawdownTiltRule docstring. With one target at a
+    # time this is still strictly "rebalancing, and also the overlay" — the clean test of
+    # what the overlay adds.
     hedge = [t for t in weights if cfg.asset_role(t) == "hedge"]
     beta = [t for t in weights if cfg.asset_role(t) == "beta"]
-    overlay = DrawdownRotationRule(
-        sleeve_weights={t: weights[t] for t in hedge},
-        growth_weights={t: weights[t] for t in beta},
+    overlay = DrawdownTiltRule(
+        weights, hedge=hedge, beta=beta,
         dd_trigger=dd_trigger, cut_frac=cut_frac,
-        recovery_frac=recovery_frac, max_rotations=max_rotations,
+        recovery_frac=recovery_frac, max_rotations=max_rotations, every=1,
     )
-    books["mix+overlay"] = PortfolioSimulator(
-        prices, [ConstantMixRule(weights, every=1), overlay],
+    books[REBAL_DD] = PortfolioSimulator(
+        prices, [overlay],
         starting_capital=capital, slippage_k=slippage_k)
 
     frames = {name: sim.run() for name, sim in books.items()}
@@ -247,19 +270,29 @@ def actual_weights(df, tickers):
 def _plot_df(frame_dict, index):
     # make_level_figure wants a plain frame with a 'time' column, not a DatetimeIndex.
     out = pd.DataFrame(frame_dict, index=index)
-    out["time"] = out.index
+    # Every value here is a daily CLOSE figure (prices are IBKR daily closes, and the book is
+    # marked and rebalanced at that close), so stamp it at the market close, not midnight.
+    out["time"] = _at_close(out.index)
     return out.reset_index(drop=True)
+
+
+def _level_figure(plot_df, **kwargs):
+    # make_level_figure, then put the x-axis on real dates (see date_axis) so the hover shows
+    # the date of each close instead of a row number. Every figure in this module goes
+    # through here, so none of them can come out with the integer axis.
+    fig = make_level_figure(plot_df, **kwargs)
+    return date_axis(fig, plot_df["time"])
 
 
 def fig_attribution(frames, weights, prices):
     # FIGURE 0 — the hedge_sleeves.py chart, but per book and driven by ACTUAL weights.
     # contrib_t = w_t * r_t accumulated in portfolio-value units, so the stacked legs sum to
-    # the book's cumulative return. The `mix` book's legs and the `drift` book's legs tell
+    # the book's cumulative return. The daily-rebalance book's legs and the buy-and-hold book's legs tell
     # visibly different stories precisely because their weight paths differ.
     #
     # The maths is ReturnAttribution's, not this function's — the same implementation
     # PanelBuilder.attribution calls, so this chart and the constant-weight strawman in
-    # research/rebalance_realisation.py are finally on one convention (base-100, scaled by
+    # research/rebalancing/rebalance_realisation.py are finally on one convention (base-100, scaled by
     # V_{t-1}) and can be read side by side.
     rets = prices.pct_change().fillna(0.0)
     figs = {}
@@ -288,7 +321,7 @@ def fig_attribution(frames, weights, prices):
         # Legs in a fixed order: tickers first, residual last, so the cost bucket reads as
         # the remainder it is.
         leg_cols = list(weights) + [RESIDUAL_LABEL]
-        figs[name] = make_level_figure(
+        figs[name] = _level_figure(
             _plot_df({c: cum[c] for c in cum.columns}, cum.index),
             cols_of_interest=leg_cols,
             stack_mode="stack_split_sign",
@@ -307,7 +340,7 @@ def fig_attribution(frames, weights, prices):
 def fig_equity(frames):
     # FIGURE 1 — which book ended richer. Plain levels, no stacking.
     idx = next(iter(frames.values())).index
-    return make_level_figure(
+    return _level_figure(
         _plot_df({n: d["equity"].astype(float) for n, d in frames.items()}, idx),
         cols_of_interest=list(frames),
         colour_map=BOOK_COLOURS,
@@ -319,11 +352,11 @@ def fig_equity(frames):
 
 def fig_split(frames):
     # FIGURE 2 — realised vs unrealised, stacked, per book. The picture that makes "same
-    # P&L, different bucket" obvious: drift is pure unrealised, mix carries a growing
+    # P&L, different bucket" obvious: buy and hold is pure unrealised, daily rebalance carries a growing
     # realised base underneath it.
     figs = {}
     for name, df in frames.items():
-        figs[name] = make_level_figure(
+        figs[name] = _level_figure(
             _plot_df({"realised": df["TOTAL_realised_pnl"].astype(float),
                       "unrealised": df["TOTAL_unrealised_pnl"].astype(float),
                       "total": df["TOTAL_total_pnl"].astype(float)}, df.index),
@@ -340,15 +373,18 @@ def fig_split(frames):
     return figs
 
 
-def fig_realised_by_ticker(frames, weights, book="mix"):
+def fig_realised_by_ticker(frames, weights, book=None):
     # FIGURE 3 — cumulative realised P&L per leg for the rebalanced book. If the mechanic
     # is real, the hedge leg's line climbs during equity drawdowns: it is being sold into
     # its own rally, bar after bar.
+    # Default to the plain daily-rebalance book; resolved here rather than in the signature
+    # so the default follows REBAL if the book name ever changes.
+    book = book or REBAL
     df = frames[book]
     cols = [t for t in weights if f"{t}_realised_pnl" in df.columns]
     data = {t: df[f"{t}_realised_pnl"].astype(float) for t in cols}
     data["overall"] = df["TOTAL_realised_pnl"].astype(float)
-    return make_level_figure(
+    return _level_figure(
         _plot_df(data, df.index),
         cols_of_interest=cols,
         stack_mode="stack_split_sign",
@@ -361,22 +397,125 @@ def fig_realised_by_ticker(frames, weights, book="mix"):
     )
 
 
+def pre_trade_weights(df, tickers):
+    # Each leg's weight at THIS bar's close but BEFORE this bar's trades: yesterday's units
+    # marked at today's price. This is the drift a rebalance exists to correct — invisible in
+    # actual_weights(), which is post-trade and so reads exactly on target for a daily
+    # rebalance every single bar.
+    tickers = [t for t in tickers if f"{t}_position" in df.columns]
+    # Cash has to be backed out using EVERY leg the book holds, not just the ones asked
+    # for — otherwise the other legs' value is mistaken for cash and the weights come out
+    # wrong. So value all held legs, then return only the requested columns.
+    held = [c[: -len("_position")] for c in df.columns
+            if c.endswith("_position") and not c.startswith("TOTAL")]
+    equity = df["equity"].astype(float)
+    # Yesterday's post-trade units, valued at today's mark.
+    pre_mark = pd.DataFrame({
+        t: df[f"{t}_position"].astype(float).shift(1) * df[f"{t}_last_price"].astype(float)
+        for t in held})
+    # Cash carried overnight = yesterday's equity minus yesterday's marked positions. Cash
+    # does not move with prices, so it is added back unchanged.
+    prev_marks = sum(df[f"{t}_mark_value"].astype(float) for t in held).shift(1)
+    cash_prev = equity.shift(1) - prev_marks
+    pre_equity = cash_prev + pre_mark.sum(axis=1)
+    return pre_mark[tickers].div(pre_equity, axis=0)
+
+
+def pre_post_weights(df, ticker):
+    # One leg's weight at each market close, twice:
+    #   pre  = where the market drifted it to by today's close, just BEFORE the rebalance
+    #          (yesterday's units at today's close price),
+    #   post = the weight right AFTER today's rebalance, at the same close (on target for a
+    #          daily-rebalanced book).
+    # The line from yesterday's post to today's pre is one day's drift; the vertical step
+    # from today's pre to today's post is the rebalance. Bar 0 has no previous close, so its
+    # pre is NaN — the book only exists from that bar's post-trade weight onwards.
+    post = actual_weights(df, [ticker])[ticker]
+    pre = pre_trade_weights(df, [ticker])[ticker]
+    return pre, post
+
+
+def _interleave(pre, post):
+    # Two points per close, pre first then post, on the SAME timestamp. Built as plain
+    # arrays rather than a Series concat because the timestamps repeat, and pandas alignment
+    # on a duplicated index would scramble the order.
+    vals = np.empty(2 * len(pre))
+    vals[0::2], vals[1::2] = pre.to_numpy(float), post.to_numpy(float)
+    return vals
+
+
 def fig_weights(frames, weights, ticker=None):
-    # FIGURE 4 — actual weight vs target, per book, for one leg. Shows WHY mix trades and
-    # drift does not: drift's line wanders off target while mix's is pinned to it.
+    # FIGURE 4 — actual weight vs target, per book, for one leg. Shows WHY daily rebalance trades and
+    # buy and hold does not: buy and hold's line wanders off target while daily rebalance's is pinned to it.
+    # Plotted pre → post rebalance at each market close (see pre_post_weights), so the daily
+    # rebalance shows the drift it corrects each day instead of a flat line sitting on target.
     ticker = ticker or next(iter(weights))
-    idx = next(iter(frames.values())).index
-    data = {name: actual_weights(d, [ticker])[ticker]
-            for name, d in frames.items() if ticker in actual_weights(d, [ticker])}
-    data["target"] = pd.Series(weights[ticker], index=idx)
-    return make_level_figure(
-        _plot_df(data, idx),
+    books = {name: pre_post_weights(d, ticker)
+             for name, d in frames.items() if f"{ticker}_position" in d.columns}
+    # All books share the same bars; each close appears twice (pre, then post).
+    closes = _at_close(next(iter(frames.values())).index)
+    times = closes.repeat(2)
+    data = {name: _interleave(pre, post) for name, (pre, post) in books.items()}
+    data["target"] = np.full(len(times), float(weights[ticker]))
+    # Positional frame (make_level_figure wants a 'time' column, not a DatetimeIndex).
+    plot_df = pd.DataFrame(data)
+    plot_df["time"] = times
+    label_map = {**{n: n for n in frames}, "target": f"target {weights[ticker]:.0%}"}
+    fig = _level_figure(
+        plot_df,
         cols_of_interest=list(data),
         colour_map={**BOOK_COLOURS, "target": "#ffffff"},
-        label_map={**{n: n for n in frames}, "target": f"target {weights[ticker]:.0%}"},
+        label_map=label_map,
         figure_title=f"{ticker} weight vs target by policy",
         **FIG_KW,
     )
+
+    # Hover: x-unified hover shows ONE point per trace, and pre and post share a timestamp,
+    # so whichever of the two it picks must carry both values. Each point therefore gets
+    # the (pre, post) pair for its date as customdata.
+    for tr in fig.data:
+        name = next((n for n, lab in label_map.items() if lab == tr.name), None)
+        if name in books:
+            pre, post = books[name]
+            pair = np.column_stack([pre.to_numpy(float), post.to_numpy(float)]).repeat(2, axis=0)
+            tr.customdata = pair
+            if name == BUY_HOLD:
+                # Buy and hold never trades, so pre and post are the same number.
+                tr.hovertemplate = "close %{customdata[1]:.2%}<extra>%{fullData.name}</extra>"
+            else:
+                tr.hovertemplate = ("pre-rebalance %{customdata[0]:.2%}  →  "
+                                    "post-rebalance %{customdata[1]:.2%}"
+                                    "<extra>%{fullData.name}</extra>")
+    return fig
+
+
+def _at_close(index, close_time="16:00"):
+    # The panel is daily CLOSES stamped at midnight. Stamp them at the US market close so
+    # the axis and hover say what the number is: the closing price, and the book as it
+    # stood at that close.
+    return pd.DatetimeIndex(index).normalize() + pd.Timedelta(close_time + ":00")
+
+
+def date_axis(fig, times):
+    # make_level_figure plots on an INTEGER row index and pastes date tick labels on top,
+    # so its hover shows row numbers like "226" instead of dates. Swap every trace's x for
+    # the real timestamp it stands for and make the axis a real date axis, so the unified
+    # hover header reads e.g. "Mon 24 Nov 2025". Used by every figure in this module, and
+    # by research/rebalancing/rebalance_realisation.py for its constant-weight chart.
+    times = pd.DatetimeIndex(times)
+    for tr in fig.data:
+        if tr.x is not None:
+            # Integer row positions → the timestamps they stand for.
+            tr.x = times[np.asarray(tr.x, dtype=int)]
+    fig.update_xaxes(
+        # tickformat=None lets Plotly pick month labels zoomed out and day labels zoomed in.
+        type="date", tickvals=None, ticktext=None, tickformat=None,
+        hoverformat="%a %d %b %Y, close",
+        # Hide weekends so each trading day is one evenly sized step.
+        rangebreaks=[dict(bounds=["sat", "mon"])],
+    )
+    return fig
+
 
 
 # ---------------------------------------------------------------------------
@@ -413,21 +552,30 @@ def main():
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     for name, df in frames.items():
-        df.to_csv(OUT_DIR / f"{tag}_{name.replace('+', '_')}_state.csv")
+        df.to_csv(OUT_DIR / f"{tag}_{_slug(name)}_state.csv")
         sims[name].blotter().to_csv(
-            OUT_DIR / f"{tag}_{name.replace('+', '_')}_blotter.csv", index=False)
+            OUT_DIR / f"{tag}_{_slug(name)}_blotter.csv", index=False)
     summary.to_csv(OUT_DIR / f"{tag}_summary.csv")
     by_ticker.to_csv(OUT_DIR / f"{tag}_realised_by_ticker.csv")
     sweep.to_csv(OUT_DIR / f"{tag}_slippage_sweep.csv")
     performance_table(frames).to_csv(OUT_DIR / f"{tag}_performance.csv")
+    # The standard record set (plan 10-07), one folder per book under data/outputs/runs/<tag>/.
+    # The *_state.csv / *_blotter.csv files above are kept for one release so nothing that
+    # reads them breaks; the run folders are the format new readers should use.
+    for name in frames:
+        save_run_records(records_from_simulator(sims[name], {
+            "name": name, "source": "src/pipelines/rebalance_study.py", "portfolio": args.portfolio,
+            "price_source": path.relative_to(REPO).as_posix(), "weights": weights,
+            "capital": args.capital, "slippage_k": args.slippage_k}),
+            REPO / "data" / "outputs" / "runs" / tag / _slug(name))
 
     # ---- figures ----
     figures = {}
     for name, f in fig_attribution(frames, weights, prices).items():
-        figures[f"attribution_{name.replace('+', '_')}"] = f
+        figures[f"attribution_{_slug(name)}"] = f
     figures["equity"] = fig_equity(frames)
     for name, f in fig_split(frames).items():
-        figures[f"split_{name.replace('+', '_')}"] = f
+        figures[f"split_{_slug(name)}"] = f
     figures["realised_by_ticker"] = fig_realised_by_ticker(frames, weights)
     for t in weights:
         figures[f"weights_{t}"] = fig_weights(frames, weights, t)
@@ -435,7 +583,7 @@ def main():
         # The dark palette belongs to the SAVED DOCUMENT, not to the figure. A standalone HTML has
         # no Dash page div behind it, so a transparent figure would land on the browser's default
         # white. Applying the theme here — rather than inside the fig_* builders — is what lets
-        # those same builders serve research/rebalance_realisation.py, which shows these figures
+        # those same builders serve research/rebalancing/rebalance_realisation.py, which shows these figures
         # inline in the interactive window where transparency correctly inherits the VS Code theme.
         theme.apply_export_theme(fig)
         fig.write_html(OUT_DIR / f"{tag}_{name}.html", include_plotlyjs="cdn")
@@ -456,10 +604,10 @@ def main():
     else:
         print("\noverlay events: none - the drawdown trigger never fired.")
 
-    d, m = summary.loc["drift"], summary.loc["mix"]
-    print(f"\ndrift banked {d['realised_pnl']:,.0f} realised and carries "
+    d, m = summary.loc[BUY_HOLD], summary.loc[REBAL]
+    print(f"\n{BUY_HOLD} banked {d['realised_pnl']:,.0f} realised and carries "
           f"{d['unrealised_pnl']:,.0f} unrealised.")
-    print(f"mix banked {m['realised_pnl']:,.0f} realised and carries "
+    print(f"{REBAL} banked {m['realised_pnl']:,.0f} realised and carries "
           f"{m['unrealised_pnl']:,.0f} unrealised, having traded "
           f"{m['turnover_x_capital']:.1f}x its capital over the window.")
     print(f"\nwrote {len(figures)} HTML figures + CSVs to {OUT_DIR}")

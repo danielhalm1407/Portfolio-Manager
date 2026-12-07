@@ -47,29 +47,30 @@ Tests are run with the environment that has `portutils` and `pytest` installed:
 
 ## Research and execution
 
-The project has two components, and the distinction between them is the first thing to understand.
+The project can largely be split into a research component and an execution component.
 
-| | the research component | the execution component |
+| | Research Component | Execution Component |
 |---|---|---|
-| question | *what should I hold?* | *how does that become a real position?* |
-| state | put-option hedging research published to [the site](https://danielhalm1407.github.io/Portfolio-Manager/); theme pipelines exist, briefs not yet written | built and live-tested |
-| start here | [`research/`](research/README.md) | [EXECUTION_STACK.md](EXECUTION_STACK.md) |
+| Question | *what should I hold?* | *how does that become a real position?* |
+| State | put-option hedging research published to [the site](https://danielhalm1407.github.io/Portfolio-Manager/); theme pipelines exist, briefs not yet written | built and live-tested |
+| Where to start | [RESEARCH.md](RESEARCH.md) | [EXECUTION_STACK.md](EXECUTION_STACK.md) |
 
 ## Where do I look for…
 
-| I want to know… | read |
+| I Want to Know | Where to Read |
 |---|---|
-| how a target weight becomes a real order at IBKR | [EXECUTION_STACK.md](EXECUTION_STACK.md) |
-| what `REJECTED` / `PENDING_OPEN` / `NO_ANSWER` mean on an order | [EXECUTION_STACK.md](EXECUTION_STACK.md#reading-the-answer-the-verdict-vocabulary) |
-| how to run the live rebalancer, and what stops it trading by accident | [src/pipelines/README.md](src/pipelines/README.md) |
-| how to debug a rebalance cell by cell | [orders/rebalance_live_debug.md](orders/rebalance_live_debug.md) |
-| how P&L, average cost and positions are accounted | [src/portutils/portfolio/README.md](src/portutils/portfolio/README.md) |
-| everything about talking to TWS | [src/portutils/ingestion/README.md](src/portutils/ingestion/README.md) |
-| what went wrong in live trading and what it taught | [orders/live_trading_notes.md](orders/live_trading_notes.md) |
-| how a market narrative becomes a weight | [research/README.md](research/README.md) |
-| how the put-hedging studies were run, and their write-ups | [research/validation/](research/validation/) |
-| how the published site is built | [docs/README.md](docs/README.md) |
-| what the tests pin, and why one of them fails on purpose | [tests/README.md](tests/README.md) |
+| How a target weight becomes a real order at IBKR | [EXECUTION_STACK.md](EXECUTION_STACK.md) |
+| What `REJECTED` / `PENDING_OPEN` / `NO_ANSWER` mean on an order | [EXECUTION_STACK.md](EXECUTION_STACK.md#reading-the-answer-the-verdict-vocabulary) |
+| How to run the live rebalancer, and what stops it trading by accident | [src/pipelines/README.md](src/pipelines/README.md) |
+| How to debug a rebalance cell by cell | [orders/rebalance_live_debug.md](orders/rebalance_live_debug.md) |
+| How P&L, average cost and positions are accounted | [src/portutils/portfolio/README.md](src/portutils/portfolio/README.md) |
+| Everything about talking to TWS | [src/portutils/ingestion/README.md](src/portutils/ingestion/README.md) |
+| What went wrong in live trading and what it taught | [orders/live_trading_notes.md](orders/live_trading_notes.md) |
+| What research has been done, and where each piece lives | [RESEARCH.md](RESEARCH.md) |
+| How a market narrative becomes a weight | [research/README.md](research/README.md) |
+| How the put-hedging studies were run, and their write-ups | [research/put_option_hedging/](research/put_option_hedging/) |
+| How the published site is built | [docs/README.md](docs/README.md) |
+| What the tests pin, and why one of them fails on purpose | [tests/README.md](tests/README.md) |
 
 ---
 
@@ -77,94 +78,145 @@ The project has two components, and the distinction between them is the first th
 
 ```
 Portfolio-Manager/
-├── EXECUTION_STACK.md   how a weight becomes a filled order; read this first
-├── CLAUDE.md            project conventions (instructions to Claude, not docs)
+├── RESEARCH.md               what the research covers and where each piece lives
+├── EXECUTION_STACK.md        how a weight becomes a filled order
+├── CLAUDE.md                 project conventions (instructions to Claude, not docs)
 │
-├── config/              settings.yaml, asset_universe.yaml: weights, guards, universe
+├── app/                      Dash dashboard, deployed via Render
+│   ├── assets/               CSS, served automatically
+│   ├── components/           shared chart functions
+│   └── pages/                portfolio, themes, conviction
+├── docs/                     the generated GitHub Pages site (committed)
+│   ├── assets/               shared Plotly bundle
+│   ├── optimisation/         optimising put option moneyness
+│   ├── probing/              option price dynamics over recent drawdowns
+│   ├── put-hedging/          the put-hedging hub
+│   └── validation/           option hedge structures over the GFC
 ├── src/
-│   ├── portutils/       the installable library (no side effects on import)
-│   │   ├── ingestion/   all TWS plumbing and the Reuters scraper
-│   │   ├── portfolio/   Book, ledgers, rules, simulator, broker bridge
-│   │   ├── strategies/  stage-based strategies, option instruments, pricing and scoring
-│   │   ├── analysis/    returns, performance, attribution, factors
-│   │   ├── utils/       the single config loader
-│   │   └── viz/         Plotly/Dash helpers, one colour theme
-│   └── pipelines/       eighteen runnable scripts, two of which trade
-├── orders/              interactive harnesses and the Kalman trading GUI, never imported
-├── research/            themes, studies, put-hedging write-ups and the site hub sources
-├── docs/                the generated GitHub Pages site (committed)
-├── models/              thematic / structural / allocator logic (planned)
-├── app/                 Dash dashboard, deployed via Render
-├── data/                raw (append-only), processed, reference
-├── outputs/             live order audit trails, portfolio state, reports, scenarios
-├── notebooks/           exploration (messy) and reports (reproducible)
-├── tests/               283 offline tests, no TWS connection needed
-├── sandbox/             legacy scripts and notebooks kept for reference
-├── archive/             superseded plans
-├── .paul/               project state, phase plans and session handoffs
-└── .claude/             agents, commands, skills, hooks, rules, plans
+│   ├── pipelines/            eighteen runnable scripts, two of which trade
+│   └── portutils/            the installable library (no side effects on import)
+│       ├── analysis/         returns, performance, attribution, factors
+│       ├── ingestion/        all TWS plumbing and the Reuters scraper
+│       ├── portfolio/        Book, ledgers, rules, simulator, broker bridge
+│       ├── strategies/       stage-based strategies, option instruments, pricing and scoring
+│       ├── utils/            the single config loader
+│       └── viz/              Plotly/Dash helpers, one colour theme
+├── research/                 themes, studies, put-hedging write-ups and site hub sources
+│   ├── archive/              superseded research, date-prefixed
+│   ├── data_inspection/      data inspection script
+│   ├── put_option_hedging/   put-hedging studies and write-ups
+│   ├── rebalancing/          rebalancing as a source of realised P&L
+│   ├── site/                 hub pages the site is built from
+│   └── themes/               theme briefs, and the hedge sleeve study
+├── orders/                   interactive harnesses and the Kalman trading GUI, never imported
+│   └── logs/                 harness logs (gitignored)
+├── notebooks/                manual exploration and reproducible reports
+│   ├── exploration/          messy is fine
+│   └── reports/              reproducible, run in full before saving
+├── data/                     source, processed and reference data, and every run's outputs
+│   ├── outputs/              live order audit trails, studies and reports (gitignored)
+│   │   ├── live/             rebalance runs, daily suggestions and edits
+│   │   ├── option_grid*/     put-hedging sweep results
+│   │   ├── option_monetisation/  monetisation batch results
+│   │   ├── portfolio/        portfolio state
+│   │   ├── reports/          generated reports
+│   │   ├── runs/             saved simulator runs (orders, fills, ledgers)
+│   │   └── scenarios/        scenario runs
+│   ├── processed/            parquet price panels
+│   ├── raw/                  append-only source data (gitignored)
+│   └── reference/            static lookups
+├── sandbox/                  legacy scripts and notebooks kept for reference (gitignored)
+├── tests/                    283 offline tests that keep the code running correctly, no TWS connection needed
+├── config/                   settings.yaml, asset_universe.yaml: weights, guards, universe
+├── .claude/                  agents, commands, skills, hooks, rules, plans
+│   ├── agent-memory/         persistent memory for the subagents
+│   ├── agents/               research, modelling, allocator and reporter subagents
+│   ├── commands/             slash commands
+│   ├── hooks/                linting, plan mirroring, hand-edit detection
+│   ├── paul-framework/       PAUL workflows and templates
+│   ├── plans/                one living plan per piece of work
+│   ├── rules/                glob-scoped rules
+│   └── skills/               reusable skills, including the writing style
+├── .paul/                    project state, phase plans and session handoffs
+└── archive/                  superseded plans (gitignored)
 ```
 
 ---
 
 # Breakdown of each area
 
+## Research: [RESEARCH.md](RESEARCH.md)
+
+The research counterpart to the execution stack. It covers the published put-hedging studies and the scaffolded narrative-to-tilt pipeline, and maps each piece across `research/`, `src/` and `docs/`.
+
 ## Execution stack: [EXECUTION_STACK.md](EXECUTION_STACK.md)
 
 The path from `config/settings.yaml` to a fill and back to an audit trail, spanning four folders. It covers the three failures that shaped it (a ticker is not an instrument, nothing IBKR returns is in one currency, and an order is asynchronous with errors that can mislead), the order-verdict vocabulary, and the five independent safety gates. It should be read before placing any order.
-
-## `src/`: [src/README.md](src/README.md)
-
-Library and scripts, split by one enforced rule: importing anything in `portutils/` must be safe. That rule exists because a cell script with module-level side effects transmits real orders when imported.
-
-### `src/portutils/`: [portutils/README.md](src/portutils/README.md)
-
-- **[`ingestion/`](src/portutils/ingestion/README.md):** the only place that speaks to TWS. It holds the connection lifecycle, the single `IBApp(EWrapper, EClient)`, pure contract and order builders, request helpers and `OrderApp`, along with the Playwright Reuters scraper.
-- **[`portfolio/`](src/portutils/portfolio/README.md):** `Book` (average-cost accounting, realised and unrealised P&L), the ledgers, the rebalance rules including `ConstantMixRule`, the simulator, the backcast, and `ibkr_sync` as the sole bridge from broker to book.
-- **`strategies/`:** the stage-based strategy package, which consolidates the decision logic previously spread across `analysis/`, `portfolio/rules.py` and `orders/kts.py` behind shared stage functions. It also holds the option instruments, pricing and volatility surface, option rules, scoring and attribution used by the put-hedging research.
-- **[`analysis/`](src/portutils/analysis/README.md):** returns, performance summaries, return attribution and PCA/factor decomposition.
-- **[`utils/`](src/portutils/utils/README.md):** the single config loader. Nothing else reads `.env`.
-- **[`viz/`](src/portutils/viz/README.md):** one colour per ticker across notebooks, the app and exports.
-
-### `src/pipelines/`: [pipelines/README.md](src/pipelines/README.md)
-
-Eighteen runnable scripts. `rebalance_live.py` places orders (a dry run unless `--live` is passed), `cancel_orders.py` is the undo, and `log_positions.py` works around the roughly 7-day history ceiling in TWS. The option-grid scripts run and publish the put-hedging studies, `build_report.py` and `build_site_index.py` build the site, and the rest ingest, cache or simulate.
-
-## `orders/`: [orders/README.md](orders/README.md)
-
-Interactive harnesses and GUIs, all human-driven and none importable. The cell-by-cell rebalance harness lives here, as does `kts.py`, a Kalman/OU trading GUI that consumes the library rather than duplicating it.
-
-## `research/`: [research/README.md](research/README.md)
-
-The intended path runs from commentary to a theme brief, then a conviction write-up, then target weights. The folder sets the format rules (every brief carries source, tilt, confidence and horizon) and holds the studies run so far. `validation/` contains the three put-hedging studies and their write-ups, and `site/` the hub pages from which the published site is built. `themes/` is currently empty.
-
-## `docs/`: [docs/README.md](docs/README.md)
-
-The GitHub Pages root, published at [danielhalm1407.github.io/Portfolio-Manager](https://danielhalm1407.github.io/Portfolio-Manager/). Everything in it is generated from the Markdown in `research/` and committed, so the prose is never retyped: the write-up is edited and the page rebuilt.
-
-## `models/`
-
-The intended home for executable modelling logic: `thematic/` (scoring narratives into tilts), `structural/` (the gas and power value chain) and `allocator/` (construction and risk). It currently holds only its [`CLAUDE.md`](models/CLAUDE.md), with no code yet. The conventions there specify input and output shapes and units for when it is filled.
 
 ## `app/`
 
 A Dash multi-page dashboard. [`main.py`](app/main.py) exposes `server` for gunicorn (see `Procfile`), pages live in `app/pages/` (portfolio, themes, conviction), shared chart functions in `app/components/charts.py`, and CSS is served automatically from `app/assets/`. It runs locally with `python app/main.py` at http://localhost:8050, and consumes [`portutils/viz`](src/portutils/viz/README.md) rather than defining its own styling.
 
-## `data/`, `outputs/`, `config/`
+## `docs/`: [docs/README.md](docs/README.md)
 
-`data/raw/` is append-only and gitignored. Transformations happen in code and land in `data/processed/` (parquet price panels), with static lookups in `data/reference/`. `outputs/` holds decisions rather than workings: `live/` (one CSV per rebalance run, dry runs included), `portfolio/`, `reports/` and `scenarios/`. `config/` holds the non-secret settings, `settings.yaml` (guards, account, model parameters) and `asset_universe.yaml` (universe, roles, target weights), while secrets live in `.env` and are never committed.
+The GitHub Pages root, published at [danielhalm1407.github.io/Portfolio-Manager](https://danielhalm1407.github.io/Portfolio-Manager/). Everything in it is generated from the Markdown in `research/` and committed, so the prose is never retyped: the write-up is edited and the page rebuilt.
+
+## `src/`: [src/README.md](src/README.md)
+
+Library and scripts, split by one enforced rule: importing anything in `portutils/` must be safe. That rule exists because a cell script with module-level side effects transmits real orders when imported.
+
+### `src/pipelines/`: [pipelines/README.md](src/pipelines/README.md)
+
+Eighteen runnable scripts. `rebalance_live.py` places orders (a dry run unless `--live` is passed), `cancel_orders.py` is the undo, and `log_positions.py` works around the roughly 7-day history ceiling in TWS. The option-grid scripts run and publish the put-hedging studies, `build_report.py` and `build_site_index.py` build the site, and the rest ingest, cache or simulate.
+
+### `src/portutils/`: [portutils/README.md](src/portutils/README.md)
+
+- **[`analysis/`](src/portutils/analysis/README.md):** returns, performance summaries, return attribution and PCA/factor decomposition.
+- **[`ingestion/`](src/portutils/ingestion/README.md):** the only place that speaks to TWS. It holds the connection lifecycle, the single `IBApp(EWrapper, EClient)`, pure contract and order builders, request helpers and `OrderApp`, along with the Playwright Reuters scraper.
+- **[`portfolio/`](src/portutils/portfolio/README.md):** `Book` (average-cost accounting, realised and unrealised P&L), the ledgers, the rebalance rules including `ConstantMixRule`, the simulator, the backcast, and `ibkr_sync` as the sole bridge from broker to book.
+- **`strategies/`:** the stage-based strategy package, which consolidates the decision logic previously spread across `analysis/`, `portfolio/rules.py` and `orders/kts.py` behind shared stage functions. It also holds the option instruments, pricing and volatility surface, option rules, scoring and attribution used by the put-hedging research.
+- **[`utils/`](src/portutils/utils/README.md):** the single config loader. Nothing else reads `.env`.
+- **[`viz/`](src/portutils/viz/README.md):** one colour per ticker across notebooks, the app and exports.
+
+## `research/`: [research/README.md](research/README.md)
+
+The intended path runs from commentary to a theme brief, then a conviction write-up, then target weights. The folder sets the format rules (every brief carries source, tilt, confidence and horizon) and holds the studies run so far. `put_option_hedging/` contains the put-hedging studies and their write-ups, `rebalancing/` the study of rebalancing as a source of realised P&L, and `site/` the hub pages from which the published site is built. `themes/` holds the hedge sleeve study, with no theme briefs yet.
+
+## `orders/`: [orders/README.md](orders/README.md)
+
+Interactive harnesses and GUIs, all human-driven and none importable. The cell-by-cell rebalance harness lives here, as does `kts.py`, a Kalman/OU trading GUI that consumes the library rather than duplicating it.
 
 ## `notebooks/`
 
 `exploration/` is for thinking and may be messy, while `reports/` must be reproducible, with the kernel restarted and run in full before saving. Anything that proves useful is extracted into `portutils/` rather than left in a notebook. See [`notebooks/CLAUDE.md`](notebooks/CLAUDE.md).
 
+## `data/`
+
+`data/raw/` is append-only and gitignored. Transformations happen in code and land in `data/processed/` (parquet price panels), with static lookups in `data/reference/`.
+
+## `sandbox/`
+
+Legacy scripts and notebooks, kept locally for reference. The folder is gitignored, so it does not appear in the published repository.
+
 ## `tests/`: [tests/README.md](tests/README.md)
 
-283 tests, all offline. They include source-level assertions that keep the cell scripts disarmed and unimportable, and one test that fails by design while the debug harness is armed.
+283 tests, all offline. They include source-level assertions that keep the cell scripts unimportable and require the trading account to be checked before any order is sent.
+
+## `data/outputs/`
+
+`data/outputs/` holds decisions rather than workings: `live/` (one CSV per rebalance run, dry runs included), `portfolio/`, `reports/` and `scenarios/`. It is gitignored, so none of it appears in the published repository.
+
+## `config/`
+
+`config/` holds the non-secret settings, `settings.yaml` (guards, account, model parameters) and `asset_universe.yaml` (universe, roles, target weights), while secrets live in `.env` and are never committed.
 
 ## `.claude/` and `.paul/`
 
 `.claude/` holds agents, slash commands, skills, hooks, glob-scoped rules, and `plans/`, with one living plan document per piece of work, each carrying a progress log and a decisions table. `settings.json` carries permissions and hooks, and `settings.local.json` is machine-local and gitignored. `.paul/` tracks project state, phase plans and the handoffs between sessions.
+
+## `archive/`
+
+Superseded plans, kept locally for reference. The folder is gitignored, so it does not appear in the published repository.
 
 ---
 
@@ -177,7 +229,7 @@ Full detail is in [`CLAUDE.md`](CLAUDE.md) and the module-level `CLAUDE.md` file
 - **Secrets live in `.env`** and non-secret config in `config/`, both read only through [`portutils/utils/config.py`](src/portutils/utils/README.md).
 - **Plans live in `.claude/plans/`** in this repo, as living documents.
 - **Published prose** follows the `publish-writing-style` skill, whose guide is [STYLE.md](.claude/skills/publish-writing-style/STYLE.md).
-- `research/` is narrative, `models/` is executable, `notebooks/` are for thinking and `outputs/` are for decisions.
+- `research/` is narrative, `src/portutils/` is executable, `notebooks/` are for thinking and `data/outputs/` are for decisions.
 
 ---
 

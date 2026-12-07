@@ -5,13 +5,13 @@ WHY THIS MODULE EXISTS, AND WHY IT IS A PIPELINE RATHER THAN A LIBRARY
 ----------------------------------------------------------------------
 It serves TWO consumers with one implementation:
 
-* ``research/validation/option_ladder_prices_probe.py`` imports the builders and calls ``.show()`` on them, so
+* ``research/put_option_hedging/option_ladder_prices_probe.py`` imports the builders and calls ``.show()`` on them, so
   the figures appear inline in the VS Code interactive window;
 * ``main()`` in this file renders the same figures to standalone HTML under ``docs/figures/``
   for GitHub Pages.
 
 That is exactly the arrangement ``viz/theme.py`` documents for ``pipelines/rebalance_study.py``
-and ``research/rebalance_realisation.py``, and the reason ``apply_export_theme`` exists as a
+and ``research/rebalancing/rebalance_realisation.py``, and the reason ``apply_export_theme`` exists as a
 post-hoc stamp rather than a ``theme=`` argument threaded through every signature. The builders
 below therefore return figures with transparent backgrounds — correct inline — but with the
 theme's INK text and GRID lines already applied (``_inline_theme``), because a transparent figure
@@ -72,8 +72,11 @@ TENOR_YEARS = 63 / 252
 # 12-01's worked examples use r = 0.02 and q = 0, kept identical so any number printed here can
 # be cross-checked against the plan by hand. SPY's real ~1.2% yield is a parameter 16-02's
 # OptionLeg must carry; leaving it at zero here is a deliberate probe-grade omission.
-RATE = 0.02
-DIV_YIELD = 0.0
+# The VALUE is owned by the library (portutils.strategies.hedge_overlay.DEFAULTS, 2026-12-06) so the
+# console's hedge overlay and this study can never drift apart; the rationale above stays here.
+from portutils.strategies.hedge_overlay import DEFAULTS as _HEDGE_DEFAULTS  # noqa: E402
+RATE = _HEDGE_DEFAULTS["rate"]
+DIV_YIELD = _HEDGE_DEFAULTS["div_yield"]
 
 # The v1 ATM vol level. Named rather than inlined because the episode figure needs to vary it.
 BASE_VOL = 0.16
@@ -92,7 +95,7 @@ SMIRK_TENORS = {"1 month": 21 / 252, "3 months": 63 / 252, "6 months": 126 / 252
 
 # The panel the spot path is read from, and where the exported pages land. `docs/` is chosen
 # because GitHub Pages can serve a repo's `docs/` folder on the default branch directly, and
-# because `outputs/` is gitignored (.gitignore:37) — a published figure has to be committed.
+# because `data/outputs/` is gitignored (.gitignore:37) — a published figure has to be committed.
 PRICE_PANEL = PROJECT_ROOT / "data" / "processed" / "prices_spy_kmlm.parquet"
 UNDERLYING = "SPY"
 # `docs/probing/` since 13-01's 2026-09-26 amendment: the published site is a hub at
@@ -910,7 +913,7 @@ def write_index(out_dir, figures, captions=FIGURE_CAPTIONS):
   <p>Pre-rendered, fully interactive Plotly figures — hover, zoom and legend toggles all work
      with no server. Rendered by
      <code>src/pipelines/option_probe_figures.py</code>; the write-up is
-     <code>research/validation/option_ladder_prices_probe.md</code>.</p>
+     <code>research/put_option_hedging/option_ladder_prices_probe.md</code>.</p>
   <ul>
 {rows}
   </ul>

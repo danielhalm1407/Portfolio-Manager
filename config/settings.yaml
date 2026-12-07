@@ -11,9 +11,15 @@
 live_trading:
   enabled: false
   account: "DUP102412"      # paper account
-  # Refuse any account id not starting with "DU" (IB's paper prefix). Trading a real account
-  # additionally requires --i-know-this-is-real on the command line.
+  # Paper accounts (IB's "DU" prefix) always trade, with no gate. A REAL account trades only
+  # from a file listed in real_account_files below. The check runs on the account TWS is
+  # actually logged into, because orders go there whatever `account` above says.
   require_paper: true
+  # Files approved to trade a REAL account, as repo-relative paths, e.g.
+  #   - src/pipelines/rebalance_live.py
+  #   - orders/rebalance_live_debug.py
+  # Empty = every file is paper-only. Approving a file for real money is this one edit.
+  real_account_files: []
   # Per-order notional ceiling, in the ACCOUNT'S BASE CURRENCY — not the currency the leg is
   # quoted in. The rebalancer values every position from IBKR's base-currency `marketValue`,
   # so a London line quoted in pence is compared against this ceiling after conversion, not

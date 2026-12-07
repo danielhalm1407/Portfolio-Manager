@@ -5,7 +5,7 @@ WHAT THIS ADDS TO 13-02.1 (approved by the user 2026-11-12, a subset of 13-02.2-
 -------------------------------------------------------------------------------------------
 * ROUTE B — the strike axis extended below 0.80x, down to 0.70x. Only the 28 new combinations
   (four strikes x seven triggers) are simulated; the 63 persisted runs in
-  ``outputs/option_grid_budget_guarded/`` are reused unchanged.
+  ``data/outputs/option_grid_budget_guarded/`` are reused unchanged.
 * ROUTE A — twenty RANDOM windows, overlap allowed, scored on all 91 combinations by slicing the
   persisted full-history runs. No window is re-simulated. The six indicative windows stay as the
   narrative set of the published page; the random set is its own section and its own fits.
@@ -69,6 +69,49 @@ ILLUSTRATIVE_STRIKES = (0.95, 0.90, 0.80, 0.70)
 MIX_WEIGHT = 0.20
 # The tech underlying. QQQ prices and IBKR QQQ implied vol are already cached beside SPY's.
 TECH_UNDERLYING = "QQQ"
+# The semiconductor underlying (13-04, 2026-12-06, user request): the AI-enabler sell-off of
+# October-November 2026 hit semis far harder than broad tech (SMH fell about 37% from its October
+# peak to 20 November, QQQ about 20%), so SMH is the third 2026 pass. Its prices and IBKR implied
+# vol were appended to the long caches by pipelines/extend_long_history.py.
+SEMIS_UNDERLYING = "SMH"
+# Every underlying the 2026 window is run on, in page order.
+UNDERLYINGS_2026 = ("SPY", TECH_UNDERLYING, SEMIS_UNDERLYING)
+
+# THE RE-ENTRY GATE PER UNDERLYING (13-04, 2026-12-06, decided with the user). The ladder's gate
+# reopens a hedge only when implied vol is at or below 0.18, a level set on SPY. SMH's implied vol
+# has not printed below 0.275 since September 2026, so under that absolute gate the SMH hedge
+# monetised on 16 July and then stayed flat through the whole AI sell-off: the gate, not the hedge,
+# decided the result. SMH therefore uses the SAME INTENT scaled to its own vol: reopen when IV is at
+# or below the 70th percentile of its trailing 252 bars, 70 being where 0.18 sits in SPY's full
+# 2006-2026 IBKR history (69.9% of days at or below it). SPY and QQQ keep the absolute 0.18, so
+# their published 2026 results do not move.
+REENTRY_BY_UNDERLYING = {
+    SEMIS_UNDERLYING: dict(reentry_iv=None, reentry_iv_pctile=70.0),
+}
+
+# THE CROSS-HEDGE COMPARISON (13-04, 2026-12-06, user request). One long SPY book, hedged in turn
+# with 0.90x puts on SPY, on QQQ and on SMH, so the figure asks whether the choice of UNDERLYING for
+# the puts matters as much as the strike or the trigger. 0.90x is the one strike shown, at the
+# page's illustration trigger, to keep the figure to four lines.
+CROSS_BOOK = "SPY"
+CROSS_STRIKE = 0.90
+# Colours per hedge underlying, away from the orange-yellow put ramp so a hedge line is never
+# mistaken for a strike. One blue family (user request, 2026-12-06): every line is the SAME SPY
+# book, so they share a hue and differ in shade. SPY's own puts keep the page's blue
+# (CATEGORICAL[0], the middle shade), QQQ is a lighter blue and SMH a darker one. The dark shade is
+# the darkest that still reads on the near-black plot background.
+CROSS_COLOURS = {"SPY": theme.CATEGORICAL[0], "QQQ": "#9cc8f7", "SMH": "#2458b8"}
+
+# THE TWO 2026 EPISODES (13-04, 2026-12-06). The window now runs to the last cached bar, and since
+# the 2026-12-06 refresh it holds two drawdowns: the sell-off after the Iran war began (trough
+# late March) and the AI sell-off (peak 6 October, trough 20 November), which is the deeper one.
+# The page's peak / trough / fall numbers are reported PER EPISODE, so the sentences written about
+# the Iran war still describe the Iran war. The Iran episode ends on 18 September, the last bar of
+# the window as it was first published.
+EPISODES_2026 = {
+    "iran": ("2026-01-02", "2026-09-18"),
+    "ai": ("2026-09-19", None),
+}
 
 # The diversifier. XLE is the S&P 500 energy sector ETF, the most widely held energy benchmark.
 # A refiners ETF (CRAK) is the intended comparison and is parked in 13-02.2-PLAN.md.
@@ -77,7 +120,7 @@ ENERGY_RAW = PROJECT_ROOT / "data" / "raw" / "market" / "yfinance_XLE_daily.csv"
 ENERGY_PATH = PROJECT_ROOT / "data" / "processed" / "prices_energy.parquet"
 
 # Where this plan's runs land. Its OWN directory, so 13-02.1's guarded sweep stays byte-identical.
-EXT_DIR = PROJECT_ROOT / "outputs" / "option_grid_extended"
+EXT_DIR = PROJECT_ROOT / "data" / "outputs" / "option_grid_extended"
 # Dated events drawn on the 2026 figures (2026-11-13): reference data with a source per row.
 EVENTS_PATH = PROJECT_ROOT / "data" / "reference" / "events_2026_iran_war.csv"
 # The two triggers compared over 2026. 8% is the trigger the six-window analysis carries
@@ -93,6 +136,15 @@ TRIGGER_STRIKES = (0.95, 0.90)
 # Yahoo's ^VIX 2026-11-13). Not removed from the data; the 2026 table reports drawdown with and
 # without them, because 9 February is every hedged programme's running peak.
 IV_ANOMALY_DAYS = ("2026-02-09", "2026-02-10", "2026-08-17")
+# Anomalous IV bars PER UNDERLYING (13-04, 2026-12-06). SPY's are the three above. QQQ prints 1.259
+# on 30 November 2026 between 0.247 the day after and about 0.25 the days before, five times its
+# neighbours, which no QQQ option market printed; the pricer's 0.85 cap still leaves that bar badly
+# inflated. Same treatment as SPY's: kept in the data, excluded in the "excluding anomalous IV days"
+# column. An underlying with no entry has none flagged.
+IV_ANOMALY_DAYS_BY_SYMBOL = {
+    "SPY": IV_ANOMALY_DAYS,
+    "QQQ": ("2026-11-30",),
+}
 
 
 # ============================================================================
@@ -236,8 +288,11 @@ def _run_2026(symbol, floor, trigger):
     # the figures, the persisted tables and the write-up's generated values all read the same
     # runs, so a publish simulates each one once and the three can never disagree.
     spot, iv = window_2026(symbol)
+    # The re-entry gate is per underlying (REENTRY_BY_UNDERLYING): SMH reopens on its own-vol
+    # percentile, SPY and QQQ on the absolute 0.18 the published runs always used.
+    gate = REENTRY_BY_UNDERLYING.get(symbol, {})
     return sweep.run_config(floor=floor, monetise_drawdown=trigger, spot=spot, iv=iv,
-                            underlying=symbol, quiet=True)
+                            underlying=symbol, quiet=True, **gate)
 
 
 def illustrative_runs(symbol, trigger=sweep.LADDER_MONETISE_DRAWDOWN, strikes=None):
@@ -593,6 +648,99 @@ def fig_attribution(symbol="SPY", strikes=ILLUSTRATIVE_STRIKES, events=None, tit
 
 
 # ============================================================================
+# THE CROSS-HEDGE — one SPY book, puts on SPY, QQQ or SMH (13-04, 2026-12-06)
+# ============================================================================
+
+def cross_hedge_lines(trigger=sweep.LADDER_MONETISE_DRAWDOWN, strike=CROSS_STRIKE):
+    # ============================================================================
+    # THE SPY BOOK UNDER EACH HEDGE UNDERLYING, AT AN EQUAL PREMIUM BUDGET.
+    # Called by the figure and the page values, so both read the same numbers.
+    #
+    # The simulator holds the underlying it hedges, so a QQQ-put run is a QQQ book. Its hedge
+    # OVERLAY is the run's equity less the QQQ it holds: the put programme's whole gain or loss,
+    # premium included. Divided by the underlying's first close, that is the overlay per unit of
+    # notional, and applied to the SPY book's starting value it becomes "SPY hedged with QQQ puts".
+    #
+    # EQUAL BUDGET. Each programme is sized to its own underlying's put price, so over 2026 at
+    # 0.90x SPY's spends 8.8% of starting value on premium, QQQ's 4.4% and SMH's 63.1% (measured
+    # 2026-12-06). Compared raw, the SMH line would mostly show seven times the spending. Each
+    # overlay is therefore scaled so that its TOTAL premium over the window equals the SPY
+    # programme's: a fixed hedge budget spent on different puts, which is the question asked.
+    # Returns {underlying: dict(equity, overlay, scale, run, spend_pct)} in SPY price units.
+    # ============================================================================
+    book = window_2026(CROSS_BOOK)[0]
+    out = {}
+    ref_spend = None
+    for sym in UNDERLYINGS_2026:
+        res = _run_2026(sym, strike, trigger)
+        spot = res["spot"]
+        # Premium paid over the window as a share of the underlying's first close.
+        spend_pct = float(premium_spend(res, sym).sum() / spot.iloc[0])
+        if sym == CROSS_BOOK:
+            ref_spend = spend_pct
+        out[sym] = dict(res=res, spend_pct=spend_pct, spot=spot)
+    for sym, d in out.items():
+        # The book's own programme is the reference, so its scale is exactly 1.
+        scale = 1.0 if sym == CROSS_BOOK else ref_spend / d["spend_pct"]
+        eq = d["res"]["series"]["equity"]
+        # Overlay per unit notional, aligned to the SPY book's dates (all three share the calendar).
+        overlay = ((eq - d["spot"]) / d["spot"].iloc[0]).reindex(book.index).ffill().fillna(0.0)
+        d.update(scale=scale, overlay=overlay,
+                 equity=book + scale * overlay * float(book.iloc[0]))
+    return book, out
+
+
+def fig_cross_hedge(trigger=sweep.LADDER_MONETISE_DRAWDOWN, events=None, title=""):
+    """Three stacked panels: the SPY book under each hedge, each hedge's put value against its
+    premium, and each underlying's implied vol, with monetisations marked on the first panel."""
+    book, lines = cross_hedge_lines(trigger)
+    fig = make_subplots(rows=3, cols=1, shared_xaxes=True, row_heights=[0.5, 0.25, 0.25],
+                        vertical_spacing=0.05,
+                        subplot_titles=("SPY Book, Rebased to the First Bar",
+                                        "Put Value as a Multiple of Premium Paid",
+                                        "Implied Volatility of Each Underlying"))
+    # Panel 1: the unhedged book first, in muted ink, so the three hedged lines read against it.
+    eq0 = gridfig._rebase(book)
+    fig.add_trace(go.Scatter(x=eq0.index, y=eq0.to_numpy(), name="SPY only",
+                             line=dict(color=theme.MUTED, width=1.6, dash="dot"),
+                             hovertemplate="%{x|%Y-%m-%d}<br>SPY only %{y:.3f}<extra></extra>"),
+                  row=1, col=1)
+    for sym, d in lines.items():
+        colour = CROSS_COLOURS[sym]
+        name = f"SPY + {sym} {CROSS_STRIKE:.2f}× puts"
+        eq = gridfig._rebase(d["equity"])
+        fig.add_trace(go.Scatter(x=eq.index, y=eq.to_numpy(), name=name, legendgroup=sym,
+                                 line=dict(color=colour, width=1.8),
+                                 hovertemplate="%{x|%Y-%m-%d}<br>" + name +
+                                 " %{y:.3f}<extra></extra>"), row=1, col=1)
+        # No monetisation markers on this figure (user request, 2026-12-06): with three hedges
+        # they crowded the lines. The sale dates and multiples are in the table above it, and the
+        # second panel shows where each put's value peaked before it was sold.
+        # Panel 2: the live leg's value over its premium, the rise the trigger sells into.
+        mult = pd.to_numeric(d["res"]["series"]["multiple"], errors="coerce")
+        fig.add_trace(go.Scatter(x=mult.index, y=mult.to_numpy(), name=name, legendgroup=sym,
+                                 showlegend=False, line=dict(color=colour, width=1.4),
+                                 hovertemplate="%{x|%Y-%m-%d}<br>" + sym +
+                                 " put %{y:.2f}× premium<extra></extra>"), row=2, col=1)
+        # Panel 3: the underlying's real ATM implied vol, the base the pricer builds on.
+        iv = window_2026(sym)[1]
+        fig.add_trace(go.Scatter(x=iv.index, y=iv.to_numpy(), name=name, legendgroup=sym,
+                                 showlegend=False, line=dict(color=colour, width=1.4),
+                                 hovertemplate="%{x|%Y-%m-%d}<br>" + sym +
+                                 " implied vol %{y:.3f}<extra></extra>"), row=3, col=1)
+    # 1.0x on panel 2: above it the hedge is worth more than it cost.
+    fig.add_hline(y=1.0, line=dict(color=theme.MUTED, width=1, dash="dot"), row=2, col=1)
+    if events is not None:
+        gridfig.add_event_lines(fig, events)
+    fig.update_yaxes(title_text="Rebased", row=1, col=1)
+    fig.update_yaxes(title_text="× Premium", row=2, col=1)
+    fig.update_yaxes(title_text="Implied Vol", row=3, col=1)
+    fig.update_layout(title=title, height=900, hovermode="x unified")
+    theme.apply_export_theme(fig)
+    return fig
+
+
+# ============================================================================
 # FIGURES FOR THE PUBLISHED PAGE
 # ============================================================================
 
@@ -603,13 +751,18 @@ FIGURE_AT = {
     "twenty random windows": ["ext_random_heatmap", "ext_random_median", "ext_random_fit",
                               "ext_random_contour"],
     # Not "Iran war": since 2026-11-14 that phrase is also in the parent section's heading.
-    "only the tech hedge reached its trigger": ["y2026_spy", "y2026_qqq"],
-    "energy diversifier": ["y2026_energy_spy", "y2026_energy_qqq"],
+    # Heading phrase updated 2026-12-06 with the section's rewrite for the AI sell-off (13-04);
+    # SMH added as the third figure of each 2026 set.
+    # 2026-12-06 (user): SPY's four strikes, then the cross-hedge comparison, then QQQ and SMH
+    # at the 0.90x strike alone, so the section opens on fewer lines.
+    "two drawdowns of 2026": ["y2026_spy", "y2026_cross", "y2026_qqq", "y2026_smh"],
+    "energy diversifier": ["y2026_energy_spy", "y2026_energy_qqq", "y2026_energy_smh"],
     "fixed allocation to energy": ["energy_mix_windows"],
     "time left on the leg": ["y2026_attribution"],
     # Not "8% trigger": the random-window heading also carries that phrase, which inserted these
     # two figures a second time with duplicate ids and left two empty boxes (fixed 2026-11-14).
-    "would have monetised the SPY hedge": ["y2026_trigger_spy", "y2026_trigger_qqq"],
+    "would have monetised the SPY hedge": ["y2026_trigger_spy", "y2026_trigger_qqq",
+                                           "y2026_trigger_smh"],
 }
 
 
@@ -651,12 +804,20 @@ def build_extension_figures(trigger=sweep.LADDER_MONETISE_DRAWDOWN):
     energy = load_energy()
     events = load_events()
     budget_label = sweep.config_label(sweep.BUDGET_MONEYNESS, trigger)
-    for symbol, key in (("SPY", "spy"), (TECH_UNDERLYING, "qqq")):
+    for symbol in UNDERLYINGS_2026:
+        key = symbol.lower()
         runs = illustrative_runs(symbol, trigger)
         spot = next(iter(runs.values()))["spot"]
+        # SPY keeps its four strikes; QQQ and SMH show the cross-hedge strike alone (2026-12-06),
+        # since the strike question is already answered on SPY's figure above them.
+        stack_runs = runs if symbol == CROSS_BOOK else illustrative_runs(
+            symbol, trigger, strikes=(CROSS_STRIKE,))
+        strikes_txt = ("Four Strikes" if symbol == CROSS_BOOK else
+                       f"the {CROSS_STRIKE:.2f}x Strike")
         figs[f"y2026_{key}"] = gridfig.fig_moneyness_stack(
-            runs, spot, reentry_iv=sweep.LADDER_REENTRY_IV, underlying=symbol, events=events,
-            title=(f"{symbol}, 2026 to Date: Monetise at a {trigger:.0%} Drawdown, Four Strikes "
+            stack_runs, spot, reentry_iv=sweep.LADDER_REENTRY_IV, underlying=symbol,
+            events=events,
+            title=(f"{symbol}, 2026 to Date: Monetise at a {trigger:.0%} Drawdown, {strikes_txt} "
                    f"Sized to the {sweep.BUDGET_MONEYNESS:.2f}x Premium"))
         # The 8% against the 10% trigger on the two nearest strikes. Same strike, same colour;
         # the shallower trigger is dashed (option_grid_figures.moneyness_styles).
@@ -674,6 +835,10 @@ def build_extension_figures(trigger=sweep.LADDER_MONETISE_DRAWDOWN):
             symbol, spot, energy, runs, div, budget_label,
             blotter=diversifier_blotter(spot, energy, spend, symbol),
             mix_equity=fixed_mix_equity(spot, energy), events=events)
+    figs["y2026_cross"] = fig_cross_hedge(
+        trigger, events=events,
+        title=(f"SPY Hedged with {CROSS_STRIKE:.2f}x Puts on SPY, QQQ or SMH, 2026 to Date, "
+               f"at an Equal Premium Budget"))
     figs["y2026_attribution"] = fig_attribution("SPY", events=events)
     figs["energy_mix_windows"] = fig_mix_windows(mix_window_stats(energy))
     return figs
@@ -733,41 +898,77 @@ def page_values(trigger=sweep.LADDER_MONETISE_DRAWDOWN):
     v["trigger"] = f"{trigger:.0%}"
 
     # ---- the window and the fall ----
+    # Per EPISODE (EPISODES_2026): the unprefixed tokens ({{spy_fall}}, {{spy_trough}}, ...) are the
+    # Iran-war episode, exactly as first published; {{spy_ai_fall}} etc. are the AI sell-off, and
+    # {{spy_year_fall}} the deepest fall over the whole window. Recovery is looked for to the end
+    # of the WHOLE window, since a recovery can come after an episode's own end date.
     spot_by = {}
-    for symbol in ("SPY", TECH_UNDERLYING):
+    for symbol in UNDERLYINGS_2026:
         spot, _iv = window_2026(symbol)
         spot_by[symbol] = spot
-        peak, trough, fall, rec = _peak_trough(spot)
         k = symbol.lower()
-        v[f"{k}_peak"], v[f"{k}_trough"], v[f"{k}_fall"] = _day(peak), _day(trough), _pct(-fall)
-        v[f"{k}_recovered"] = _day(rec) if rec is not None else "the end of the window"
+        for ep, (start, end) in EPISODES_2026.items():
+            seg = spot.loc[start:end]
+            peak, trough, fall, _rec = _peak_trough(seg)
+            after = spot.loc[trough:]
+            rec = after[after >= spot.loc[peak]]
+            pre = k if ep == "iran" else f"{k}_{ep}"
+            v[f"{pre}_peak"], v[f"{pre}_trough"], v[f"{pre}_fall"] = (
+                _day(peak), _day(trough), _pct(-fall))
+            v[f"{pre}_recovered"] = (_day(rec.index[0]) if len(rec) else
+                                     "the end of the window")
+        _p, _t, year_fall, _r = _peak_trough(spot)
+        v[f"{k}_year_fall"] = _pct(-year_fall)
     v["window_end"] = _day(spot_by["SPY"].index[-1])
 
     # ---- the four-strike results table at the illustration trigger ----
     # The last column drops the two anomalous IV bars before measuring the drawdown, since both
     # are the hedged equity's running peak and would otherwise set the depth of every fall after.
-    def _dd_excl(s):
+    # Per underlying since 2026-12-06: each drops only its OWN anomalous bars
+    # (IV_ANOMALY_DAYS_BY_SYMBOL), so QQQ's 30 November print no longer touches SPY's column.
+    def _dd_excl(s, symbol):
         s = pd.Series(s).astype(float)
-        return scoring.max_drawdown(s.drop(pd.DatetimeIndex(IV_ANOMALY_DAYS), errors="ignore"))
+        days = pd.DatetimeIndex(IV_ANOMALY_DAYS_BY_SYMBOL.get(symbol, ()))
+        return scoring.max_drawdown(s.drop(days, errors="ignore"))
     rows = []
-    for symbol in ("SPY", TECH_UNDERLYING):
+    for symbol in UNDERLYINGS_2026:
         spot = spot_by[symbol]
         rows.append([symbol, "unhedged", _pct(scoring.window_return(spot), True),
-                     _pct(scoring.max_drawdown(spot)), _pct(_dd_excl(spot))])
+                     _pct(scoring.max_drawdown(spot)), _pct(_dd_excl(spot, symbol))])
         for lab, res in illustrative_runs(symbol, trigger).items():
             eq = res["series"]["equity"]
             rows.append([symbol, f"{res['params']['floor']:.2f}×",
                          _pct(scoring.window_return(eq), True), _pct(scoring.max_drawdown(eq)),
-                         _pct(_dd_excl(eq))])
-            if symbol == "SPY":
-                key = f"spy_{int(round(res['params']['floor'] * 100)):03d}"
-                v[f"{key}_dd_all"] = _pct(scoring.max_drawdown(eq))
-                v[f"{key}_dd_excl"] = _pct(_dd_excl(eq))
+                         _pct(_dd_excl(eq, symbol))])
+            # Every underlying gets its tokens now (was SPY only), so the prose can quote any.
+            key = f"{symbol.lower()}_{int(round(res['params']['floor'] * 100)):03d}"
+            v[f"{key}_ret"] = _pct(scoring.window_return(eq), True)
+            v[f"{key}_dd_all"] = _pct(scoring.max_drawdown(eq))
+            v[f"{key}_dd_excl"] = _pct(_dd_excl(eq, symbol))
     v["y2026_table"] = _md_table(["underlying", "strategy", "return", "max drawdown",
                                   "max drawdown, excluding anomalous IV days"], rows)
 
+    # ---- the cross-hedge comparison (2026-12-06) ----
+    book, cross = cross_hedge_lines(trigger)
+    rows = [["SPY only", "", _pct(scoring.window_return(book), True),
+             _pct(scoring.max_drawdown(book)), ""]]
+    for sym, d in cross.items():
+        mons = monetisations(d["res"], sym)
+        k = f"cross_{sym.lower()}"
+        v[f"{k}_ret"] = _pct(scoring.window_return(d["equity"]), True)
+        v[f"{k}_dd"] = _pct(scoring.max_drawdown(d["equity"]))
+        v[f"{k}_scale"] = f"{d['scale']:.2f}"
+        v[f"{k}_n_mon"] = str(len(mons))
+        v[f"{k}_peak_mult"] = _mult(float(pd.to_numeric(d["res"]["series"]["multiple"],
+                                                        errors="coerce").max()))
+        rows.append([f"SPY + {sym} {CROSS_STRIKE:.2f}× puts", f"{d['scale']:.2f}",
+                     v[f"{k}_ret"], v[f"{k}_dd"],
+                     ", ".join(f"{_day(t)} at {_mult(m)}×" for t, m in mons) or "not monetised"])
+    v["cross_table"] = _md_table(["portfolio", "budget scale", "return", "max drawdown",
+                                  "monetised"], rows)
+
     # ---- premium spent, and each strike's monetisations, by underlying ----
-    for symbol in ("SPY", TECH_UNDERLYING):
+    for symbol in UNDERLYINGS_2026:
         k = symbol.lower()
         runs = illustrative_runs(symbol, trigger)
         spend = premium_spend(runs[budget_label], symbol)
@@ -781,7 +982,9 @@ def page_values(trigger=sweep.LADDER_MONETISE_DRAWDOWN):
 
     # ---- attribution of the January SPY leg at the SPY trough ----
     rows = []
-    trough = pd.Timestamp(_peak_trough(spot_by["SPY"])[1])
+    # The Iran-war trough (EPISODES_2026["iran"]), not the window's deepest point: the January leg
+    # this table decomposes expired long before the AI sell-off.
+    trough = pd.Timestamp(_peak_trough(spot_by["SPY"].loc[slice(*EPISODES_2026["iran"])])[1])
     for f in ILLUSTRATIVE_STRIKES:
         a = first_leg_attribution("SPY", f, trigger)
         at = a.loc[:trough].iloc[-1]
@@ -805,7 +1008,7 @@ def page_values(trigger=sweep.LADDER_MONETISE_DRAWDOWN):
 
     # ---- the 8% against the 10% trigger ----
     rows = []
-    for symbol in ("SPY", TECH_UNDERLYING):
+    for symbol in UNDERLYINGS_2026:
         k = symbol.lower()
         for f in TRIGGER_STRIKES:
             for trig in sorted(TRIGGERS_2026):
@@ -841,7 +1044,7 @@ def page_values(trigger=sweep.LADDER_MONETISE_DRAWDOWN):
 
     # ---- the energy diversifier ----
     rows, brows = [], []
-    for symbol in ("SPY", TECH_UNDERLYING):
+    for symbol in UNDERLYINGS_2026:
         k = symbol.lower()
         runs = illustrative_runs(symbol, trigger)
         spot = spot_by[symbol]
@@ -876,7 +1079,7 @@ def page_values(trigger=sweep.LADDER_MONETISE_DRAWDOWN):
     v["blotter_table"] = _md_table(["underlying", "date", "premium, % of index",
                                     "XLE units bought", "XLE weight after"], brows)
     xle = energy.reindex(spot_by["SPY"].index).ffill()
-    spy_peak = pd.Timestamp(_peak_trough(spot_by["SPY"])[0])
+    spy_peak = pd.Timestamp(_peak_trough(spot_by["SPY"].loc[slice(*EPISODES_2026["iran"])])[0])
     v["xle_to_trough"] = _pct(float(xle.loc[trough] / xle.iloc[0] - 1.0))
     v["xle_peak_to_trough"] = _pct(float(xle.loc[trough] / xle.loc[spy_peak] - 1.0), True)
     v["xle_window"] = _pct(scoring.window_return(xle))
@@ -904,7 +1107,7 @@ def window_stats(trigger=sweep.LADDER_MONETISE_DRAWDOWN):
     energy = load_energy()
     budget_label = sweep.config_label(sweep.BUDGET_MONEYNESS, trigger)
     rows = []
-    for symbol in ("SPY", TECH_UNDERLYING):
+    for symbol in UNDERLYINGS_2026:
         runs = illustrative_runs(symbol, trigger)
         spot = next(iter(runs.values()))["spot"]
         lines = {f"{symbol} only": spot}
@@ -985,7 +1188,7 @@ def write_diversifier_tables(trigger=sweep.LADDER_MONETISE_DRAWDOWN):
     energy = load_energy()
     budget_label = sweep.config_label(sweep.BUDGET_MONEYNESS, trigger)
     blotters = []
-    for symbol in ("SPY", TECH_UNDERLYING):
+    for symbol in UNDERLYINGS_2026:
         runs = illustrative_runs(symbol, trigger)
         spot = runs[budget_label]["spot"]
         blotters.append(diversifier_blotter(spot, energy,
