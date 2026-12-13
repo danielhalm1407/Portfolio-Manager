@@ -52,6 +52,11 @@ INVESTED_COLOUR = "#8b949e"
 CONSOLE_HOVER_BG = "#0d1117"
 CONSOLE_HOVER_FG = "#f0f0f0"
 
+# The date line every console hover label opens with (user, 2026-12-13): with hovermode
+# "closest" each label stands alone, so the spike line was the only cue to the day being read.
+# Same "%d %b %Y" form as the cash chart and the trade markers already use.
+HOVER_DATE = "%{x|%d %b %Y}<br>"
+
 
 def invested_cash_figure(cash: pd.DataFrame | None, start, end) -> go.Figure:
     """Cash deployed since January 2025, retaining that anchor when the window changes.
@@ -489,6 +494,10 @@ def _style(fig: go.Figure, units: str, notional: float, title: str, what: str) -
     # Each trace's label is edged in its own colour (the series it reads out), unless the trace
     # already chose an edge (the trade markers set their leg's colour themselves).
     for tr in fig.data:
+        # Open every label with its date, unless the template already shows x itself (the
+        # hover-skipped halves of split bands have no template and are left alone).
+        if tr.hovertemplate and "%{x" not in tr.hovertemplate:
+            tr.hovertemplate = HOVER_DATE + tr.hovertemplate
         colour = tr.line.color if tr.line is not None else None
         if colour and not (tr.hoverlabel and tr.hoverlabel.bordercolor):
             tr.hoverlabel = dict(bordercolor=colour)
@@ -587,6 +596,8 @@ def focus_figure(prices: pd.DataFrame, ticker: str, theme_map: pd.DataFrame, sta
     w = window(prices, start, end)
     if ticker in w.columns and fig.data:
         px_ = w[ticker].ffill().dropna()
-        fig.data[0].hovertemplate = (ticker + ": %{text} · price %{customdata:,.2f}<extra></extra>")
+        # Rewritten after _style has run, so the date line is put back here explicitly.
+        fig.data[0].hovertemplate = (HOVER_DATE + ticker
+                                     + ": %{text} · price %{customdata:,.2f}<extra></extra>")
         fig.data[0].customdata = px_.values
     return fig
