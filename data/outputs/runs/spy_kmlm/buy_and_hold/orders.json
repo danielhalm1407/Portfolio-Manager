@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "source": "PortfolioSimulator",
+  "strategy_tag": "buy and hold",
+  "record_format": "portutils.portfolio.fills.Order.to_dict()",
+  "orders": {
+    "1": {
+      "metadata": {
+        "order_id": 1,
+        "perm_id": null,
+        "client_id": null,
+        "parent_id": null,
+        "submitted_at": "2025-07-28T00:00:00",
+        "contract": {
+          "symbol": "KMLM",
+          "sec_type": "STK",
+          "exchange": "SIM",
+          "currency": "USD",
+          "con_id": null
+        },
+        "action": "BUY",
+        "order_type": "MKT",
+        "total_qty": 14908.684308609767,
+        "limit_price": null,
+        "tif": "DAY",
+        "market_price_at_submit": 26.83,
+        "strategy_tag": "buy and hold",
+        "rationale": {}
+      },
+      "state": {
+        "as_of": "2025-07-28T00:00:00",
+        "status": "Filled",
+        "qty_filled": 14908.684308609767,
+        "qty_outstanding": 0.0,
+        "lifecycle": "SIM_FILLED"
+      },
+      "history": [
+        {
+          "ts": "2025-07-28T00:00:00",
+          "event": "ORDER_UPDATE",
+          "status": "Submitted",
+          "qty_filled": 0.0,
+          "qty_outstanding": 14908.684308609767,
+          "avg_fill_price": null,
+          "fill": null
+        },
+        {
+          "ts": "2025-07-28T00:00:00",
+          "event": "ORDER_UPDATE",
+          "status": "Filled",
+          "qty_filled": 14908.684308609767,
+          "qty_outstanding": 0.0,
+          "avg_fill_price": 26.83,
+          "fill": {
+            "side": 1,
+            "qty": 14908.684308609767,
+            "price": 26.83,
+            "source": "sim"
+          }
+        }
+      ]
+    },
+    "2": {
+      "metadata": {
+        "order_id": 2,
+        "perm_id": null,
+        "client_id": null,
+        "parent_id": null,
+        "submitted_at": "2025-07-28T00:00:00",
+        "contract": {
+          "symbol": "SPY",
+          "sec_type": "STK",
+          "exchange": "SIM",
+          "currency": "USD",
+          "con_id": null
+        },
+        "action": "BUY",
+        "order_type": "MKT",
+        "total_qty": 942.0039564166169,
+        "limit_price": null,
+        "tif": "DAY",
+        "market_price_at_submit": 636.94,
+        "strategy_tag": "buy and hold",
+        "rationale": {}
+      },
+      "state": {
+        "as_of": "2025-07-28T00:00:00",
+        "status": "Filled",
+        "qty_filled": 942.0039564166169,
+        "qty_outstanding": 0.0,
+        "lifecycle": "SIM_FILLED"
+      },
+      "history": [
+        {
+          "ts": "2025-07-28T00:00:00",
+          "event": "ORDER_UPDATE",
+          "status": "Submitted",
+          "qty_filled": 0.0,
+          "qty_outstanding": 942.0039564166169,
+          "avg_fill_price": null,
+          "fill": null
+        },
+        {
+          "ts": "2025-07-28T00:00:00",
+          "event": "ORDER_UPDATE",
+          "status": "Filled",
+          "qty_filled": 942.0039564166169,
+          "qty_outstanding": 0.0,
+          "avg_fill_price": 636.94,
+          "fill": {
+            "side": 1,
+            "qty": 942.0039564166169,
+            "price": 636.94,
+            "source": "sim"
+          }
+        }
+      ]
+    }
+  }
+}

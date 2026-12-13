@@ -1,0 +1,16 @@
+symbol,conId,exchange,currency,quote_price,base_price,fx_ratio,current_qty,current_weight,target_weight,weight_diff,raw_delta_units,units,action,notional_base,status,dry_run,mode_reason,orderId,acknowledged,error
+5MVL,395578220,IBIS2,EUR,82.3899994,70.310002917,1.17181049611476,99.0,0.006816619468493904,0.02,0.013183380531506098,191.4665572750718,191,BUY,13429.210557147002,PreSubmitted,False,--live given,8,True,"399 Order Message:
+BUY 191 5MVL IBIS2
+Warning: Your order will not be placed at the exchange until 2026-07-27 09:00:00 MET."
+AINF,747043250,LSEETF,GBP,7.83214615,7.832142161635832,1.0000005092303084,1027.0,0.007877125148252891,0.02,0.012122874851747109,1580.5502803482996,1580,BUY,12374.784615384615,PreSubmitted,False,--live given,9,True,"399 Order Message:
+BUY 1,580 AINF LSEETF
+Warning: Your order will not be placed at the exchange until 2026-07-27 09:00:00 MET."
+BARC,908940,LSE,GBP,5.24949455,5.2494974874371865,0.9999994404345951,199.0,0.0010230280665176933,0.02,0.018976971933482308,3691.4113275938817,3691,BUY,19375.895226130655,PreSubmitted,False,--live given,10,True,"399 Order Message:
+BUY 3,691 BARC LSE
+Warning: Your order will not be placed at the exchange until 2026-07-27 09:00:00 MET."
+HSBA,909083,LSE,GBP,15.5213032,15.521269841269842,1.0000021492268674,63.0,0.0009576008850463421,0.02,0.01904239911495366,1252.7882504560855,1252,BUY,19432.62984126984,PreSubmitted,False,--live given,11,True,"399 Order Message:
+BUY 1,252 HSBA LSE
+Warning: Your order will not be placed at the exchange until 2026-07-27 09:00:00 MET."
+LNG,4728003,NYSE,USD,270.7999878,203.2608552,1.332278109002072,3.0,0.0005971614216072048,0.02,0.019402838578392794,97.47534469539735,97,BUY,19716.302954400002,PreSubmitted,False,--live given,12,True,"399 Order Message:
+BUY 97 LNG NYSE
+Warning: Your order will not be placed at the exchange until 2026-07-27 09:30:00 US/Eastern."

@@ -1,0 +1,26 @@
+symbol,conId,exchange,currency,quote_price,fx_ratio,current_qty,base_price,current_value,target_value,current_weight,target_weight,weight_diff,raw_delta_units,units,action,notional_base,status,dry_run,mode_reason,orderId,verdict,reason,status_ack,acknowledged,n_errors,n_notices,notice_1
+5MVL,395578220,IBIS2,EUR,83.80000305,1.1676452931883445,291.0,71.7683731,20884.596572100003,20434.257,0.020440769216223526,0.02,-0.00044076921622352577,-6.2749008525626095,-6,SELL,-430.6102386,OK,False,--live given,20,PENDING_OPEN,"399 Order Message:
+SELL 6 5MVL IBIS2
+Warning: Your order will not be placed at the exchange until 2026-08-05 09:00:00 MET.",PreSubmitted,True,0,1,"399 Order Message:
+SELL 6 5MVL IBIS2
+Warning: Your order will not be placed at the exchange until 2026-08-05 09:00:00 MET."
+AINF,747043250,LSEETF,GBP,8.2328377,0.9999998264543515,2617.0,8.232839128773405,21545.34,20434.257,0.02108747090731021,0.02,-0.0010874709073102097,-134.9574352265713,-134,SELL,-1103.2004432556362,OK,False,--live given,21,PENDING_OPEN,"399 Order Message:
+SELL 134 AINF LSEETF
+Warning: Your order will not be placed at the exchange until 2026-08-05 09:00:00 MET.",PreSubmitted,True,0,1,"399 Order Message:
+SELL 134 AINF LSEETF
+Warning: Your order will not be placed at the exchange until 2026-08-05 09:00:00 MET."
+BARC,908940,LSE,GBP,5.21606255,0.9999999762766013,3957.0,5.2160626737427345,20639.96,20434.257,0.02020133151892922,0.02,-0.00020133151892921808,-39.43642289570471,-39,SELL,-203.42644427596665,OK,False,--live given,22,PENDING_OPEN,"399 Order Message:
+SELL 39 BARC LSE
+Warning: Your order will not be placed at the exchange until 2026-08-05 09:00:00 MET.",PreSubmitted,True,0,1,"399 Order Message:
+SELL 39 BARC LSE
+Warning: Your order will not be placed at the exchange until 2026-08-05 09:00:00 MET."
+HSBA,909083,LSE,GBP,15.8308525,0.9999998905949803,1276.0,15.83085423197492,20200.17,20434.257,0.019770887681406765,0.02,0.0002291123185932352,14.7867665962699,14,BUY,221.63195924764887,OK,False,--live given,23,PENDING_OPEN,"399 Order Message:
+BUY 14 HSBA LSE
+Warning: Your order will not be placed at the exchange until 2026-08-05 09:00:00 MET.",PreSubmitted,True,0,1,"399 Order Message:
+BUY 14 HSBA LSE
+Warning: Your order will not be placed at the exchange until 2026-08-05 09:00:00 MET."
+LNG,4728003,NYSE,USD,257.29000855,1.3451028482161573,105.0,191.27906010400002,20084.301310920004,20434.257,0.019657481366628603,0.02,0.000342518633371397,1.829556436744852,1,BUY,191.27906010400002,OK,False,--live given,24,PENDING_OPEN,"399 Order Message:
+BUY 1 LNG NYSE
+Warning: Your order will not be placed at the exchange until 2026-08-05 09:30:00 US/Eastern.",PreSubmitted,True,0,1,"399 Order Message:
+BUY 1 LNG NYSE
+Warning: Your order will not be placed at the exchange until 2026-08-05 09:30:00 US/Eastern."

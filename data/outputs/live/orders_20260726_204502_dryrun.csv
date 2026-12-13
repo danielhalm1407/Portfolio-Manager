@@ -1,0 +1,2 @@
+symbol,conId,exchange,currency,quote_price,base_price,fx_ratio,current_qty,current_weight,target_weight,weight_diff,raw_delta_units,units,action,notional_base,status,dry_run,mode_reason
+CSPX,,SMART,USD,602.26911966,602.26911966,1.0,0.0,0.0,0.02,0.02,33.90959925162777,33,BUY,19874.88094878,OK,True,--dry-run given (overrides config)

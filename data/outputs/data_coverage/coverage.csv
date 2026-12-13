@@ -1,0 +1,726 @@
+inst,store,first,last,n,where,group
+2PAL,IBKR close,,,0,processed/price_store/ibkr_close.parquet,Price store (shared)
+2PAL,Yahoo close,2013-07-05,2026-12-08,3393,processed/price_store/yahoo_close.parquet,Price store (shared)
+3SOI,IBKR close,2020-11-26,2026-12-08,1504,processed/price_store/ibkr_close.parquet,Price store (shared)
+3SOI,Yahoo close,2024-07-24,2026-12-04,600,processed/price_store/yahoo_close.parquet,Price store (shared)
+5MVL,IBKR close,2019-12-13,2026-12-08,1777,processed/price_store/ibkr_close.parquet,Price store (shared)
+5MVL,Yahoo close,2018-12-06,2026-12-08,1953,processed/price_store/yahoo_close.parquet,Price store (shared)
+8PSB,IBKR close,2021-09-20,2026-12-08,1330,processed/price_store/ibkr_close.parquet,Price store (shared)
+8PSB,Yahoo close,2011-04-13,2026-12-08,3906,processed/price_store/yahoo_close.parquet,Price store (shared)
+AAPL,IBKR close,1980-12-12,2026-12-07,11588,processed/price_store/ibkr_close.parquet,Price store (shared)
+AAPL,Yahoo close,1980-12-12,2026-12-07,11589,processed/price_store/yahoo_close.parquet,Price store (shared)
+ABNB,IBKR close,2020-12-10,2026-12-07,1504,processed/price_store/ibkr_close.parquet,Price store (shared)
+ABNB,Yahoo close,2020-12-10,2026-12-07,1504,processed/price_store/yahoo_close.parquet,Price store (shared)
+ACGL,IBKR close,1995-09-14,2026-12-07,7818,processed/price_store/ibkr_close.parquet,Price store (shared)
+ACGL,Yahoo close,1995-09-14,2026-12-07,7859,processed/price_store/yahoo_close.parquet,Price store (shared)
+ACWX,IBKR close,2008-03-31,2026-12-07,4703,processed/price_store/ibkr_close.parquet,Price store (shared)
+ACWX,Yahoo close,2008-04-01,2026-12-07,4702,processed/price_store/yahoo_close.parquet,Price store (shared)
+AGNC,IBKR close,2008-05-15,2026-12-07,4670,processed/price_store/ibkr_close.parquet,Price store (shared)
+AGNC,Yahoo close,2008-05-15,2026-12-07,4670,processed/price_store/yahoo_close.parquet,Price store (shared)
+AIAA,IBKR close,2024-12-10,2026-12-08,508,processed/price_store/ibkr_close.parquet,Price store (shared)
+AIAA,Yahoo close,2024-12-09,2026-12-08,503,processed/price_store/yahoo_close.parquet,Price store (shared)
+AINF,IBKR close,2024-12-10,2026-12-08,451,processed/price_store/ibkr_close.parquet,Price store (shared)
+AINF,Yahoo close,2024-12-09,2026-12-08,504,processed/price_store/yahoo_close.parquet,Price store (shared)
+ALAG,IBKR close,2018-04-06,2026-12-07,940,processed/price_store/ibkr_close.parquet,Price store (shared)
+ALAG,Yahoo close,2022-08-24,2026-11-10,1057,processed/price_store/yahoo_close.parquet,Price store (shared)
+ALB,IBKR close,1994-02-22,2026-12-07,8251,processed/price_store/ibkr_close.parquet,Price store (shared)
+ALB,Yahoo close,1994-02-22,2026-12-07,8253,processed/price_store/yahoo_close.parquet,Price store (shared)
+AMAT,IBKR close,1980-03-17,2026-12-07,11778,processed/price_store/ibkr_close.parquet,Price store (shared)
+AMAT,Yahoo close,1980-03-17,2026-12-07,11777,processed/price_store/yahoo_close.parquet,Price store (shared)
+AMD,IBKR close,2015-01-02,2026-12-07,3000,processed/price_store/ibkr_close.parquet,Price store (shared)
+AMD,Yahoo close,1980-03-17,2026-12-07,11777,processed/price_store/yahoo_close.parquet,Price store (shared)
+AMZN,IBKR close,1997-05-15,2026-12-07,7438,processed/price_store/ibkr_close.parquet,Price store (shared)
+AMZN,Yahoo close,1997-05-15,2026-12-07,7437,processed/price_store/yahoo_close.parquet,Price store (shared)
+ANET,IBKR close,2014-06-06,2026-12-07,3145,processed/price_store/ibkr_close.parquet,Price store (shared)
+ANET,Yahoo close,2014-06-06,2026-12-07,3145,processed/price_store/yahoo_close.parquet,Price store (shared)
+ARMR,IBKR close,2024-09-24,2026-12-08,527,processed/price_store/ibkr_close.parquet,Price store (shared)
+ARMR,Yahoo close,2024-09-16,2026-12-08,564,processed/price_store/yahoo_close.parquet,Price store (shared)
+ASML,IBKR close,2012-11-26,2026-12-08,3590,processed/price_store/ibkr_close.parquet,Price store (shared)
+ASML,Yahoo close,1998-07-20,2026-12-08,7306,processed/price_store/yahoo_close.parquet,Price store (shared)
+ATKR,IBKR close,,,0,processed/price_store/ibkr_close.parquet,Price store (shared)
+ATKR,Yahoo close,2026-10-16,2026-10-16,1,processed/price_store/yahoo_close.parquet,Price store (shared)
+AZO,IBKR close,1991-04-02,2026-12-07,8984,processed/price_store/ibkr_close.parquet,Price store (shared)
+AZO,Yahoo close,1991-04-02,2026-12-07,8986,processed/price_store/yahoo_close.parquet,Price store (shared)
+BABA,IBKR close,2014-09-19,2026-12-07,3072,processed/price_store/ibkr_close.parquet,Price store (shared)
+BABA,Yahoo close,2014-09-19,2026-12-07,3072,processed/price_store/yahoo_close.parquet,Price store (shared)
+BARC,IBKR close,1998-07-28,2026-12-08,7154,processed/price_store/ibkr_close.parquet,Price store (shared)
+BARC,Yahoo close,1988-07-01,2026-12-08,9856,processed/price_store/yahoo_close.parquet,Price store (shared)
+BATG,IBKR close,2018-01-23,2026-12-08,2243,processed/price_store/ibkr_close.parquet,Price store (shared)
+BATG,Yahoo close,2018-01-18,2026-12-08,2244,processed/price_store/yahoo_close.parquet,Price store (shared)
+BATS,IBKR close,1998-07-17,2026-12-08,7153,processed/price_store/ibkr_close.parquet,Price store (shared)
+BATS,Yahoo close,1995-01-03,2026-12-08,8160,processed/price_store/yahoo_close.parquet,Price store (shared)
+BHP,IBKR close,2022-01-31,2026-12-08,1227,processed/price_store/ibkr_close.parquet,Price store (shared)
+BHP,Yahoo close,1997-07-22,2026-12-08,7495,processed/price_store/yahoo_close.parquet,Price store (shared)
+BKCG,IBKR close,2022-01-27,2026-12-07,1205,processed/price_store/ibkr_close.parquet,Price store (shared)
+BKCG,Yahoo close,2022-01-25,2026-12-08,1228,processed/price_store/yahoo_close.parquet,Price store (shared)
+BNKE,IBKR close,2019-07-29,2026-12-08,1331,processed/price_store/ibkr_close.parquet,Price store (shared)
+BNKE,Yahoo close,2019-07-23,2026-12-08,1863,processed/price_store/yahoo_close.parquet,Price store (shared)
+BRK.B,IBKR close,1996-05-09,2026-12-07,7692,processed/price_store/ibkr_close.parquet,Price store (shared)
+BRK.B,Yahoo close,1996-05-09,2026-12-07,7694,processed/price_store/yahoo_close.parquet,Price store (shared)
+BRLA,IBKR close,2009-12-15,2026-12-07,4004,processed/price_store/ibkr_close.parquet,Price store (shared)
+BRLA,Yahoo close,1990-07-13,2026-12-08,9327,processed/price_store/yahoo_close.parquet,Price store (shared)
+BRO,IBKR close,1981-02-11,2026-12-07,10024,processed/price_store/ibkr_close.parquet,Price store (shared)
+BRO,Yahoo close,1981-02-11,2026-12-07,11548,processed/price_store/yahoo_close.parquet,Price store (shared)
+BTEC,IBKR close,2018-03-20,2026-12-08,1799,processed/price_store/ibkr_close.parquet,Price store (shared)
+BTEC,Yahoo close,2017-10-19,2026-12-08,2308,processed/price_store/yahoo_close.parquet,Price store (shared)
+BX,IBKR close,2007-06-22,2026-12-07,4896,processed/price_store/ibkr_close.parquet,Price store (shared)
+BX,Yahoo close,2007-06-22,2026-12-07,4896,processed/price_store/yahoo_close.parquet,Price store (shared)
+BYDDY,IBKR close,2008-10-20,2026-12-07,4550,processed/price_store/ibkr_close.parquet,Price store (shared)
+BYDDY,Yahoo close,2009-12-29,2026-12-07,4261,processed/price_store/yahoo_close.parquet,Price store (shared)
+CBUK,IBKR close,2022-12-16,2026-12-08,1012,processed/price_store/ibkr_close.parquet,Price store (shared)
+CBUK,Yahoo close,2022-04-08,2026-12-08,1187,processed/price_store/yahoo_close.parquet,Price store (shared)
+CCJ,IBKR close,1996-03-14,2026-12-07,7703,processed/price_store/ibkr_close.parquet,Price store (shared)
+CCJ,Yahoo close,1996-03-14,2026-12-07,7733,processed/price_store/yahoo_close.parquet,Price store (shared)
+CELH,IBKR close,2010-02-10,2026-12-07,4190,processed/price_store/ibkr_close.parquet,Price store (shared)
+CELH,Yahoo close,2007-01-22,2026-12-07,5002,processed/price_store/yahoo_close.parquet,Price store (shared)
+CHTR,IBKR close,2010-09-14,2026-12-07,4083,processed/price_store/ibkr_close.parquet,Price store (shared)
+CHTR,Yahoo close,2010-01-05,2026-12-07,4257,processed/price_store/yahoo_close.parquet,Price store (shared)
+CNX1,IBKR close,2010-09-28,2026-12-07,3933,processed/price_store/ibkr_close.parquet,Price store (shared)
+CNX1,Yahoo close,2010-01-26,2026-12-08,4253,processed/price_store/yahoo_close.parquet,Price store (shared)
+COPG,IBKR close,2021-11-25,2026-12-07,1262,processed/price_store/ibkr_close.parquet,Price store (shared)
+COPG,Yahoo close,2021-11-22,2026-12-08,1270,processed/price_store/yahoo_close.parquet,Price store (shared)
+CPER,IBKR close,2011-11-16,2026-12-07,3653,processed/price_store/ibkr_close.parquet,Price store (shared)
+CPER,Yahoo close,2011-11-15,2026-12-07,3786,processed/price_store/yahoo_close.parquet,Price store (shared)
+CPRT,IBKR close,1994-03-17,2026-12-07,8227,processed/price_store/ibkr_close.parquet,Price store (shared)
+CPRT,Yahoo close,1994-03-17,2026-12-07,8236,processed/price_store/yahoo_close.parquet,Price store (shared)
+CRM,IBKR close,2004-06-23,2026-12-07,5650,processed/price_store/ibkr_close.parquet,Price store (shared)
+CRM,Yahoo close,2004-06-23,2026-12-07,5651,processed/price_store/yahoo_close.parquet,Price store (shared)
+CROX,IBKR close,2006-02-08,2026-12-07,5240,processed/price_store/ibkr_close.parquet,Price store (shared)
+CROX,Yahoo close,2006-02-08,2026-12-07,5240,processed/price_store/yahoo_close.parquet,Price store (shared)
+CSPX,IBKR close,2017-01-27,2026-12-08,2493,processed/price_store/ibkr_close.parquet,Price store (shared)
+CSPX,Yahoo close,2010-09-15,2026-12-08,4099,processed/price_store/yahoo_close.parquet,Price store (shared)
+DBB,IBKR close,2007-01-05,2026-12-07,5011,processed/price_store/ibkr_close.parquet,Price store (shared)
+DBB,Yahoo close,2007-01-05,2026-12-07,5012,processed/price_store/yahoo_close.parquet,Price store (shared)
+DECK,IBKR close,1993-10-15,2026-12-07,8305,processed/price_store/ibkr_close.parquet,Price store (shared)
+DECK,Yahoo close,1993-10-15,2026-12-07,8341,processed/price_store/yahoo_close.parquet,Price store (shared)
+DGRE,IBKR close,2013-08-01,2026-12-07,3358,processed/price_store/ibkr_close.parquet,Price store (shared)
+DGRE,Yahoo close,2013-08-01,2026-12-07,3358,processed/price_store/yahoo_close.parquet,Price store (shared)
+DNN,IBKR close,2007-04-19,2026-12-07,4941,processed/price_store/ibkr_close.parquet,Price store (shared)
+DNN,Yahoo close,2005-02-09,2026-12-07,5491,processed/price_store/yahoo_close.parquet,Price store (shared)
+DOC,IBKR close,1985-05-23,2026-12-07,10463,processed/price_store/ibkr_close.parquet,Price store (shared)
+DOC,Yahoo close,1985-05-23,2026-12-07,10465,processed/price_store/yahoo_close.parquet,Price store (shared)
+DOCT,IBKR close,2020-10-19,2026-12-07,1541,processed/price_store/ibkr_close.parquet,Price store (shared)
+DOCT,Yahoo close,2019-06-26,2026-12-08,1884,processed/price_store/yahoo_close.parquet,Price store (shared)
+DVYE,IBKR close,2012-02-24,2026-12-07,3717,processed/price_store/ibkr_close.parquet,Price store (shared)
+DVYE,Yahoo close,2012-02-24,2026-12-07,3718,processed/price_store/yahoo_close.parquet,Price store (shared)
+EMLB,IBKR close,2011-10-06,2026-12-07,3021,processed/price_store/ibkr_close.parquet,Price store (shared)
+EMLB,Yahoo close,2011-09-19,2026-12-04,3844,processed/price_store/yahoo_close.parquet,Price store (shared)
+EMLC,IBKR close,2017-04-20,2026-12-07,2273,processed/price_store/ibkr_close.parquet,Price store (shared)
+EMLC,Yahoo close,2017-04-07,2026-12-04,2440,processed/price_store/yahoo_close.parquet,Price store (shared)
+ENVX,IBKR close,2021-01-05,2026-12-07,1487,processed/price_store/ibkr_close.parquet,Price store (shared)
+ENVX,Yahoo close,2021-01-05,2026-12-07,1488,processed/price_store/yahoo_close.parquet,Price store (shared)
+EQGB,IBKR close,2017-10-18,2026-12-08,2310,processed/price_store/ibkr_close.parquet,Price store (shared)
+EQGB,Yahoo close,2017-10-17,2026-12-08,2310,processed/price_store/yahoo_close.parquet,Price store (shared)
+EQLT,IBKR close,2024-09-06,2026-12-07,565,processed/price_store/ibkr_close.parquet,Price store (shared)
+EQLT,Yahoo close,2014-02-25,2026-12-07,3216,processed/price_store/yahoo_close.parquet,Price store (shared)
+EQQQ,IBKR close,2005-08-02,2026-12-08,5090,processed/price_store/ibkr_close.parquet,Price store (shared)
+EQQQ,Yahoo close,2009-01-02,2026-12-08,4528,processed/price_store/yahoo_close.parquet,Price store (shared)
+ESIF,IBKR close,2020-11-26,2026-12-08,1478,processed/price_store/ibkr_close.parquet,Price store (shared)
+ESIF,Yahoo close,2020-11-18,2026-12-08,1527,processed/price_store/yahoo_close.parquet,Price store (shared)
+ETN,IBKR close,1980-03-17,2026-12-07,11775,processed/price_store/ibkr_close.parquet,Price store (shared)
+ETN,Yahoo close,1972-06-01,2026-12-07,13743,processed/price_store/yahoo_close.parquet,Price store (shared)
+EXPE,IBKR close,2005-07-20,2026-12-07,5380,processed/price_store/ibkr_close.parquet,Price store (shared)
+EXPE,Yahoo close,2005-07-21,2026-12-07,5379,processed/price_store/yahoo_close.parquet,Price store (shared)
+FCHP,IBKR close,2024-12-24,2026-12-08,285,processed/price_store/ibkr_close.parquet,Price store (shared)
+FCHP,Yahoo close,2024-12-11,2026-12-08,501,processed/price_store/yahoo_close.parquet,Price store (shared)
+FGRD,IBKR close,2022-04-25,2026-12-08,1141,processed/price_store/ibkr_close.parquet,Price store (shared)
+FGRD,Yahoo close,2022-04-14,2026-12-08,1171,processed/price_store/yahoo_close.parquet,Price store (shared)
+FJTSY,IBKR close,2009-08-11,2026-12-07,4341,processed/price_store/ibkr_close.parquet,Price store (shared)
+FJTSY,Yahoo close,1996-11-18,2026-12-07,7560,processed/price_store/yahoo_close.parquet,Price store (shared)
+FLSP,IBKR close,2019-12-23,2026-12-07,1748,processed/price_store/ibkr_close.parquet,Price store (shared)
+FLSP,Yahoo close,2019-12-23,2026-12-07,1748,processed/price_store/yahoo_close.parquet,Price store (shared)
+FTNT,IBKR close,2009-11-18,2026-12-07,4288,processed/price_store/ibkr_close.parquet,Price store (shared)
+FTNT,Yahoo close,2009-11-18,2026-12-07,4288,processed/price_store/yahoo_close.parquet,Price store (shared)
+FTXL,IBKR close,2016-09-21,2026-12-07,2567,processed/price_store/ibkr_close.parquet,Price store (shared)
+FTXL,Yahoo close,2016-09-21,2026-12-07,2567,processed/price_store/yahoo_close.parquet,Price store (shared)
+GDGB,IBKR close,2017-06-15,2026-12-08,2398,processed/price_store/ibkr_close.parquet,Price store (shared)
+GDGB,Yahoo close,2017-06-14,2026-12-08,2396,processed/price_store/yahoo_close.parquet,Price store (shared)
+GGRG,IBKR close,2016-07-18,2026-12-08,2553,processed/price_store/ibkr_close.parquet,Price store (shared)
+GGRG,Yahoo close,2016-06-03,2026-12-08,2657,processed/price_store/yahoo_close.parquet,Price store (shared)
+GOLD,IBKR close,2019-05-29,2026-12-08,1912,processed/price_store/ibkr_close.parquet,Price store (shared)
+GOLD,Yahoo close,2019-07-22,2026-12-08,1877,processed/price_store/yahoo_close.parquet,Price store (shared)
+GOOGL,IBKR close,2004-08-19,2026-12-07,5612,processed/price_store/ibkr_close.parquet,Price store (shared)
+GOOGL,Yahoo close,2004-08-19,2026-12-07,5611,processed/price_store/yahoo_close.parquet,Price store (shared)
+GRMN,IBKR close,2000-12-08,2026-12-07,6537,processed/price_store/ibkr_close.parquet,Price store (shared)
+GRMN,Yahoo close,2000-12-08,2026-12-07,6536,processed/price_store/yahoo_close.parquet,Price store (shared)
+GWW,IBKR close,1980-03-17,2026-12-07,11774,processed/price_store/ibkr_close.parquet,Price store (shared)
+GWW,Yahoo close,1973-02-21,2026-12-07,13563,processed/price_store/yahoo_close.parquet,Price store (shared)
+HEMC,IBKR close,2022-06-30,2026-12-07,1052,processed/price_store/ibkr_close.parquet,Price store (shared)
+HEMC,Yahoo close,2022-06-28,2026-12-08,1124,processed/price_store/yahoo_close.parquet,Price store (shared)
+HSBA,IBKR close,1998-07-27,2026-12-08,7152,processed/price_store/ibkr_close.parquet,Price store (shared)
+HSBA,Yahoo close,1988-07-05,2026-12-08,9854,processed/price_store/yahoo_close.parquet,Price store (shared)
+HUBB,IBKR close,1980-03-17,2026-12-07,11735,processed/price_store/ibkr_close.parquet,Price store (shared)
+HUBB,Yahoo close,1972-06-05,2026-12-07,13620,processed/price_store/yahoo_close.parquet,Price store (shared)
+HWM,IBKR close,1980-03-17,2026-12-07,11774,processed/price_store/ibkr_close.parquet,Price store (shared)
+HWM,Yahoo close,2016-11-01,2026-12-07,2538,processed/price_store/yahoo_close.parquet,Price store (shared)
+IAIX,IBKR close,2024-11-11,2026-12-08,433,processed/price_store/ibkr_close.parquet,Price store (shared)
+IAIX,Yahoo close,2024-10-29,2026-12-08,533,processed/price_store/yahoo_close.parquet,Price store (shared)
+IBM,IBKR close,1980-03-17,2026-12-07,11775,processed/price_store/ibkr_close.parquet,Price store (shared)
+IBM,Yahoo close,1962-01-02,2026-12-07,16342,processed/price_store/yahoo_close.parquet,Price store (shared)
+IBN,IBKR close,2000-03-28,2026-12-07,6710,processed/price_store/ibkr_close.parquet,Price store (shared)
+IBN,Yahoo close,2000-03-28,2026-12-07,6714,processed/price_store/yahoo_close.parquet,Price store (shared)
+IGUS,IBKR close,2010-10-06,2026-12-08,4061,processed/price_store/ibkr_close.parquet,Price store (shared)
+IGUS,Yahoo close,2010-09-30,2026-12-08,4085,processed/price_store/yahoo_close.parquet,Price store (shared)
+IJPH,IBKR close,2012-08-24,2026-12-07,3573,processed/price_store/ibkr_close.parquet,Price store (shared)
+IJPH,Yahoo close,2012-07-31,2026-12-08,3629,processed/price_store/yahoo_close.parquet,Price store (shared)
+INTC,IBKR close,1980-03-17,2026-12-07,11778,processed/price_store/ibkr_close.parquet,Price store (shared)
+INTC,Yahoo close,1980-03-17,2026-12-07,11777,processed/price_store/yahoo_close.parquet,Price store (shared)
+INTU,IBKR close,1993-03-12,2026-12-07,8494,processed/price_store/ibkr_close.parquet,Price store (shared)
+INTU,Yahoo close,1993-03-12,2026-12-07,8493,processed/price_store/yahoo_close.parquet,Price store (shared)
+IUKP,IBKR close,2007-03-20,2026-12-08,4969,processed/price_store/ibkr_close.parquet,Price store (shared)
+IUKP,Yahoo close,2009-01-02,2026-12-08,4531,processed/price_store/yahoo_close.parquet,Price store (shared)
+IWFQ,IBKR close,2014-10-08,2026-12-08,2977,processed/price_store/ibkr_close.parquet,Price store (shared)
+IWFQ,Yahoo close,2014-10-06,2026-12-08,3075,processed/price_store/yahoo_close.parquet,Price store (shared)
+JPM,IBKR close,1980-03-17,2026-12-07,11775,processed/price_store/ibkr_close.parquet,Price store (shared)
+JPM,Yahoo close,1980-03-17,2026-12-07,11777,processed/price_store/yahoo_close.parquet,Price store (shared)
+KMLM,IBKR close,2020-12-02,2026-12-07,1510,processed/price_store/ibkr_close.parquet,Price store (shared)
+KMLM,Yahoo close,2020-12-02,2026-12-07,1510,processed/price_store/yahoo_close.parquet,Price store (shared)
+KOO,IBKR close,2020-09-07,2026-12-07,940,processed/price_store/ibkr_close.parquet,Price store (shared)
+KOO,Yahoo close,2020-09-02,2026-12-07,1583,processed/price_store/yahoo_close.parquet,Price store (shared)
+KSPI,IBKR close,2024-01-22,2026-12-07,723,processed/price_store/ibkr_close.parquet,Price store (shared)
+KSPI,Yahoo close,2024-01-19,2026-12-07,724,processed/price_store/yahoo_close.parquet,Price store (shared)
+L,IBKR close,2007-08-13,2026-12-07,4849,processed/price_store/ibkr_close.parquet,Price store (shared)
+L,Yahoo close,1995-01-12,2026-12-07,8018,processed/price_store/yahoo_close.parquet,Price store (shared)
+LIN,IBKR close,2018-10-31,2026-12-07,2035,processed/price_store/ibkr_close.parquet,Price store (shared)
+LIN,Yahoo close,1992-06-17,2026-12-07,8679,processed/price_store/yahoo_close.parquet,Price store (shared)
+LITG,IBKR close,2021-12-10,2026-12-07,1197,processed/price_store/ibkr_close.parquet,Price store (shared)
+LITG,Yahoo close,2021-12-14,2026-12-08,1254,processed/price_store/yahoo_close.parquet,Price store (shared)
+LKOR,IBKR close,2019-02-22,2026-12-08,1982,processed/price_store/ibkr_close.parquet,Price store (shared)
+LKOR,Yahoo close,2019-02-26,2026-12-08,1977,processed/price_store/yahoo_close.parquet,Price store (shared)
+LLY,IBKR close,1980-03-17,2026-12-07,11773,processed/price_store/ibkr_close.parquet,Price store (shared)
+LLY,Yahoo close,1972-06-01,2026-12-07,13743,processed/price_store/yahoo_close.parquet,Price store (shared)
+LNG,IBKR close,1994-04-04,2026-12-07,7604,processed/price_store/ibkr_close.parquet,Price store (shared)
+LNG,Yahoo close,1994-04-04,2026-12-07,8225,processed/price_store/yahoo_close.parquet,Price store (shared)
+LPLA,IBKR close,2010-11-18,2026-12-07,4036,processed/price_store/ibkr_close.parquet,Price store (shared)
+LPLA,Yahoo close,2022-08-24,2026-12-04,1087,processed/price_store/yahoo_close.parquet,Price store (shared)
+LQDA,IBKR close,2018-07-26,2026-12-07,2103,processed/price_store/ibkr_close.parquet,Price store (shared)
+LQDA,Yahoo close,2017-04-13,2026-12-08,2438,processed/price_store/yahoo_close.parquet,Price store (shared)
+LTAM,IBKR close,2009-04-27,2026-12-08,4413,processed/price_store/ibkr_close.parquet,Price store (shared)
+LTAM,Yahoo close,2009-01-02,2026-12-08,4528,processed/price_store/yahoo_close.parquet,Price store (shared)
+META,IBKR close,2012-05-18,2026-12-07,3659,processed/price_store/ibkr_close.parquet,Price store (shared)
+META,Yahoo close,2012-05-18,2026-12-07,3659,processed/price_store/yahoo_close.parquet,Price store (shared)
+MNA,IBKR close,2009-11-18,2026-12-07,4269,processed/price_store/ibkr_close.parquet,Price store (shared)
+MNA,Yahoo close,2009-11-17,2026-12-07,4289,processed/price_store/yahoo_close.parquet,Price store (shared)
+MSCI,IBKR close,2007-11-15,2026-12-07,4794,processed/price_store/ibkr_close.parquet,Price store (shared)
+MSCI,Yahoo close,2007-11-15,2026-12-07,4794,processed/price_store/yahoo_close.parquet,Price store (shared)
+MSFT,IBKR close,1986-03-13,2026-12-07,10264,processed/price_store/ibkr_close.parquet,Price store (shared)
+MSFT,Yahoo close,1986-03-13,2026-12-07,10263,processed/price_store/yahoo_close.parquet,Price store (shared)
+MU,IBKR close,2009-12-30,2026-12-07,4260,processed/price_store/ibkr_close.parquet,Price store (shared)
+MU,Yahoo close,1984-06-01,2026-12-07,10712,processed/price_store/yahoo_close.parquet,Price store (shared)
+MUFG,IBKR close,2001-04-02,2026-12-07,6455,processed/price_store/ibkr_close.parquet,Price store (shared)
+MUFG,Yahoo close,2001-04-02,2026-12-07,6459,processed/price_store/yahoo_close.parquet,Price store (shared)
+MUV2,IBKR close,2006-08-02,2026-12-08,5168,processed/price_store/ibkr_close.parquet,Price store (shared)
+MUV2,Yahoo close,1998-06-24,2026-12-08,7282,processed/price_store/yahoo_close.parquet,Price store (shared)
+NECB,IBKR close,2006-07-06,2026-12-07,3526,processed/price_store/ibkr_close.parquet,Price store (shared)
+NECB,Yahoo close,2006-07-06,2026-12-07,5138,processed/price_store/yahoo_close.parquet,Price store (shared)
+NRJL,IBKR close,2020-10-29,2026-12-03,1055,processed/price_store/ibkr_close.parquet,Price store (shared)
+NRJL,Yahoo close,2009-01-02,2026-12-08,4520,processed/price_store/yahoo_close.parquet,Price store (shared)
+NUCG,IBKR close,2023-02-13,2026-12-08,963,processed/price_store/ibkr_close.parquet,Price store (shared)
+NUCG,Yahoo close,2023-02-03,2026-12-08,970,processed/price_store/yahoo_close.parquet,Price store (shared)
+NVDA,IBKR close,1999-01-22,2026-12-07,7013,processed/price_store/ibkr_close.parquet,Price store (shared)
+NVDA,Yahoo close,1999-01-22,2026-12-07,7012,processed/price_store/yahoo_close.parquet,Price store (shared)
+NVO,IBKR close,1981-04-30,2026-12-07,11426,processed/price_store/ibkr_close.parquet,Price store (shared)
+NVO,Yahoo close,1981-04-30,2026-12-07,11494,processed/price_store/yahoo_close.parquet,Price store (shared)
+ON,IBKR close,2000-04-28,2026-12-07,6693,processed/price_store/ibkr_close.parquet,Price store (shared)
+ON,Yahoo close,2000-05-02,2026-12-07,6690,processed/price_store/yahoo_close.parquet,Price store (shared)
+ORA,IBKR close,2007-12-04,2026-12-08,4862,processed/price_store/ibkr_close.parquet,Price store (shared)
+ORA,Yahoo close,2000-01-03,2026-12-08,6921,processed/price_store/yahoo_close.parquet,Price store (shared)
+ORLY,IBKR close,1993-04-23,2026-12-07,8462,processed/price_store/ibkr_close.parquet,Price store (shared)
+ORLY,Yahoo close,1993-04-23,2026-12-07,8464,processed/price_store/yahoo_close.parquet,Price store (shared)
+PAVE,IBKR close,2017-03-08,2026-12-07,2452,processed/price_store/ibkr_close.parquet,Price store (shared)
+PAVE,Yahoo close,2021-11-02,2026-12-08,1286,processed/price_store/yahoo_close.parquet,Price store (shared)
+PCAR,IBKR close,1980-03-17,2026-12-07,11773,processed/price_store/ibkr_close.parquet,Price store (shared)
+PCAR,Yahoo close,1980-03-17,2026-12-07,11777,processed/price_store/yahoo_close.parquet,Price store (shared)
+PGR,IBKR close,1980-03-17,2026-12-07,11695,processed/price_store/ibkr_close.parquet,Price store (shared)
+PGR,Yahoo close,1980-03-17,2026-12-07,11777,processed/price_store/yahoo_close.parquet,Price store (shared)
+PGY,IBKR close,2021-04-20,2026-12-07,1416,processed/price_store/ibkr_close.parquet,Price store (shared)
+PGY,Yahoo close,2021-04-21,2026-12-07,1415,processed/price_store/yahoo_close.parquet,Price store (shared)
+PH,IBKR close,1980-03-17,2026-12-07,11775,processed/price_store/ibkr_close.parquet,Price store (shared)
+PH,Yahoo close,1980-03-17,2026-12-07,11777,processed/price_store/yahoo_close.parquet,Price store (shared)
+PHM,IBKR close,1980-03-17,2026-12-07,11762,processed/price_store/ibkr_close.parquet,Price store (shared)
+PHM,Yahoo close,1980-03-17,2026-12-07,11777,processed/price_store/yahoo_close.parquet,Price store (shared)
+PYPL,IBKR close,2015-07-06,2026-12-07,2874,processed/price_store/ibkr_close.parquet,Price store (shared)
+PYPL,Yahoo close,2015-07-06,2026-12-07,2874,processed/price_store/yahoo_close.parquet,Price store (shared)
+QDIV,IBKR close,2018-07-17,2026-12-07,2110,processed/price_store/ibkr_close.parquet,Price store (shared)
+QDIV,Yahoo close,2018-07-17,2026-12-07,2110,processed/price_store/yahoo_close.parquet,Price store (shared)
+QQQ,IBKR close,1999-03-10,2026-12-07,6981,processed/price_store/ibkr_close.parquet,Price store (shared)
+QQQ,Yahoo close,1999-03-10,2026-12-07,6980,processed/price_store/yahoo_close.parquet,Price store (shared)
+RIO,IBKR close,1998-07-28,2026-12-08,7150,processed/price_store/ibkr_close.parquet,Price store (shared)
+RIO,Yahoo close,1988-07-01,2026-12-08,9856,processed/price_store/yahoo_close.parquet,Price store (shared)
+RNR,IBKR close,1995-07-27,2026-12-07,7887,processed/price_store/ibkr_close.parquet,Price store (shared)
+RNR,Yahoo close,1995-07-27,2026-12-07,7893,processed/price_store/yahoo_close.parquet,Price store (shared)
+RTX,IBKR close,1980-03-17,2026-12-07,11776,processed/price_store/ibkr_close.parquet,Price store (shared)
+RTX,Yahoo close,1962-04-02,2026-12-07,16279,processed/price_store/yahoo_close.parquet,Price store (shared)
+S2HGBA,IBKR close,2015-07-03,2026-12-07,1902,processed/price_store/ibkr_close.parquet,Price store (shared)
+S2HGBA,Yahoo close,2015-07-03,2026-12-04,2873,processed/price_store/yahoo_close.parquet,Price store (shared)
+SBUX,IBKR close,1992-06-26,2026-12-07,8673,processed/price_store/ibkr_close.parquet,Price store (shared)
+SBUX,Yahoo close,1992-06-26,2026-12-07,8672,processed/price_store/yahoo_close.parquet,Price store (shared)
+SDG9,IBKR close,2023-01-20,2026-12-07,987,processed/price_store/ibkr_close.parquet,Price store (shared)
+SDG9,Yahoo close,2023-01-19,2026-12-08,986,processed/price_store/yahoo_close.parquet,Price store (shared)
+SDHA,IBKR close,,,0,processed/price_store/ibkr_close.parquet,Price store (shared)
+SDHA,Yahoo close,2018-07-02,2026-12-08,2133,processed/price_store/yahoo_close.parquet,Price store (shared)
+SDHG,IBKR close,2013-10-23,2026-12-08,2790,processed/price_store/ibkr_close.parquet,Price store (shared)
+SDHG,Yahoo close,2013-10-15,2026-12-08,3321,processed/price_store/yahoo_close.parquet,Price store (shared)
+SGLP,IBKR close,2011-12-16,2026-12-08,3576,processed/price_store/ibkr_close.parquet,Price store (shared)
+SGLP,Yahoo close,2009-06-26,2026-12-08,4402,processed/price_store/yahoo_close.parquet,Price store (shared)
+SLB,IBKR close,1980-03-17,2026-12-07,11776,processed/price_store/ibkr_close.parquet,Price store (shared)
+SLB,Yahoo close,1981-12-31,2026-12-07,11324,processed/price_store/yahoo_close.parquet,Price store (shared)
+SLVP,IBKR close,2018-07-16,2026-12-07,2044,processed/price_store/ibkr_close.parquet,Price store (shared)
+SLVP,Yahoo close,2011-04-13,2026-12-08,3917,processed/price_store/yahoo_close.parquet,Price store (shared)
+SMCI,IBKR close,2007-03-29,2026-12-07,4955,processed/price_store/ibkr_close.parquet,Price store (shared)
+SMCI,Yahoo close,2007-03-29,2026-12-07,4955,processed/price_store/yahoo_close.parquet,Price store (shared)
+SMH,IBKR close,2011-12-21,2026-12-07,3761,processed/price_store/ibkr_close.parquet,Price store (shared)
+SMH,Yahoo close,2000-06-05,2026-12-07,6667,processed/price_store/yahoo_close.parquet,Price store (shared)
+SMSN,IBKR close,,,0,processed/price_store/ibkr_close.parquet,Price store (shared)
+SMSN,Yahoo close,2001-05-14,2026-12-08,6501,processed/price_store/yahoo_close.parquet,Price store (shared)
+SPFD,IBKR close,2021-11-09,2026-12-07,1295,processed/price_store/ibkr_close.parquet,Price store (shared)
+SPFD,Yahoo close,2019-11-15,2026-12-08,1795,processed/price_store/yahoo_close.parquet,Price store (shared)
+SPXP,IBKR close,2014-07-14,2026-12-08,2792,processed/price_store/ibkr_close.parquet,Price store (shared)
+SPXP,Yahoo close,2014-01-02,2026-12-08,3263,processed/price_store/yahoo_close.parquet,Price store (shared)
+SPY,IBKR close,1993-01-29,2026-12-07,8520,processed/price_store/ibkr_close.parquet,Price store (shared)
+SPY,Yahoo close,1993-01-29,2026-12-07,8522,processed/price_store/yahoo_close.parquet,Price store (shared)
+SRSA,IBKR close,2010-02-19,2026-12-08,3742,processed/price_store/ibkr_close.parquet,Price store (shared)
+SRSA,Yahoo close,2010-01-22,2026-12-08,4261,processed/price_store/yahoo_close.parquet,Price store (shared)
+STLA,IBKR close,2014-10-13,2026-12-07,3056,processed/price_store/ibkr_close.parquet,Price store (shared)
+STLA,Yahoo close,2010-06-09,2026-12-07,4150,processed/price_store/yahoo_close.parquet,Price store (shared)
+SXR8,IBKR close,2010-05-28,2026-12-08,3996,processed/price_store/ibkr_close.parquet,Price store (shared)
+SXR8,Yahoo close,2010-05-19,2026-12-08,4206,processed/price_store/yahoo_close.parquet,Price store (shared)
+TAYD,IBKR close,1980-11-05,2026-12-07,9980,processed/price_store/ibkr_close.parquet,Price store (shared)
+TAYD,Yahoo close,1980-11-05,2026-12-07,11615,processed/price_store/yahoo_close.parquet,Price store (shared)
+TKOMY,IBKR close,2008-07-02,2026-12-07,4637,processed/price_store/ibkr_close.parquet,Price store (shared)
+TKOMY,Yahoo close,1980-03-17,2026-12-07,11777,processed/price_store/yahoo_close.parquet,Price store (shared)
+TMUS,IBKR close,2007-04-19,2026-12-07,4313,processed/price_store/ibkr_close.parquet,Price store (shared)
+TMUS,Yahoo close,2007-04-19,2026-12-07,4941,processed/price_store/yahoo_close.parquet,Price store (shared)
+TRI,IBKR close,2002-06-12,2026-12-07,6161,processed/price_store/ibkr_close.parquet,Price store (shared)
+TRI,Yahoo close,2002-06-12,2026-12-07,6162,processed/price_store/yahoo_close.parquet,Price store (shared)
+TSM,IBKR close,1997-10-08,2026-12-07,7334,processed/price_store/ibkr_close.parquet,Price store (shared)
+TSM,Yahoo close,1997-10-09,2026-12-07,7335,processed/price_store/yahoo_close.parquet,Price store (shared)
+TTWO,IBKR close,1997-04-15,2026-12-07,7438,processed/price_store/ibkr_close.parquet,Price store (shared)
+TTWO,Yahoo close,1997-04-15,2026-12-07,7459,processed/price_store/yahoo_close.parquet,Price store (shared)
+TXN,IBKR close,2012-01-03,2026-12-07,3754,processed/price_store/ibkr_close.parquet,Price store (shared)
+TXN,Yahoo close,1972-06-01,2026-12-07,13743,processed/price_store/yahoo_close.parquet,Price store (shared)
+UBER,IBKR close,2019-05-10,2026-12-07,1905,processed/price_store/ibkr_close.parquet,Price store (shared)
+UBER,Yahoo close,2019-05-10,2026-12-07,1905,processed/price_store/yahoo_close.parquet,Price store (shared)
+UEC,IBKR close,2007-09-28,2026-12-07,4828,processed/price_store/ibkr_close.parquet,Price store (shared)
+UEC,Yahoo close,2007-04-05,2026-12-07,4950,processed/price_store/yahoo_close.parquet,Price store (shared)
+ULVR,IBKR close,2006-05-22,2026-12-08,5194,processed/price_store/ibkr_close.parquet,Price store (shared)
+ULVR,Yahoo close,1988-07-01,2026-12-08,9822,processed/price_store/yahoo_close.parquet,Price store (shared)
+UNIT,IBKR close,2015-04-20,2026-12-07,2927,processed/price_store/ibkr_close.parquet,Price store (shared)
+UNIT,Yahoo close,2015-04-20,2026-12-07,2927,processed/price_store/yahoo_close.parquet,Price store (shared)
+URI,IBKR close,1997-12-18,2026-12-07,7284,processed/price_store/ibkr_close.parquet,Price store (shared)
+URI,Yahoo close,1997-12-18,2026-12-07,7286,processed/price_store/yahoo_close.parquet,Price store (shared)
+URNG,IBKR close,2022-04-25,2026-12-08,1168,processed/price_store/ibkr_close.parquet,Price store (shared)
+URNG,Yahoo close,2022-04-22,2026-12-08,1167,processed/price_store/yahoo_close.parquet,Price store (shared)
+URNM,IBKR close,2022-05-09,2026-12-08,1160,processed/price_store/ibkr_close.parquet,Price store (shared)
+URNM,Yahoo close,2022-05-03,2026-12-08,1163,processed/price_store/yahoo_close.parquet,Price store (shared)
+URW,IBKR close,2018-06-05,2026-12-08,2181,processed/price_store/ibkr_close.parquet,Price store (shared)
+URW,Yahoo close,2023-04-14,2026-12-08,934,processed/price_store/yahoo_close.parquet,Price store (shared)
+V,IBKR close,2008-03-19,2026-12-07,4710,processed/price_store/ibkr_close.parquet,Price store (shared)
+V,Yahoo close,2008-03-19,2026-12-07,4710,processed/price_store/yahoo_close.parquet,Price store (shared)
+VER,IBKR close,1990-03-19,2026-12-08,9130,processed/price_store/ibkr_close.parquet,Price store (shared)
+VER,Yahoo close,2000-01-03,2026-12-08,6812,processed/price_store/yahoo_close.parquet,Price store (shared)
+VHYL,IBKR close,2013-05-24,2026-12-08,3424,processed/price_store/ibkr_close.parquet,Price store (shared)
+VHYL,Yahoo close,2013-05-21,2026-12-08,3424,processed/price_store/yahoo_close.parquet,Price store (shared)
+VPNG,IBKR close,2021-12-10,2026-12-07,1199,processed/price_store/ibkr_close.parquet,Price store (shared)
+VPNG,Yahoo close,2021-12-20,2026-12-08,1251,processed/price_store/yahoo_close.parquet,Price store (shared)
+VRTX,IBKR close,1991-07-24,2026-12-07,8905,processed/price_store/ibkr_close.parquet,Price store (shared)
+VRTX,Yahoo close,1991-07-24,2026-12-07,8907,processed/price_store/yahoo_close.parquet,Price store (shared)
+VUAG,IBKR close,2019-05-16,2026-12-08,1910,processed/price_store/ibkr_close.parquet,Price store (shared)
+VUAG,Yahoo close,2019-05-14,2026-12-08,1912,processed/price_store/yahoo_close.parquet,Price store (shared)
+VUSA,IBKR close,2012-05-23,2026-12-08,3669,processed/price_store/ibkr_close.parquet,Price store (shared)
+VUSA,Yahoo close,2012-05-22,2026-12-08,3674,processed/price_store/yahoo_close.parquet,Price store (shared)
+WDAY,IBKR close,2017-09-20,2026-12-07,2316,processed/price_store/ibkr_close.parquet,Price store (shared)
+WDAY,Yahoo close,2012-10-12,2026-12-07,3557,processed/price_store/yahoo_close.parquet,Price store (shared)
+WDEP,IBKR close,2025-03-13,2026-12-08,441,processed/price_store/ibkr_close.parquet,Price store (shared)
+WDEP,Yahoo close,2025-03-10,2026-12-08,442,processed/price_store/yahoo_close.parquet,Price store (shared)
+WELL,IBKR close,1980-03-19,2026-12-07,11606,processed/price_store/ibkr_close.parquet,Price store (shared)
+WELL,Yahoo close,1980-03-19,2026-12-07,11775,processed/price_store/yahoo_close.parquet,Price store (shared)
+WENS,IBKR close,2022-07-01,2026-12-07,1119,processed/price_store/ibkr_close.parquet,Price store (shared)
+WENS,Yahoo close,2022-06-30,2026-12-08,1121,processed/price_store/yahoo_close.parquet,Price store (shared)
+WREE,IBKR close,2024-04-11,2026-12-07,551,processed/price_store/ibkr_close.parquet,Price store (shared)
+WREE,Yahoo close,2024-04-22,2026-12-08,665,processed/price_store/yahoo_close.parquet,Price store (shared)
+XFVT,IBKR close,2009-04-06,2026-12-07,4318,processed/price_store/ibkr_close.parquet,Price store (shared)
+XFVT,Yahoo close,2009-01-02,2026-12-08,4528,processed/price_store/yahoo_close.parquet,Price store (shared)
+XLE,IBKR close,1998-12-22,2026-12-07,7031,processed/price_store/ibkr_close.parquet,Price store (shared)
+XLE,Yahoo close,1998-12-22,2026-12-07,7032,processed/price_store/yahoo_close.parquet,Price store (shared)
+XLFS,IBKR close,,,0,processed/price_store/ibkr_close.parquet,Price store (shared)
+XLFS,Yahoo close,2009-12-16,2026-12-08,4287,processed/price_store/yahoo_close.parquet,Price store (shared)
+XOM,IBKR close,1980-03-17,2026-12-07,11776,processed/price_store/ibkr_close.parquet,Price store (shared)
+XOM,Yahoo close,1962-01-02,2026-12-07,16342,processed/price_store/yahoo_close.parquet,Price store (shared)
+XSMW,IBKR close,2023-08-21,2026-12-04,432,processed/price_store/ibkr_close.parquet,Price store (shared)
+XSMW,Yahoo close,2012-01-03,2026-12-08,3743,processed/price_store/yahoo_close.parquet,Price store (shared)
+Z,IBKR close,2015-08-03,2026-12-07,2854,processed/price_store/ibkr_close.parquet,Price store (shared)
+Z,Yahoo close,2015-08-03,2026-12-07,2854,processed/price_store/yahoo_close.parquet,Price store (shared)
+ZM,IBKR close,2019-04-18,2026-12-07,1920,processed/price_store/ibkr_close.parquet,Price store (shared)
+ZM,Yahoo close,2019-04-18,2026-12-07,1920,processed/price_store/yahoo_close.parquet,Price store (shared)
+ZTS,IBKR close,2013-02-01,2026-12-07,3483,processed/price_store/ibkr_close.parquet,Price store (shared)
+ZTS,Yahoo close,2013-02-01,2026-12-07,3483,processed/price_store/yahoo_close.parquet,Price store (shared)
+2PAL,IBKR close,,,0,processed/price_packets/2PAL.csv,Price packets
+2PAL,Yahoo close,2022-08-24,2026-12-04,1083,processed/price_packets/2PAL.csv,Price packets
+3SOI,IBKR close,2021-12-08,2026-12-07,1242,processed/price_packets/3SOI.csv,Price packets
+3SOI,Yahoo close,2024-07-24,2026-12-04,600,processed/price_packets/3SOI.csv,Price packets
+5MVL,IBKR close,2021-12-08,2026-12-07,1274,processed/price_packets/5MVL.csv,Price packets
+5MVL,Yahoo close,2022-08-24,2026-12-04,1072,processed/price_packets/5MVL.csv,Price packets
+8PSB,IBKR close,2021-12-08,2026-12-07,1274,processed/price_packets/8PSB.csv,Price packets
+8PSB,Yahoo close,2022-08-24,2026-12-04,1091,processed/price_packets/8PSB.csv,Price packets
+AAPL,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/AAPL.csv,Price packets
+AAPL,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/AAPL.csv,Price packets
+ABNB,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/ABNB.csv,Price packets
+ABNB,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/ABNB.csv,Price packets
+ACGL,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/ACGL.csv,Price packets
+ACGL,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/ACGL.csv,Price packets
+AGNC,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/AGNC.csv,Price packets
+AGNC,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/AGNC.csv,Price packets
+AIAA,IBKR close,2024-12-10,2026-12-07,507,processed/price_packets/AIAA.csv,Price packets
+AIAA,Yahoo close,2024-12-09,2026-12-04,502,processed/price_packets/AIAA.csv,Price packets
+AINF,IBKR close,2024-12-10,2026-12-07,450,processed/price_packets/AINF.csv,Price packets
+AINF,Yahoo close,2024-12-09,2026-12-04,503,processed/price_packets/AINF.csv,Price packets
+AIRC,IBKR close,,,0,processed/price_packets/AIRC.csv,Price packets
+ALAG,IBKR close,2021-12-13,2026-12-04,758,processed/price_packets/ALAG.csv,Price packets
+ALAG,Yahoo close,2022-08-24,2026-11-10,1057,processed/price_packets/ALAG.csv,Price packets
+ALB,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/ALB.csv,Price packets
+ALB,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/ALB.csv,Price packets
+AMAT,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/AMAT.csv,Price packets
+AMAT,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/AMAT.csv,Price packets
+AMD,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/AMD.csv,Price packets
+AMD,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/AMD.csv,Price packets
+AMZN,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/AMZN.csv,Price packets
+AMZN,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/AMZN.csv,Price packets
+ANET,IBKR close,2021-12-08,2026-12-04,1253,processed/price_packets/ANET.csv,Price packets
+ANET,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/ANET.csv,Price packets
+ARMR,IBKR close,,,0,processed/price_packets/ARMR.csv,Price packets
+ARMR,Yahoo close,2024-09-16,2026-12-04,563,processed/price_packets/ARMR.csv,Price packets
+ASML,IBKR close,2021-12-09,2026-12-07,1279,processed/price_packets/ASML.csv,Price packets
+ASML,Yahoo close,2022-08-24,2026-12-04,1096,processed/price_packets/ASML.csv,Price packets
+ATKR,IBKR close,,,0,processed/price_packets/ATKR.csv,Price packets
+ATVI,IBKR close,,,0,processed/price_packets/ATVI.csv,Price packets
+AZO,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/AZO.csv,Price packets
+AZO,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/AZO.csv,Price packets
+BABA,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/BABA.csv,Price packets
+BABA,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/BABA.csv,Price packets
+BATG,IBKR close,2021-12-09,2026-12-07,1259,processed/price_packets/BATG.csv,Price packets
+BATG,Yahoo close,2022-08-24,2026-12-04,1081,processed/price_packets/BATG.csv,Price packets
+BATS,IBKR close,2021-12-09,2026-12-07,1260,processed/price_packets/BATS.csv,Price packets
+BATS,Yahoo close,2022-08-24,2026-12-04,1083,processed/price_packets/BATS.csv,Price packets
+BHP,IBKR close,2022-01-31,2026-12-07,1226,processed/price_packets/BHP.csv,Price packets
+BHP,Yahoo close,2022-08-24,2026-12-04,1083,processed/price_packets/BHP.csv,Price packets
+BKCG,IBKR close,2022-01-27,2026-12-04,1204,processed/price_packets/BKCG.csv,Price packets
+BKCG,Yahoo close,2022-08-24,2026-12-04,1081,processed/price_packets/BKCG.csv,Price packets
+BNKE,IBKR close,2021-12-09,2026-12-07,1084,processed/price_packets/BNKE.csv,Price packets
+BNKE,Yahoo close,2022-08-24,2026-12-04,1081,processed/price_packets/BNKE.csv,Price packets
+BRK.B,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/BRK.B.csv,Price packets
+BRK.B,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/BRK.B.csv,Price packets
+BRLA,IBKR close,2021-12-09,2026-12-07,1208,processed/price_packets/BRLA.csv,Price packets
+BRLA,Yahoo close,2022-08-24,2026-12-04,1083,processed/price_packets/BRLA.csv,Price packets
+BRO,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/BRO.csv,Price packets
+BRO,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/BRO.csv,Price packets
+BTEC,IBKR close,,,0,processed/price_packets/BTEC.csv,Price packets
+BTEC,Yahoo close,2022-08-24,2026-12-04,1083,processed/price_packets/BTEC.csv,Price packets
+BX,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/BX.csv,Price packets
+BX,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/BX.csv,Price packets
+BYDDY,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/BYDDY.csv,Price packets
+BYDDY,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/BYDDY.csv,Price packets
+CBUK,IBKR close,2022-12-16,2026-12-07,1011,processed/price_packets/CBUK.csv,Price packets
+CBUK,Yahoo close,2022-08-24,2026-12-04,1090,processed/price_packets/CBUK.csv,Price packets
+CCJ,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/CCJ.csv,Price packets
+CCJ,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/CCJ.csv,Price packets
+CELH,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/CELH.csv,Price packets
+CELH,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/CELH.csv,Price packets
+CHTR,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/CHTR.csv,Price packets
+CHTR,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/CHTR.csv,Price packets
+CNX1,IBKR close,2021-12-09,2026-12-04,1259,processed/price_packets/CNX1.csv,Price packets
+CNX1,Yahoo close,2022-08-24,2026-12-04,1076,processed/price_packets/CNX1.csv,Price packets
+COPG,IBKR close,2021-12-09,2026-12-07,1252,processed/price_packets/COPG.csv,Price packets
+COPG,Yahoo close,2022-08-24,2026-12-04,1081,processed/price_packets/COPG.csv,Price packets
+CPRT,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/CPRT.csv,Price packets
+CPRT,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/CPRT.csv,Price packets
+CRM,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/CRM.csv,Price packets
+CRM,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/CRM.csv,Price packets
+CROX,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/CROX.csv,Price packets
+CROX,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/CROX.csv,Price packets
+DECK,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/DECK.csv,Price packets
+DECK,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/DECK.csv,Price packets
+DNN,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/DNN.csv,Price packets
+DNN,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/DNN.csv,Price packets
+DOC,IBKR close,2021-12-08,2026-12-04,1253,processed/price_packets/DOC.csv,Price packets
+DOC,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/DOC.csv,Price packets
+DOCT,IBKR close,,,0,processed/price_packets/DOCT.csv,Price packets
+DOCT,Yahoo close,2022-08-24,2026-12-04,1083,processed/price_packets/DOCT.csv,Price packets
+EMLB,IBKR close,,,0,processed/price_packets/EMLB.csv,Price packets
+EMLB,Yahoo close,2022-08-24,2026-12-04,1082,processed/price_packets/EMLB.csv,Price packets
+EMLC,IBKR close,,,0,processed/price_packets/EMLC.csv,Price packets
+EMLC,Yahoo close,2022-08-24,2026-12-04,1082,processed/price_packets/EMLC.csv,Price packets
+ENVX,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/ENVX.csv,Price packets
+ENVX,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/ENVX.csv,Price packets
+EQGB,IBKR close,2021-12-09,2026-12-07,1260,processed/price_packets/EQGB.csv,Price packets
+EQGB,Yahoo close,2022-08-24,2026-12-04,1083,processed/price_packets/EQGB.csv,Price packets
+EQQQ,IBKR close,2021-12-09,2026-12-07,1260,processed/price_packets/EQQQ.csv,Price packets
+EQQQ,Yahoo close,2022-08-24,2026-12-04,1081,processed/price_packets/EQQQ.csv,Price packets
+ESIF,IBKR close,2021-12-09,2026-12-07,1222,processed/price_packets/ESIF.csv,Price packets
+ESIF,Yahoo close,2022-08-24,2026-12-04,1082,processed/price_packets/ESIF.csv,Price packets
+ETN,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/ETN.csv,Price packets
+ETN,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/ETN.csv,Price packets
+EXPE,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/EXPE.csv,Price packets
+EXPE,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/EXPE.csv,Price packets
+FCHP,IBKR close,2024-12-24,2026-12-07,284,processed/price_packets/FCHP.csv,Price packets
+FCHP,Yahoo close,2024-12-11,2026-12-04,500,processed/price_packets/FCHP.csv,Price packets
+FGRD,IBKR close,2022-04-25,2026-12-07,1140,processed/price_packets/FGRD.csv,Price packets
+FGRD,Yahoo close,2022-08-24,2026-12-04,1081,processed/price_packets/FGRD.csv,Price packets
+FJTSY,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/FJTSY.csv,Price packets
+FJTSY,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/FJTSY.csv,Price packets
+FTNT,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/FTNT.csv,Price packets
+FTNT,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/FTNT.csv,Price packets
+GDGB,IBKR close,2021-12-09,2026-12-07,1260,processed/price_packets/GDGB.csv,Price packets
+GDGB,Yahoo close,2022-08-24,2026-12-04,1081,processed/price_packets/GDGB.csv,Price packets
+GGRG,IBKR close,2021-12-09,2026-12-07,1260,processed/price_packets/GGRG.csv,Price packets
+GGRG,Yahoo close,2022-08-24,2026-12-04,1082,processed/price_packets/GGRG.csv,Price packets
+GOLD,IBKR close,2021-12-09,2026-12-07,1279,processed/price_packets/GOLD.csv,Price packets
+GOLD,Yahoo close,2022-08-24,2026-12-04,1090,processed/price_packets/GOLD.csv,Price packets
+GOOGL,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/GOOGL.csv,Price packets
+GOOGL,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/GOOGL.csv,Price packets
+GRMN,IBKR close,2021-12-07,2026-12-04,1254,processed/price_packets/GRMN.csv,Price packets
+GRMN,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/GRMN.csv,Price packets
+GWW,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/GWW.csv,Price packets
+GWW,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/GWW.csv,Price packets
+HEMC,IBKR close,2022-06-30,2026-12-04,1051,processed/price_packets/HEMC.csv,Price packets
+HEMC,Yahoo close,2022-08-24,2026-12-04,1082,processed/price_packets/HEMC.csv,Price packets
+HUBB,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/HUBB.csv,Price packets
+HUBB,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/HUBB.csv,Price packets
+HWM,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/HWM.csv,Price packets
+HWM,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/HWM.csv,Price packets
+IAIX,IBKR close,2024-11-11,2026-12-07,432,processed/price_packets/IAIX.csv,Price packets
+IAIX,Yahoo close,2024-10-29,2026-12-04,532,processed/price_packets/IAIX.csv,Price packets
+IBM,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/IBM.csv,Price packets
+IBM,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/IBM.csv,Price packets
+IBN,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/IBN.csv,Price packets
+IBN,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/IBN.csv,Price packets
+IGUS,IBKR close,2021-12-09,2026-12-07,1260,processed/price_packets/IGUS.csv,Price packets
+IGUS,Yahoo close,2022-08-24,2026-12-04,1078,processed/price_packets/IGUS.csv,Price packets
+IJPH,IBKR close,2021-12-09,2026-12-07,1259,processed/price_packets/IJPH.csv,Price packets
+IJPH,Yahoo close,2022-08-24,2026-12-04,1083,processed/price_packets/IJPH.csv,Price packets
+INTC,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/INTC.csv,Price packets
+INTC,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/INTC.csv,Price packets
+INTU,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/INTU.csv,Price packets
+INTU,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/INTU.csv,Price packets
+IUKP,IBKR close,2021-12-09,2026-12-07,1260,processed/price_packets/IUKP.csv,Price packets
+IUKP,Yahoo close,2022-08-24,2026-12-04,1083,processed/price_packets/IUKP.csv,Price packets
+IWFQ,IBKR close,2021-12-09,2026-12-07,1260,processed/price_packets/IWFQ.csv,Price packets
+IWFQ,Yahoo close,2022-08-24,2026-12-04,1081,processed/price_packets/IWFQ.csv,Price packets
+JPM,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/JPM.csv,Price packets
+JPM,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/JPM.csv,Price packets
+KOO,IBKR close,2021-12-24,2026-12-04,908,processed/price_packets/KOO.csv,Price packets
+KOO,Yahoo close,2022-08-24,2026-12-04,1083,processed/price_packets/KOO.csv,Price packets
+KSPI,IBKR close,2024-01-22,2026-12-04,722,processed/price_packets/KSPI.csv,Price packets
+KSPI,Yahoo close,2024-01-19,2026-12-04,723,processed/price_packets/KSPI.csv,Price packets
+L,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/L.csv,Price packets
+L,Yahoo close,2022-08-24,2026-12-04,1076,processed/price_packets/L.csv,Price packets
+LIN,IBKR close,2021-12-08,2026-12-04,1253,processed/price_packets/LIN.csv,Price packets
+LIN,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/LIN.csv,Price packets
+LITG,IBKR close,2021-12-10,2026-12-07,1197,processed/price_packets/LITG.csv,Price packets
+LITG,Yahoo close,2022-08-24,2026-12-04,1081,processed/price_packets/LITG.csv,Price packets
+LKOR,IBKR close,2021-12-09,2026-12-07,1275,processed/price_packets/LKOR.csv,Price packets
+LKOR,Yahoo close,2022-08-24,2026-12-04,1090,processed/price_packets/LKOR.csv,Price packets
+LLY,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/LLY.csv,Price packets
+LLY,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/LLY.csv,Price packets
+LPLA,IBKR close,,,0,processed/price_packets/LPLA.csv,Price packets
+LPLA,Yahoo close,2022-08-24,2026-12-04,1087,processed/price_packets/LPLA.csv,Price packets
+LQDA,IBKR close,,,0,processed/price_packets/LQDA.csv,Price packets
+LQDA,Yahoo close,2022-08-24,2026-12-04,1083,processed/price_packets/LQDA.csv,Price packets
+LTAM,IBKR close,2021-12-09,2026-12-07,1259,processed/price_packets/LTAM.csv,Price packets
+LTAM,Yahoo close,2022-08-24,2026-12-04,1081,processed/price_packets/LTAM.csv,Price packets
+META,IBKR close,2021-12-08,2026-12-04,1253,processed/price_packets/META.csv,Price packets
+META,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/META.csv,Price packets
+MSCI,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/MSCI.csv,Price packets
+MSCI,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/MSCI.csv,Price packets
+MSFT,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/MSFT.csv,Price packets
+MSFT,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/MSFT.csv,Price packets
+MU,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/MU.csv,Price packets
+MU,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/MU.csv,Price packets
+MUFG,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/MUFG.csv,Price packets
+MUFG,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/MUFG.csv,Price packets
+MUV2,IBKR close,2021-12-09,2026-12-07,1273,processed/price_packets/MUV2.csv,Price packets
+MUV2,Yahoo close,2022-08-24,2026-12-04,1092,processed/price_packets/MUV2.csv,Price packets
+NECB,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/NECB.csv,Price packets
+NECB,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/NECB.csv,Price packets
+NRJL,IBKR close,2021-12-09,2026-12-03,810,processed/price_packets/NRJL.csv,Price packets
+NRJL,Yahoo close,2022-08-24,2026-12-04,1082,processed/price_packets/NRJL.csv,Price packets
+NUCG,IBKR close,2023-02-13,2026-12-07,962,processed/price_packets/NUCG.csv,Price packets
+NUCG,Yahoo close,2023-02-03,2026-12-04,969,processed/price_packets/NUCG.csv,Price packets
+NVDA,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/NVDA.csv,Price packets
+NVDA,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/NVDA.csv,Price packets
+NVO,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/NVO.csv,Price packets
+NVO,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/NVO.csv,Price packets
+ON,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/ON.csv,Price packets
+ON,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/ON.csv,Price packets
+ORA,IBKR close,2021-12-09,2026-12-07,1279,processed/price_packets/ORA.csv,Price packets
+ORA,Yahoo close,2022-08-24,2026-12-04,1096,processed/price_packets/ORA.csv,Price packets
+ORLY,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/ORLY.csv,Price packets
+ORLY,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/ORLY.csv,Price packets
+PAVE,IBKR close,,,0,processed/price_packets/PAVE.csv,Price packets
+PAVE,Yahoo close,2022-08-24,2026-12-04,1082,processed/price_packets/PAVE.csv,Price packets
+PCAR,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/PCAR.csv,Price packets
+PCAR,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/PCAR.csv,Price packets
+PGR,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/PGR.csv,Price packets
+PGR,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/PGR.csv,Price packets
+PGY,IBKR close,2021-12-08,2026-12-04,1253,processed/price_packets/PGY.csv,Price packets
+PGY,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/PGY.csv,Price packets
+PH,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/PH.csv,Price packets
+PH,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/PH.csv,Price packets
+PHM,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/PHM.csv,Price packets
+PHM,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/PHM.csv,Price packets
+PYPL,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/PYPL.csv,Price packets
+PYPL,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/PYPL.csv,Price packets
+RIO,IBKR close,2021-12-09,2026-12-07,1260,processed/price_packets/RIO.csv,Price packets
+RIO,Yahoo close,2022-08-24,2026-12-04,1082,processed/price_packets/RIO.csv,Price packets
+RTX,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/RTX.csv,Price packets
+RTX,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/RTX.csv,Price packets
+S2HGBA,IBKR close,2021-12-09,2026-12-04,740,processed/price_packets/S2HGBA.csv,Price packets
+S2HGBA,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/S2HGBA.csv,Price packets
+SBUX,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/SBUX.csv,Price packets
+SBUX,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/SBUX.csv,Price packets
+SDG9,IBKR close,2023-01-20,2026-12-07,987,processed/price_packets/SDG9.csv,Price packets
+SDG9,Yahoo close,2023-01-19,2026-12-04,984,processed/price_packets/SDG9.csv,Price packets
+SDHA,IBKR close,,,0,processed/price_packets/SDHA.csv,Price packets
+SDHA,Yahoo close,2022-08-24,2026-12-04,1083,processed/price_packets/SDHA.csv,Price packets
+SDHG,IBKR close,2021-12-09,2026-12-04,1072,processed/price_packets/SDHG.csv,Price packets
+SDHG,Yahoo close,2022-08-24,2026-12-04,1081,processed/price_packets/SDHG.csv,Price packets
+SGLP,IBKR close,2021-12-09,2026-12-07,1260,processed/price_packets/SGLP.csv,Price packets
+SGLP,Yahoo close,2022-08-24,2026-12-04,1083,processed/price_packets/SGLP.csv,Price packets
+SLB,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/SLB.csv,Price packets
+SLB,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/SLB.csv,Price packets
+SLVP,IBKR close,2021-12-09,2026-12-07,1256,processed/price_packets/SLVP.csv,Price packets
+SLVP,Yahoo close,2022-08-24,2026-12-04,1082,processed/price_packets/SLVP.csv,Price packets
+SMCI,IBKR close,2021-12-08,2026-12-04,1253,processed/price_packets/SMCI.csv,Price packets
+SMCI,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/SMCI.csv,Price packets
+SMSN,IBKR close,,,0,processed/price_packets/SMSN.csv,Price packets
+SMSN,Yahoo close,2022-08-24,2026-12-04,1083,processed/price_packets/SMSN.csv,Price packets
+SPFD,IBKR close,2021-12-09,2026-12-04,1272,processed/price_packets/SPFD.csv,Price packets
+SPFD,Yahoo close,2022-08-24,2026-12-04,1091,processed/price_packets/SPFD.csv,Price packets
+SPXP,IBKR close,2021-12-09,2026-12-07,1260,processed/price_packets/SPXP.csv,Price packets
+SPXP,Yahoo close,2022-08-24,2026-12-04,1082,processed/price_packets/SPXP.csv,Price packets
+SRSA,IBKR close,2021-12-09,2026-12-07,1228,processed/price_packets/SRSA.csv,Price packets
+SRSA,Yahoo close,2022-08-24,2026-12-04,1080,processed/price_packets/SRSA.csv,Price packets
+STLA,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/STLA.csv,Price packets
+STLA,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/STLA.csv,Price packets
+SXR8,IBKR close,2021-12-09,2026-12-07,1283,processed/price_packets/SXR8.csv,Price packets
+SXR8,Yahoo close,2022-08-24,2026-12-04,1090,processed/price_packets/SXR8.csv,Price packets
+TAYD,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/TAYD.csv,Price packets
+TAYD,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/TAYD.csv,Price packets
+TKOMY,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/TKOMY.csv,Price packets
+TKOMY,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/TKOMY.csv,Price packets
+TMUS,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/TMUS.csv,Price packets
+TMUS,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/TMUS.csv,Price packets
+TRI,IBKR close,2021-12-08,2026-12-04,1253,processed/price_packets/TRI.csv,Price packets
+TRI,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/TRI.csv,Price packets
+TSM,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/TSM.csv,Price packets
+TSM,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/TSM.csv,Price packets
+TTWO,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/TTWO.csv,Price packets
+TTWO,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/TTWO.csv,Price packets
+TXN,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/TXN.csv,Price packets
+TXN,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/TXN.csv,Price packets
+UBER,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/UBER.csv,Price packets
+UBER,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/UBER.csv,Price packets
+UEC,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/UEC.csv,Price packets
+UEC,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/UEC.csv,Price packets
+ULVR,IBKR close,2021-12-08,2026-12-07,1261,processed/price_packets/ULVR.csv,Price packets
+ULVR,Yahoo close,2022-08-24,2026-12-04,1083,processed/price_packets/ULVR.csv,Price packets
+UNIT,IBKR close,2021-12-08,2026-12-04,1253,processed/price_packets/UNIT.csv,Price packets
+UNIT,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/UNIT.csv,Price packets
+URI,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/URI.csv,Price packets
+URI,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/URI.csv,Price packets
+URNG,IBKR close,2022-04-25,2026-12-07,1167,processed/price_packets/URNG.csv,Price packets
+URNG,Yahoo close,2022-08-24,2026-12-04,1081,processed/price_packets/URNG.csv,Price packets
+URNM,IBKR close,,,0,processed/price_packets/URNM.csv,Price packets
+URNM,Yahoo close,2022-08-24,2026-12-04,1083,processed/price_packets/URNM.csv,Price packets
+URW,IBKR close,2021-12-08,2026-12-07,1280,processed/price_packets/URW.csv,Price packets
+URW,Yahoo close,2023-04-14,2026-12-04,932,processed/price_packets/URW.csv,Price packets
+V,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/V.csv,Price packets
+V,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/V.csv,Price packets
+VER,IBKR close,2021-12-09,2026-12-07,1269,processed/price_packets/VER.csv,Price packets
+VER,Yahoo close,2022-08-24,2026-12-04,1089,processed/price_packets/VER.csv,Price packets
+VHYL,IBKR close,2021-12-09,2026-12-07,1260,processed/price_packets/VHYL.csv,Price packets
+VHYL,Yahoo close,2022-08-24,2026-12-04,1081,processed/price_packets/VHYL.csv,Price packets
+VPNG,IBKR close,2021-12-10,2026-12-07,1199,processed/price_packets/VPNG.csv,Price packets
+VPNG,Yahoo close,2022-08-24,2026-12-04,1081,processed/price_packets/VPNG.csv,Price packets
+VRTX,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/VRTX.csv,Price packets
+VRTX,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/VRTX.csv,Price packets
+VUAG,IBKR close,2021-12-09,2026-12-07,1260,processed/price_packets/VUAG.csv,Price packets
+VUAG,Yahoo close,2022-08-24,2026-12-04,1081,processed/price_packets/VUAG.csv,Price packets
+VUSA,IBKR close,2021-12-09,2026-12-07,1260,processed/price_packets/VUSA.csv,Price packets
+VUSA,Yahoo close,2022-08-24,2026-12-04,1081,processed/price_packets/VUSA.csv,Price packets
+VWESQ,IBKR close,,,0,processed/price_packets/VWESQ.csv,Price packets
+WDAY,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/WDAY.csv,Price packets
+WDAY,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/WDAY.csv,Price packets
+WDEP,IBKR close,2025-03-13,2026-12-07,440,processed/price_packets/WDEP.csv,Price packets
+WDEP,Yahoo close,2025-03-10,2026-12-04,441,processed/price_packets/WDEP.csv,Price packets
+WELL,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/WELL.csv,Price packets
+WELL,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/WELL.csv,Price packets
+WENS,IBKR close,2022-07-01,2026-12-07,1119,processed/price_packets/WENS.csv,Price packets
+WENS,Yahoo close,2022-08-24,2026-12-04,1081,processed/price_packets/WENS.csv,Price packets
+WREE,IBKR close,2024-04-11,2026-12-04,550,processed/price_packets/WREE.csv,Price packets
+WREE,Yahoo close,2024-04-22,2026-12-04,664,processed/price_packets/WREE.csv,Price packets
+XFVT,IBKR close,2021-12-08,2026-12-07,1225,processed/price_packets/XFVT.csv,Price packets
+XFVT,Yahoo close,2022-08-24,2026-12-04,1082,processed/price_packets/XFVT.csv,Price packets
+XLFS,IBKR close,,,0,processed/price_packets/XLFS.csv,Price packets
+XLFS,Yahoo close,2022-08-24,2026-12-04,1083,processed/price_packets/XLFS.csv,Price packets
+XOM,IBKR close,2021-12-08,2026-12-04,1253,processed/price_packets/XOM.csv,Price packets
+XOM,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/XOM.csv,Price packets
+XSMW,IBKR close,2023-08-21,2026-12-04,432,processed/price_packets/XSMW.csv,Price packets
+XSMW,Yahoo close,2022-08-24,2026-12-04,1082,processed/price_packets/XSMW.csv,Price packets
+Z,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/Z.csv,Price packets
+Z,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/Z.csv,Price packets
+ZM,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/ZM.csv,Price packets
+ZM,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/ZM.csv,Price packets
+ZTS,IBKR close,2021-12-06,2026-12-04,1255,processed/price_packets/ZTS.csv,Price packets
+ZTS,Yahoo close,2022-08-24,2026-12-04,1075,processed/price_packets/ZTS.csv,Price packets
+SPY,Long-history close,1993-01-29,2026-12-04,8519,processed/prices_long_history.parquet,Long history + IV
+QQQ,Long-history close,1999-03-11,2026-12-04,6979,processed/prices_long_history.parquet,Long history + IV
+SMH,Long-history close,2011-12-22,2026-12-04,3759,processed/prices_long_history.parquet,Long history + IV
+SPY,Implied vol,2006-01-09,2026-12-04,5256,processed/iv_long_history.parquet,Long history + IV
+QQQ,Implied vol,2006-01-09,2026-12-04,5257,processed/iv_long_history.parquet,Long history + IV
+SMH,Implied vol,2011-12-27,2026-12-04,3755,processed/iv_long_history.parquet,Long history + IV
+put 771517512,Listed put bars,2026-04-27,2026-12-07,140,processed/listed_put_bars_20261207.parquet,Listed puts
+put 813347471,Listed put bars,2026-05-13,2026-12-07,136,processed/listed_put_bars_20261207.parquet,Listed puts
+put 826254591,Listed put bars,2026-10-26,2026-12-07,30,processed/listed_put_bars_20261207.parquet,Listed puts
+put 827057610,Listed put bars,2026-10-26,2026-12-07,30,processed/listed_put_bars_20261207.parquet,Listed puts
+put 854763149,Listed put bars,2026-09-08,2026-12-07,64,processed/listed_put_bars_20261207.parquet,Listed puts
+put 854763654,Listed put bars,2026-09-08,2026-12-07,63,processed/listed_put_bars_20261207.parquet,Listed puts
+put 866967589,Listed put bars,2026-05-28,2026-12-07,134,processed/listed_put_bars_20261207.parquet,Listed puts
+put 866967897,Listed put bars,2026-05-22,2026-12-07,136,processed/listed_put_bars_20261207.parquet,Listed puts
+put 869081082,Listed put bars,2026-10-26,2026-12-07,30,processed/listed_put_bars_20261207.parquet,Listed puts
+put 869389742,Listed put bars,2026-10-27,2026-12-07,29,processed/listed_put_bars_20261207.parquet,Listed puts
+XLE · prices_energy,Per-portfolio panel,2005-12-01,2026-09-18,5231,processed/prices_energy.parquet,Per-portfolio panels
+KMLM · prices_hedge_rotation,Per-portfolio panel,2025-07-28,2026-07-24,250,processed/prices_hedge_rotation.parquet,Per-portfolio panels
+MNA · prices_hedge_rotation,Per-portfolio panel,2025-07-28,2026-07-24,250,processed/prices_hedge_rotation.parquet,Per-portfolio panels
+FLSP · prices_hedge_rotation,Per-portfolio panel,2025-07-28,2026-07-24,250,processed/prices_hedge_rotation.parquet,Per-portfolio panels
+FTXL · prices_hedge_rotation,Per-portfolio panel,2025-07-28,2026-07-24,250,processed/prices_hedge_rotation.parquet,Per-portfolio panels
+JPM · prices_hedge_rotation,Per-portfolio panel,2025-07-28,2026-07-24,250,processed/prices_hedge_rotation.parquet,Per-portfolio panels
+SPY · prices_hedge_rotation,Per-portfolio panel,2025-07-28,2026-07-24,250,processed/prices_hedge_rotation.parquet,Per-portfolio panels
+AINF · prices_holdings,Per-portfolio panel,2025-07-28,2026-07-24,256,processed/prices_holdings.parquet,Per-portfolio panels
+BARC · prices_holdings,Per-portfolio panel,2025-07-28,2026-07-24,256,processed/prices_holdings.parquet,Per-portfolio panels
+HSBA · prices_holdings,Per-portfolio panel,2025-07-28,2026-07-24,256,processed/prices_holdings.parquet,Per-portfolio panels
+LNG · prices_holdings,Per-portfolio panel,2025-07-28,2026-07-24,256,processed/prices_holdings.parquet,Per-portfolio panels
+SPY · prices_spy_kmlm,Per-portfolio panel,2025-07-28,2026-07-24,250,processed/prices_spy_kmlm.parquet,Per-portfolio panels
+KMLM · prices_spy_kmlm,Per-portfolio panel,2025-07-28,2026-07-24,250,processed/prices_spy_kmlm.parquet,Per-portfolio panels
+ACWX · console,Per-portfolio panel,2025-01-02,2026-12-04,483,raw/market/console_prices_20261206_173557.csv,Per-portfolio panels
+AMZN · console,Per-portfolio panel,2025-01-02,2026-12-04,483,raw/market/console_prices_20261206_173557.csv,Per-portfolio panels
+CPER · console,Per-portfolio panel,2025-01-02,2026-12-04,483,raw/market/console_prices_20261206_173557.csv,Per-portfolio panels
+DBB · console,Per-portfolio panel,2025-01-02,2026-12-04,483,raw/market/console_prices_20261206_173557.csv,Per-portfolio panels
+DGRE · console,Per-portfolio panel,2025-01-02,2026-12-04,483,raw/market/console_prices_20261206_173557.csv,Per-portfolio panels
+DVYE · console,Per-portfolio panel,2025-01-02,2026-12-04,483,raw/market/console_prices_20261206_173557.csv,Per-portfolio panels
+EQLT · console,Per-portfolio panel,2025-01-02,2026-12-04,483,raw/market/console_prices_20261206_173557.csv,Per-portfolio panels
+FLSP · console,Per-portfolio panel,2025-01-02,2026-12-04,483,raw/market/console_prices_20261206_173557.csv,Per-portfolio panels
+FTXL · console,Per-portfolio panel,2025-01-02,2026-12-04,483,raw/market/console_prices_20261206_173557.csv,Per-portfolio panels
+GOOGL · console,Per-portfolio panel,2025-01-02,2026-12-04,483,raw/market/console_prices_20261206_173557.csv,Per-portfolio panels
+JPM · console,Per-portfolio panel,2025-01-02,2026-12-04,483,raw/market/console_prices_20261206_173557.csv,Per-portfolio panels
+KMLM · console,Per-portfolio panel,2025-01-02,2026-12-04,483,raw/market/console_prices_20261206_173557.csv,Per-portfolio panels
+LNG · console,Per-portfolio panel,2025-01-02,2026-12-04,483,raw/market/console_prices_20261206_173557.csv,Per-portfolio panels
+META · console,Per-portfolio panel,2025-01-02,2026-12-04,483,raw/market/console_prices_20261206_173557.csv,Per-portfolio panels
+MNA · console,Per-portfolio panel,2025-01-02,2026-12-04,483,raw/market/console_prices_20261206_173557.csv,Per-portfolio panels
+MSFT · console,Per-portfolio panel,2025-01-02,2026-12-04,483,raw/market/console_prices_20261206_173557.csv,Per-portfolio panels
+QDIV · console,Per-portfolio panel,2025-01-02,2026-12-04,483,raw/market/console_prices_20261206_173557.csv,Per-portfolio panels
+QQQ · console,Per-portfolio panel,2025-01-02,2026-12-04,483,raw/market/console_prices_20261206_173557.csv,Per-portfolio panels
+RNR · console,Per-portfolio panel,2025-01-02,2026-12-04,483,raw/market/console_prices_20261206_173557.csv,Per-portfolio panels
+SPY · console,Per-portfolio panel,2025-01-02,2026-12-04,483,raw/market/console_prices_20261206_173557.csv,Per-portfolio panels
+XLB · console,Per-portfolio panel,2025-01-02,2026-12-04,483,raw/market/console_prices_20261206_173557.csv,Per-portfolio panels
+XLE · console,Per-portfolio panel,2025-01-02,2026-12-04,483,raw/market/console_prices_20261206_173557.csv,Per-portfolio panels
