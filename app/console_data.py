@@ -10,6 +10,7 @@ rule is that ``portutils`` stays import-safe.
 
 from __future__ import annotations
 
+import json
 import socket
 from datetime import datetime
 from pathlib import Path
@@ -26,6 +27,10 @@ MARKET_DIR = ROOT / "data" / "raw" / "market"
 # has produced a newer console_prices_<stamp>.csv.
 BASE_PRICES = MARKET_DIR / "portfolio_prices.csv"
 XLE_PRICES = MARKET_DIR / "yfinance_XLE_daily.csv"
+# The shared price store (plan shared-price-store.md): the console's default price source
+# since 2026-12-13. combined_close is IBKR where it agrees with Yahoo, Yahoo elsewhere.
+STORE_DIR = ROOT / "data" / "processed" / "price_store"
+STORE_CLOSE = STORE_DIR / "combined_close.parquet"
 DEMO_ORDERS = Path(__file__).resolve().parent / "demo" / "suggested_orders.yaml"
 
 # Demo book: the hedge-sleeve weights on this notional, in USD.
@@ -72,10 +77,81 @@ def latest_price_file() -> Path:
     return pulls[-1] if pulls else BASE_PRICES
 
 
+def needed_tickers() -> set[str]:
+    # ============================================================================
+    # EVERY TICKER THE CONSOLE CAN SHOW (2026-12-13): the watch list lists all of these, the
+    # chart draws only the active portfolio's. The theme map's tickers (themes.yaml plus the
+    # page's moves), every portfolio's holdings (model targets and recorded weight files), and
+    # the benchmark / hedge underlyings the chart draws even when no book holds them.
+    # ============================================================================
+    # Imported here: hedge pulls in the option-pricing stack, needed for this one constant.
+    from portutils.console.hedge import HEDGE_UNDERLYINGS
+    need = set((config.THEMES.get("tickers") or {})) | set(load_theme_overrides())
+    need |= set(demo_weights()) | set(portfolio_tickers())
+    for p in load_library().values():
+        need |= set(p.targets)
+    # SPY / QQQ / SMH: the benchmark and the put-hedge underlyings. XLE: the energy benchmark
+    # the old loader joined from its own cache.
+    return need | set(HEDGE_UNDERLYINGS) | {"XLE"}
+
+
+def _store_data_end(prices: pd.DataFrame) -> pd.Timestamp:
+    # The last day on which at least half the loaded tickers have a close. The store's last row
+    # can be a partial pull (8 Dec 2026: 71 of 177 tickers), and a window ending there would
+    # read every missing ticker as flat on a day the market moved.
+    counts = prices.notna().sum(axis=1)
+    return counts[counts >= 0.5 * counts.max()].index.max()
+
+
 def load_prices() -> tuple[pd.DataFrame, pd.Timestamp, str]:
-    """(wide prices, last date of the main file, source label for the badge)."""
-    path = latest_price_file()
-    prices = _read_wide_csv(path)
+    """(wide prices, last date the windows run to, source label for the badge).
+
+    SOURCE (user, 2026-12-13): the shared price store's ``combined_close`` panel, read for the
+    console's tickers only (``needed_tickers``), over its whole history. The newest Refresh
+    pull (console_prices_<stamp>.csv) only fills what the store lacks: tickers it does not
+    carry, and days after its last full day. Without a store, the newest pull alone, as before.
+    """
+    pull_path = latest_price_file()
+    pull = _read_wide_csv(pull_path) if pull_path.exists() else None
+    if not STORE_CLOSE.exists():
+        return _load_pull_only(pull_path, pull)
+
+    # Parquet reads columns independently, so naming them reads only the console's tickers.
+    with_store = [t for t in sorted(needed_tickers()) if t in _store_columns()]
+    prices = pd.read_parquet(STORE_CLOSE, columns=with_store).sort_index().astype(float)
+    # Drop days none of these tickers traded (the store's other instruments' days).
+    prices = prices.dropna(how="all")
+    data_end = _store_data_end(prices)
+    used_pull = False
+    if pull is not None:
+        # Tickers the store does not carry (XLB, 2026-12-13): the pull's series as they are.
+        missing = [c for c in pull.columns if c not in prices.columns]
+        if missing:
+            prices = prices.join(pull[missing], how="outer")
+            used_pull = True
+        # A Refresh newer than the store: its days after the store's last full day extend it.
+        # Earlier days stay the store's, so a pull can never overwrite the merged history.
+        later = pull.loc[pull.index > data_end]
+        if not later.empty:
+            prices = prices.combine_first(later).sort_index()
+            data_end = later.index.max()
+            used_pull = True
+    # ONE CALENDAR FOR EVERY MARKET. The store's days are the union of every listing's (US and
+    # London), so a US ticker is blank on a London-only day: 7 Sep 2026 (Labor Day) opened the
+    # 3M window, and the model book valued itself on that row with every US line missing.
+    # Each ticker carries its last close over another market's days, but only INSIDE its own
+    # life: nothing before its first close (bfill().notna() is False there) or after its last.
+    # The return maths already treated a gap this way (ffill then pct_change), so returns do
+    # not move.
+    prices = prices.ffill().where(prices.bfill().notna())
+    built = _store_built()
+    label = (f"price store{f' (built {built})' if built else ''}"
+             f"{f' + {pull_path.name}' if used_pull else ''} · prices to {data_end:%Y-%m-%d}")
+    return prices, data_end, label
+
+
+def _load_pull_only(path: Path, prices: pd.DataFrame | None):
+    """The loader before the price store: the newest console pull, plus XLE's own cache."""
     # The data end is the main file's own last bar. XLE's cache runs later; letting it set the
     # end would put every window's last bar on a date the rest of the book has no price for.
     data_end = prices.index.max()
@@ -84,6 +160,20 @@ def load_prices() -> tuple[pd.DataFrame, pd.Timestamp, str]:
         prices = prices.join(xle, how="left")
     label = f"{path.name} · prices to {data_end:%Y-%m-%d}"
     return prices, data_end, label
+
+
+def _store_columns() -> set[str]:
+    # The store's ticker list from the parquet schema alone, without reading any prices.
+    import pyarrow.parquet as pq
+    return set(pq.read_schema(STORE_CLOSE).names)
+
+
+def _store_built() -> str:
+    """The store's build date from its manifest, for the source badge ('' if unreadable)."""
+    try:
+        return json.loads((STORE_DIR / "manifest.json").read_text(encoding="utf-8"))["built"][:10]
+    except (OSError, ValueError, KeyError):
+        return ""
 
 
 def demo_weights() -> dict:

@@ -12,6 +12,9 @@ dependencies = [
     "python-dotenv",
     "pyyaml",
     "dash",
+    # Parquet reader for the shared price store, the console's price source (2026-12-13).
+    # Named because pandas does not bring it: a fresh install could not draw the chart.
+    "pyarrow",
     "plotly",
     "gunicorn",
     # Finds and stops the local console process by the port it listens on
