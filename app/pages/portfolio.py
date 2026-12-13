@@ -331,11 +331,15 @@ def _start_view():
     #      when the library has a "Personal portfolio";
     #   3. failing that, the built-in default (the hedge_sleeves template), so a fresh
     #      checkout without a personal book still opens on something drawable.
+    # Steps 1 and 2 need the book's files ON DISK, not just its library entry
+    # (user, 2026-12-13): the entry lives in config and is committed, the files are gitignored,
+    # so a checkout without them used to open on an empty, erroring personal chart.
     # ============================================================================
+    lib = _library()
     for v in data.load_views():
-        if v.name == START_VIEW_NAME and v.portfolio in _library():
+        if v.name == START_VIEW_NAME and data.portfolio_available(lib.get(v.portfolio)):
             return v
-    if START_PORTFOLIO in _library():
+    if data.portfolio_available(lib.get(START_PORTFOLIO)):
         return V.View(START_VIEW_NAME, portfolio=START_PORTFOLIO, mode="stack", group="theme")
     return V.DEFAULT_VIEW
 

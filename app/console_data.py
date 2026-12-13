@@ -316,6 +316,27 @@ def load_weight_file(path: str) -> pd.DataFrame | None:
     return _read_wide_csv(p)
 
 
+def portfolio_available(p) -> bool:
+    # ============================================================================
+    # CAN THIS PORTFOLIO BE DRAWN ON THIS MACHINE? (user, 2026-12-13)
+    # A portfolio listed in the library is not necessarily present: the personal book's files
+    # are gitignored, so a fresh checkout (or a cloud session) lists "Personal portfolio" but
+    # has none of its weights / prices / quantities / transactions. Opening on it there drew an
+    # empty chart and raised in several callbacks. Every file the portfolio NAMES must exist;
+    # a constant_mix book names none and is always available.
+    # ============================================================================
+    if p is None:
+        return False
+    for f in (p.weights_file, p.prices_file, p.holdings_file, p.history_file):
+        if not f:
+            continue
+        # Relative paths resolve from the repo root, as every other loader here does.
+        path = Path(f)
+        if not (path if path.is_absolute() else ROOT / path).exists():
+            return False
+    return True
+
+
 def load_invested_cash(history_file: str) -> pd.DataFrame | None:
     """Read the audited cash-deployment series beside an imported transaction history."""
     path = Path(history_file).with_name("invested_cash.csv")
