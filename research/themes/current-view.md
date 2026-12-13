@@ -1,6 +1,6 @@
 # Current view: what the commentary is saying
 
-**As of:** Sunday 13 December 2026 · **Window:** 30 Nov – 11 Dec 2026 · **Sources:** 17 items ([log](sources.md))
+**As of:** Sunday 13 December 2026 · **Window:** 30 Nov – 11 Dec 2026 · **Sources:** 18 items ([log](sources.md))
 
 This is the hub. It states the prevailing view in one screen, then links to one page per theme. Each theme page carries source, narrative, where the sources disagree, a scored tilt, confidence and horizon, as `research/CLAUDE.md` requires. Tilts are what the commentary implies, scored by hand from the sources: they are an input to the allocator, not a decision. Decisions live in `data/outputs/`.
 
@@ -15,7 +15,7 @@ The Fed hiked 25bp on 9 December and the committee pencilled in two to three mor
 | Theme page | Prevailing read | Commentary-implied tilt | Confidence |
 |---|---|---|---|
 | [Fed, rates and inflation](fed-rates-inflation.md) | Hiking into 2027; inflation expected to cool from Q2 as energy and tariff shocks roll off | Belly duration +1, long end 0, IG credit +1, USD +1 | Medium |
-| [The AI capex cycle](ai-capex-cycle.md) | Capex slowing, not stopping; financing now discriminates; semis washed out but Nvidia unresolved | Semis +1, hyperscalers +1, neoclouds −2, AI adopters +1 | Medium-low |
+| [The AI capex cycle](ai-capex-cycle.md) | Capex slowing, not stopping; financing now discriminates; semis washed out but Nvidia unresolved | Semis +1, hyperscalers +1, neoclouds −2 (contested by Goldman's FICC co-head), AI adopters +1 | Medium-low |
 | [US equity positioning](us-equity-positioning.md) | "The lows are in" from the strategists; consumer resilient but L-shaped; housing weak | Quality cyclicals +1, US banks +1, housing −1 | Medium |
 | [International and EM](international-em.md) | Asia capex super-cycle; India the winner since October; Korea hostage to memory; Europe split | Asia capex +1, India +1, Korea 0, Europe 0 | Low-medium |
 | [Energy and commodities](energy-commodities.md) | Oil falling toward $75; power is the binding constraint on AI; Europe's gas disadvantage persists | Oil −1, power and grid +1, LNG +1 | Medium |

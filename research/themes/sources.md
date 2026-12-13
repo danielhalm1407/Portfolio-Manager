@@ -40,9 +40,10 @@ Transcripts come from the show notes. Short single-voice notes, usually one rese
 
 | Date | Episode | Speaker | File |
 |---|---|---|---|
-| 2026-12-11 | Is the Bond Market Ready for More Rate Hikes? | Mike Mitchell, US Treasuries and inflation trading, with Chris Hussey | Transcribed by hand in a scratch session; not yet ingested by the pipeline |
+| 2026-12-04 | [Why AI Capex Will Impact Markets Beyond Tech in 2027](../../data/raw/commentary/podcasts/gs_the_markets/2026-12-04_why-ai-capex-will-impact-markets-beyond-tech-in-2027.md) | Anshul Sehgal, co-head of FICC, with Chris Hussey (recorded 2 Dec) |
+| 2026-12-11 | [Is the Bond Market Ready for More Rate Hikes?](../../data/raw/commentary/podcasts/gs_the_markets/2026-12-11_is-the-bond-market-ready-for-more-rate-hikes.md) | Mike Mitchell, US Treasuries and inflation trading, with Chris Hussey |
 
-Ingestion of this show is paused, pending the user's go-ahead. Once it runs, the file will be `data/raw/commentary/podcasts/gs_the_markets/2026-12-11_is-the-bond-market-ready-for-more-rate-hikes.md`.
+Transcribed locally with faster-whisper (`small.en`). Expect minor slips in names and jargon ("Fick" for FICC, "Anshu" for Anshul).
 
 ## Reuters newsletters
 
@@ -55,7 +56,7 @@ Newsletter text is not stored in the repo. These are summaries of what arrived i
 
 ## Bias notes
 
-- **Morgan Stanley** dominates the count (10 of 17 items). It is one firm's house view across teams, not ten independent views.
+- **Morgan Stanley** dominates the count (10 of 18 items). It is one firm's house view across teams, not ten independent views.
 - **Sachee Trivedi** runs an India-focused fund. Her India case is advocacy.
 - **Bloomberg TV** guests are booked for news flow. The Nvidia story is over-represented relative to its weight in a diversified book.
 - **Names** of speakers in the Bloomberg transcripts are reconstructed from show notes and on-air introductions, because the machine transcript labels speakers only by number.

@@ -4,7 +4,7 @@
 
 ## Sources
 
-[Bloomberg Surveillance](sources.md#bloomberg-surveillance) 9–11 Dec (Hunt, Pence, Rieder, Cohn, Citi Wealth, Mandeep Singh, Mortonson, Herro, Treyn, Reinhard), [MS Thoughts on the Market](sources.md#morgan-stanley-thoughts-on-the-market) 30 Nov (Wilson), 1 Dec (Jonas), 2 Dec (Salvatore), 4 Dec (Sheets), 7 Dec (Wilson), 11 Dec (Seok), [GS The Markets](sources.md#goldman-sachs-the-markets) 11 Dec, [Reuters Week Ahead](sources.md#reuters-newsletters) 7 Dec.
+[Bloomberg Surveillance](sources.md#bloomberg-surveillance) 9–11 Dec (Hunt, Pence, Rieder, Cohn, Citi Wealth, Mandeep Singh, Mortonson, Herro, Treyn, Reinhard), [MS Thoughts on the Market](sources.md#morgan-stanley-thoughts-on-the-market) 30 Nov (Wilson), 1 Dec (Jonas), 2 Dec (Salvatore), 4 Dec (Sheets), 7 Dec (Wilson), 11 Dec (Seok), [GS The Markets](sources.md#goldman-sachs-the-markets) 4 Dec (Sehgal) and 11 Dec (Mitchell), [Reuters Week Ahead](sources.md#reuters-newsletters) 7 Dec.
 
 ## Narrative
 
@@ -15,6 +15,8 @@
 - **Memory.** Contract prices for a commodity memory chip fell for the first time in nearly two years. The KOSPI has had a "dreadful" two months, with Korea and Taiwan each down about 22% since 1 October.
 
 **Slowing, not stopping.** Citi Wealth expects hyperscaler capex growth to slow from about 100% this year to 60–70% next. AI is a bit under $1tn of $5tn in total US capex, against a $33tn economy, and more than half of S&P 500 companies are growing capex 10% or more. Morgan Stanley sees AI financing rising to about $940bn in 2027 from $650bn. Gary Cohn (IBM) expects the build to continue at a slower, "more rational" pace, warns that insatiable demand turns into oversupply one GPU at a time, and notes much chip debt is short-dated and will amortise. A slower capex cycle also takes pressure off inflation (memory and power were inflationary inputs).
+
+**How much capex the market is pricing (GS Sehgal, 2 Dec).** AI capex is about $800bn this year, nearly 3% of GDP, adding roughly 150bp to real growth; without it the economy barely grows at potential. Analysts expect about $1.5tn next year. Goldman estimates that market valuations are pricing only about $1tn. He calls the outcome bimodal and reflexive: if the bears widen credit spreads, the build becomes too expensive to finance, and that makes the bear case come true, and the same works in reverse for the bulls. Neocloud short interest is about 28%. Everything keys off the capex number, including how many times the Fed hikes, employment and copper. It can't be traded directly, so company calls are the only read on it.
 
 **The bounce case.** Semis are about 30% off their highs. Voya notes 1997 saw a 50% drawdown, so this may be two-thirds done. MS's Wilson is constructive on semis for the first time since June: revisions breadth is stable at about 35%, and at the lows the group priced almost no earnings growth. He prefers quality names tied to AI infrastructure, power and data centres. Rieder holds semis because the order backlog makes 2028 "not debatable". Broadcom is gaining ASIC share at Amazon and Google, having kept away from China (Mortonson).
 
@@ -35,6 +37,7 @@
 |---|---|---|
 | Nvidia | Mortonson: too much uncertainty, no bid until mid-2027 | Rieder: "a great company that will continue to do what it does" |
 | Semis | Voya: may be only two-thirds through a 1997-style drawdown | Wilson: the unwind is complete; Rieder: backlog break-evens to 2028 |
+| Neoclouds | Surveillance guests: first capex cuts, funding closing | GS Sehgal: still long (down 30% since his last pitch), paired with long duration as the hedge |
 | Memory | Bloomberg: the cycle is turning faster than expected | MS Seok: memory supply already strained by a $6.7tn data-centre build to 2030 |
 
 ## Scored tilt
@@ -44,7 +47,7 @@
 | Semiconductors, quality and ASIC-led (FTXL, AMAT, ASML) | +1 | Low | 6–12m | Washed-out positioning; backlog through 2028. Wait for the Nvidia process to resolve. |
 | Nvidia and China-exposed chips (AMD) | −1 | Medium | 3–6m | Legal and Commerce review overhang ("AMD sticks out"). |
 | AI infrastructure with power (ANET, AINF) | +1 | Medium | 12m | Powered capacity is scarce; Wilson favours power and data-centre names. |
-| Neoclouds and levered AI infrastructure | −2 | High | 6–12m | Funding closing; first capex cuts; Nvidia support gone. |
+| Neoclouds and levered AI infrastructure | −2 | Medium | 6–12m | Funding closing; first capex cuts; Nvidia support gone. Goldman's FICC co-head is long, hedged with duration: a bimodal, reflexive bet, not a consensus short. |
 | Hyperscalers (MSFT, GOOGL, AMZN, META) | +1 | Medium | 12m | Cash-flow names sold with the group; "plenty of room" on balance sheets (Rieder). |
 | AI adopters (AIAA) | +1 | Medium | 12–18m | MS barbell; ING's "middle of the board". |
 | Cybersecurity and quantum-safe | +1 | Medium | 12–18m | A forced spend cycle (Cohn, Mortonson). |

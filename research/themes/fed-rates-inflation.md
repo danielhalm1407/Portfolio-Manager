@@ -4,7 +4,7 @@
 
 ## Sources
 
-[GS The Markets 11 Dec](sources.md#goldman-sachs-the-markets) (Mitchell), [MS Thoughts on the Market](sources.md#morgan-stanley-thoughts-on-the-market) 4 Dec (Sheets), 7 Dec (Wilson), 10 Dec (Hornbach, Gapen), [Bloomberg Surveillance](sources.md#bloomberg-surveillance) 9–11 Dec (Harker, Coronado, Rieder, George, Citi Wealth, Anna Wong, Reinhard, Richardson), [Reuters Week Ahead](sources.md#reuters-newsletters) 7 Dec.
+[GS The Markets](sources.md#goldman-sachs-the-markets) 4 Dec (Sehgal) and 11 Dec (Mitchell), [MS Thoughts on the Market](sources.md#morgan-stanley-thoughts-on-the-market) 4 Dec (Sheets), 7 Dec (Wilson), 10 Dec (Hornbach, Gapen), [Bloomberg Surveillance](sources.md#bloomberg-surveillance) 9–11 Dec (Harker, Coronado, Rieder, George, Citi Wealth, Anna Wong, Reinhard, Richardson), [Reuters Week Ahead](sources.md#reuters-newsletters) 7 Dec.
 
 ## Narrative
 
@@ -30,7 +30,7 @@
 
 | Exposure (config theme) | Tilt | Confidence | Horizon | Why |
 |---|---|---|---|---|
-| UST belly, 5-year (Fixed income) | +1 | Low | 6–12m | Hikes priced, cuts not; also an equity hedge (GS). Contested by Citi. |
+| UST belly, 5-year (Fixed income) | +1 | Low-medium | 6–12m | Hikes priced, cuts not; also an equity hedge (GS Mitchell). Sehgal pairs long AI risk with long duration "for the first time since 2022", because an AI capex crest forces quick Fed easing. Contested by Citi. |
 | UST long end, 10–30-year | 0 | Medium | 12m | MS expects no change; supply and term premium cap the upside. |
 | Investment-grade credit (Fixed income: Corporate bonds) | +1 | Medium | 12m | Single-A at about 7.25% "without stretching" (Rieder); MS prefers IG to lower-rated debt. |
 | High yield and speculative EM debt (EMLB, EMLC) | −1 | Low | 6–12m | Rieder: "I don't need to own CCC… speculative EM". |
