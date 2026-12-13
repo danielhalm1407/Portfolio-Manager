@@ -55,6 +55,20 @@ if _themes_path.exists():
 else:
     THEMES = {}
 
+# --- Commentary sources (from config/sources.yaml) ---
+# Podcast feeds the research half ingests (Phase 9): where each feed is, which episodes to
+# take, and the ordered list of transcript methods to try. Same tolerant pattern as above, so
+# a checkout without the file still imports. WHISPER_SETTINGS holds the local-transcription
+# model choice that the `whisper` method reads.
+_sources_path = PROJECT_ROOT / "config" / "sources.yaml"
+if _sources_path.exists():
+    with open(_sources_path, encoding="utf-8") as f:
+        _sources = yaml.safe_load(f) or {}
+else:
+    _sources = {}
+PODCAST_SOURCES = _sources.get("podcasts") or {}
+WHISPER_SETTINGS = _sources.get("whisper") or {}
+
 # Machine-written overrides laid over THEMES["tickers"]. The console writes this file when a
 # ticker is re-themed from the page; themes.yaml itself is never rewritten, because a YAML
 # dump would strip its comments. Exposed as a path because the WRITER lives in app/ (side

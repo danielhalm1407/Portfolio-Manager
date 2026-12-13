@@ -35,6 +35,19 @@ dependencies = [
     # Plotly's Surface needs WebGL in the viewer's browser, and a browser with graphics
     # acceleration off shows nothing; the PNG is the fallback the published page swaps in.
     "kaleido",
+    # HTTP for the podcast ingestion pipeline (pipelines/ingest_podcasts.py). Already arrived
+    # transitively through yfinance; declared because this repo now calls it directly.
+    "requests",
+]
+
+[project.optional-dependencies]
+# Local speech-to-text for podcasts with no published transcript (portutils/ingestion/
+# transcribe.py). Optional because it pulls in CTranslate2 and a model download, and most
+# sources ship their own transcript. Also needs the ffmpeg BINARY on PATH, which pip cannot
+# install: ffmpeg decodes the MP3 to raw audio before Whisper sees it.
+transcribe = [
+    "faster-whisper",
+    "numpy",
 ]
 
 [tool.setuptools.packages.find]
