@@ -205,15 +205,30 @@ An order records intent, a fill records what traded, and the book records the re
 
 **What it aims for.** The target book in [config/target_books.yaml](../config/target_books.yaml): your Trading 212 pie (35 holdings, from your screenshots of 7 December 2026), each at its pie weight x 0.95, plus a put hedge. The hedge is a premium budget of 5% a year, spent a quarter at a time at each roll and split 1 / 2 / 2 across SPY, QQQ and SMH puts at the listed strike nearest 0.85 x spot, on the first quarterly expiry more than 30 days away. The puts are held until the next roll, not rebalanced daily. Each Trading 212 ticker is mapped to one IBKR listing in [config/contract_map.yaml](../config/contract_map.yaml) (15 of them are quoted in pence, which the map records).
 
-**When it runs and sends.** While the console is open, a daily run starts when the console starts and again every day at 18:00 London. If paper TWS is reachable, it sends each order as a market order that becomes active one hour after its own market's next open: 09:00 London for London lines, 10:00 Frankfurt for the two Xetra lines, 10:30 New York for US lines and the puts. A second run on the same day leaves working orders alone and only replaces ones whose size changed. With TWS closed, nothing is sent and the panel says "not sent: TWS not connected". Only the paper account trades. To run it by hand: `python src/pipelines/suggest_orders.py --send`.
+**When it runs and sends.** While the console is open, a daily run starts when the console starts and again every day at 18:00 London. If paper TWS is reachable, it sends each order as a market order with no wait: it executes at once while its market is open (the US puts in New York hours) and at the next open while it is closed (the London ETFs in the evening). Each run works in a rebalance session (see below). A second run on the same day works in today's daily session: rows it already sent are never sent again, and every working order counts towards the start weights, so nothing is doubled. With TWS closed, nothing is sent and the panel says "not sent: TWS not connected". Only the paper account trades. To run it by hand: `python src/pipelines/suggest_orders.py --send`.
 
-**The panel.** By default it lists today's orders read-only, with the target weight, when each fires, and IBKR's state. The reason column says "'The Markets' podcast, 'Bloomberg Surveillance' podcast" for every pie holding and "Own research" for the puts. Edit opens an editor:
+**The panel (plan 10-10).** Each rebalance is a session, and the menu at the right of the toolbar switches between them ("7 Dec 2026 · 18:00 daily", "7 Dec 2026 · 19:20 manual", the day before, and so on). The table has a row for every instrument with a target, a holding or a working order, including those that need no order. The toolbar reads:
+
+- **Edit** opens the editor (below);
+- **Refresh** recomputes the open session against the account: start and end weights, targets and reasons. Nothing is sent, and rows already sent keep their state;
+- **Send selected orders now** sends the ticked rows that have an order and have not been sent. Every row is ticked by default, with All / None in the tick-box column's header;
+- **New rebalance** starts a new session from the account now. The open one is kept as it is.
+
+Each row also has its own **Send now** button, between Target wgt and Fires. Once the row is sent, the button fades to "Sent already". A rejected order's row can be sent again from it. The Instrument column shows the symbol and its full name, with the full name in the tooltip.
+
+**Start wgt counts the working orders.** It is the weight the instrument would have if every working order at IBKR filled at the latest price, so a second rebalance in a day trades only what is still missing. Where the two differ, a small circled "!" says what is held now, e.g. "If the open orders fill: 1.86%. Held now: 2.00%. Working: sell 120".
+
+**End wgt explains itself.** Where it is not the target, a circled "!" says why. A change below the minimum turnover (0.10%) is not traded. One above the maximum turnover (10%) is capped to it. Whole-share rounding can also move it. Both limits are in [config/target_books.yaml](../config/target_books.yaml).
+
+**The State pop-up.** Hovering a row's State gives IBKR's message as received, what it means and what to do. The explanations are in [ib_messages.py](../src/portutils/console/ib_messages.py).
+
+The reason column says "'The Markets' podcast, 'Bloomberg Surveillance' podcast" for every pie holding and "Own research" for the puts. Edit opens an editor:
 
 - each row's input is the % of the book after rebalancing; deleting a row cancels it (target 0);
 - any watch-list ticker can be added; a ticker with no IBKR mapping yet is looked up when the run sends it;
 - the line under the table says how much weight is left to allocate or by how much it is over, counting the 5% kept for the puts and cash; Save and Execute now work only at 100%;
-- **Save** replaces the working orders and keeps each market's scheduled time;
-- **Execute now** sends the rows you changed (all rows if none changed) at once, cancelling their scheduled orders first. After today's rebalance has filled, a raised target buys only the difference.
+- **Save** sends the edited targets in the open session;
+- **Execute now** sends the rows you changed (all rows if none changed) at once, cancelling their working orders first. After today's rebalance has filled, a raised target buys only the difference.
 
 Edits stick for the rest of that day, so the 18:00 run does not undo them; the next day starts from the pie again.
 

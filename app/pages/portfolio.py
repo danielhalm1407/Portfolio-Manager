@@ -1422,12 +1422,22 @@ def _toggle_marker(click, series, options, group, mode, compare, pf_name, cf, hi
     # row. "All" clears the hidden list and picks every series; "None" hides every leg of the
     # book, drops the benchmark and the comparison lines, and keeps only the book's total
     # line: an EMPTY picker means "draw everything", so it cannot be used for "nothing".
-    if click and click.get("act") in ("allOn", "allOff"):
+    if click and click.get("act") in ("allOn", "allOff", "allToggle"):
         opts = list(options or [])
-        if click["act"] == "allOn":
-            return opts, no_update, []
         p = _active_portfolio(pf_name, cf)
         held = _book_tickers(p, *_chart_window()) if p else set()
+        act = click["act"]
+        if act == "allToggle":
+            # The overview row's one tick box (2026-12-07): off when anything is on the chart
+            # (a leg not hidden, the benchmark, a comparison line), else on. The same test the
+            # box's own tick uses (any marked ticker or theme), in server terms.
+            shown = set(series or opts)
+            legs_on = any(o in shown for o in opts if o != BENCH_SERIES and not o.endswith("total"))
+            anything = (bool(compare) or BENCH_SERIES in shown
+                        or (legs_on and bool(set(held) - set(hidden or []))))
+            act = "allOff" if anything else "allOn"
+        if act == "allOn":
+            return opts, no_update, []
         # Leg series are the themes or tickers; what is left (the total) is kept on.
         keep = [o for o in opts if o != BENCH_SERIES and o.endswith("total")] or opts[-1:]
         return keep, [], sorted(held)

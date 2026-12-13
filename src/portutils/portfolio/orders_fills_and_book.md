@@ -184,9 +184,10 @@ So both readings are right. The personal `book_ledger.csv` is the portfolio tota
 | Source | Trades saved | Ledger saved | Folder |
 |---|---|---|---|
 | Personal portfolio | `orders.json` and `fills.csv` | `book_ledger.csv` plus the per-ticker matrices | [data/processed/saved_portfolios/personal/](../../../data/processed/saved_portfolios/personal/) |
+| Paper account (daily rebalance, plan 10-08) | `orders.json` (updated as orders live) and `fills.csv` | `book_ledger.csv` plus the per-instrument matrices, one row a day | [data/processed/saved_portfolios/paper/](../../../data/processed/saved_portfolios/paper/) |
 | `kts.py` replay | `replay_orders.json` | `replay_state.json` (single-asset `StateLedger`) | [orders/](../../../orders/) |
-| [rebalance_study.py](../../pipelines/rebalance_study.py), [drawdown_rotation_sim.py](../../pipelines/drawdown_rotation_sim.py) | `<tag>_<book>_blotter.csv`, one row per fill | `<tag>_<book>_state.csv`, the full wide `StateLedger` | [data/outputs/scenarios/](../../../outputs/scenarios/) |
-| [option_grid_sweep.py](../../pipelines/option_grid_sweep.py), [option_monetisation_batch.py](../../pipelines/option_monetisation_batch.py) | `blotter/<run>.csv` | `series/<run>.parquet` (`NarrowLedger` totals) and the rule's per-bar history | [data/outputs/option_grid_budget_guarded/](../../../outputs/option_grid_budget_guarded/), [data/outputs/option_monetisation/](../../../outputs/option_monetisation/) |
+| [rebalance_study.py](../../pipelines/rebalance_study.py), [drawdown_rotation_sim.py](../../pipelines/drawdown_rotation_sim.py) | `<tag>_<book>_blotter.csv`, one row per fill | `<tag>_<book>_state.csv`, the full wide `StateLedger` | [data/outputs/scenarios/](../../../data/outputs/scenarios/) |
+| [option_grid_sweep.py](../../pipelines/option_grid_sweep.py), [option_monetisation_batch.py](../../pipelines/option_monetisation_batch.py) | `blotter/<run>.csv` | `series/<run>.parquet` (`NarrowLedger` totals) and the rule's per-bar history | [data/outputs/option_grid_budget_guarded/](../../../data/outputs/option_grid_budget_guarded/), [data/outputs/option_monetisation/](../../../data/outputs/option_monetisation/) |
 | Other simulator callers (probes, [hedge_overlay.py](../strategies/hedge_overlay.py), the option probe figures) | nothing | nothing | memory only |
 | Console model books ([pnl_split.py](../console/pnl_split.py)) | nothing: there are no fills; each change in the weight path is treated as a trade | nothing: recomputed from weights and prices on every render | none |
 
@@ -225,3 +226,27 @@ Where it is used:
 - The personal rebuild keeps its own file names and gains `run.json`, which maps each record to its file, and a `Net flow (GBP)` column in `book_ledger.csv`.
 
 Not yet moved to it: the option sweeps, whose option legs need the narrow ledger, the probes, and live paper trading, which has its own log in the same folder layout (`orders.json`, `fills.csv`, `book_ledger.csv` and the day x instrument files) under `data/processed/saved_portfolios/paper/`, built from one snapshot a day rather than a simulated ledger.
+
+### Worked example: the paper portfolio folder
+
+The convention in one place: **one JSON for the orders, one flat CSV of fills, one totals CSV, and one day x instrument CSV per measure**, plus a `run.json` manifest naming each file. The paper account's folder, [data/processed/saved_portfolios/paper/](../../../data/processed/saved_portfolios/paper/) (gitignored), was created for the daily paper rebalance of the "T212 pie + puts" book on IBKR paper account DUP102412. [suggest_orders.py](../../pipelines/suggest_orders.py) records each order it sends, and [paper_order_log.py](../../pipelines/paper_order_log.py) refreshes the log from IBKR and writes today's row of every file. After 7 December 2026 it held:
+
+| File | Shape | What it holds, with a value from 7 December 2026 |
+|---|---|---|
+| [orders.json](../../../data/processed/saved_portfolios/paper/orders.json) | one entry per order, keyed by IBKR `permId` | metadata (client id, order id, book, contract, size, rationale) and an append-only `history` of `SENT`, status changes and `FILL` events; the fills list at the end. SPY put order 1000: sent 19:23:30 UTC, filled 5 at $6.53 |
+| [fills.csv](../../../data/processed/saved_portfolios/paper/fills.csv) | one row per execution | the fills from `orders.json` as a flat table: time, symbol, contract, side, qty, price in USD and GBP, realised GBP |
+| [book_ledger.csv](../../../data/processed/saved_portfolios/paper/book_ledger.csv) | day x totals | realised, unrealised, cost basis, market value, holdings, unmarked holdings, net flow (GBP) |
+| [quantities.csv](../../../data/processed/saved_portfolios/paper/quantities.csv) | day x instrument | units held: `SPY 20270319 P610` = 5 contracts |
+| [avg_cost_gbp.csv](../../../data/processed/saved_portfolios/paper/avg_cost_gbp.csv) | day x instrument | average GBP cost per unit: 502.79 per SPY put contract |
+| [prices_gbp.csv](../../../data/processed/saved_portfolios/paper/prices_gbp.csv) | day x instrument | IBKR's as-traded mark in GBP per unit: 480.47 per SPY put contract. Values the units; never split-adjusted |
+| [values_gbp.csv](../../../data/processed/saved_portfolios/paper/values_gbp.csv) | day x instrument | units x mark: 2,402 |
+| [realised_gbp.csv](../../../data/processed/saved_portfolios/paper/realised_gbp.csv) | day x instrument | cumulative realised P&L: 0 (nothing sold yet) |
+| [unrealised_gbp.csv](../../../data/processed/saved_portfolios/paper/unrealised_gbp.csv) | day x instrument | (mark - average cost) x units: -112 |
+| [weights.csv](../../../data/processed/saved_portfolios/paper/weights.csv), [return_prices_gbp.csv](../../../data/processed/saved_portfolios/paper/return_prices_gbp.csv) | day x instrument | what the console's return chart reads: each holding's share of holdings value, and the SPLIT-ADJUSTED marks whose returns it weights. Returns, attribution and price comparisons use these; values use `prices_gbp.csv` |
+| [corporate_splits.csv](../../../data/processed/saved_portfolios/paper/corporate_splits.csv) | one row per split | splits read from the daily snapshots (units x ratio while the mark / ratio, value unchanged), as in the personal book: ticker, first day at the new units, ratio |
+| [portfolio_summary.csv](../../../data/processed/saved_portfolios/paper/portfolio_summary.csv) | day x 1 | holdings value (GBP) |
+| [run.json](../../../data/processed/saved_portfolios/paper/run.json) | one object | name ("Paper portfolio"), source account, order and fill counts, last update, and which file holds each record |
+
+Options are kept per CONTRACT, not per share. An equity option's price is quoted per share and one contract covers 100 shares, so the SPY put bought at $6.53 cost 5 x 6.53 x 100 = $3,265 plus commission, about £2,514 at IBKR's rate. That is why the GBP price and average cost of a put in these files are 100 times the quoted price (502.79 = $6.53 x 100 + commission, in GBP), and why `units x price` still gives the value.
+
+The difference from the other folders is where the numbers come from. The personal book is rebuilt from a broker export and a simulator run from its `StateLedger`. The paper book is one IBKR snapshot a day, so its realised P&L is IBKR's own, and its `orders.json` is the one orders file that is updated in place as orders live, rather than rewritten at the end.

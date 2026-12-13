@@ -7,8 +7,24 @@ By default the tab is READ-ONLY: today's orders for the target book (the Trading
 open" or "not sent: TWS not connected") and each order's scheduled time. The daily run sends
 them on its own whenever paper TWS is reachable (app/main.py starts it). Until 2026-12-07 each
 order waited until one hour after its market opened; now it fires at once while its market is
-open (the US puts in New York hours) and at the next open otherwise. Refresh re-reads the
-newest run's file, so the table can be brought up to date without waiting for the poll.
+open (the US puts in New York hours) and at the next open otherwise.
+
+THE REBALANCE WORKBENCH (plan 10-10)
+------------------------------------
+Each rebalance is a SESSION (console.rebalance_sessions), and the menu at the right switches
+between them: today's daily run, a "New rebalance" made by hand, yesterday's. The toolbar reads
+Edit, Refresh, Send selected orders now, New rebalance:
+  * Refresh recomputes the open session against the account (start / end weights, targets,
+    reasons), counting every working order as filled at the latest price; nothing is sent
+    and rows already sent keep their state;
+  * every row has a tick box (all ticked by default; All / None in its header), and "Send
+    selected orders now" sends the ticked rows that have an order and are not sent yet;
+  * every row has its own Send now, faded to "Sent already" once sent; a rejected order's
+    row can be sent again from it;
+  * a circled "!" on Start wgt says what is actually held before the working orders fill; on
+    End wgt, why it is not the target (minimum / maximum turnover, whole shares); the State
+    cell's pop-up gives IBKR's message, what it means and what to do.
+All of these run as background jobs, like Save.
 
 Edit turns the tab into an editor:
   * one row per holding, its input the % of the book AFTER rebalancing;
@@ -107,8 +123,66 @@ def _when(row) -> str:
     return fires or getattr(row, "status", "")
 
 
-def suggestion_row(o) -> html.Tr:
-    """One suggested order. The reason cell links to /reasoning/<id> and shows a hover card."""
+def _tip(content, card_lines, cls="num") -> html.Td:
+    # ============================================================================
+    # A CELL WITH A CIRCLED "!" (plan 10-10, AC-5..7): the value, and at its top right a small
+    # circled exclamation mark drawn by CSS (.info-mark, the same construction as the "+"
+    # circle, smaller). Hovering the cell opens the console's hover card with `card_lines`.
+    # No lines, no mark: the cell is plain.
+    # ============================================================================
+    lines = [ln for ln in (card_lines or []) if ln]
+    if not lines:
+        return html.Td(content, className=cls)
+    return html.Td(html.Div([
+        html.Span(content),
+        html.Span(className="info-mark", **{"aria-label": "details"}),
+        html.Div([html.Div(ln) for ln in lines], className="hover-card tip-card"),
+    ], className="reason-wrap tip-wrap"), className=cls + " has-tip")
+
+
+def _state_text(raw, o) -> tuple[str, list[str]]:
+    # ============================================================================
+    # THE STATE CELL AND ITS POP-UP (AC-7). A sent row shows the order's state from the order
+    # log (Working, Filled, Gone ...) or TWS's acknowledgement; its pop-up gives IBKR's
+    # message as received, what it means, and what to do (console.ib_messages). A row not
+    # sent shows its sizing status (Ready to send, No order: ...), explained the same way.
+    # ============================================================================
+    from portutils.console import ib_messages as IM
+    status = str(raw.get("status", getattr(o, "status", "")) or "")
+    if raw.get("order_id"):
+        state = str(raw.get("state") or raw.get("ack") or "Sent")
+        info = IM.explain(raw.get("reason_ib"), raw.get("ack") or raw.get("state"))
+        lines = [f"Order {raw['order_id']}" + (f" (perm {raw['perm_id']})" if raw.get("perm_id") else "")
+                 + f": {state}" + (f", acknowledged {raw['ack']}" if raw.get("ack") else "")]
+        if info["message"]:
+            lines.append(f"Received from IBKR: {info['message']}")
+        if info["meaning"]:
+            lines.append(info["meaning"])
+        if info["action"]:
+            lines.append(info["action"])
+        return state, lines
+    if status.startswith(("OK", "CLOSE")):
+        return "Ready to send", ["Not sent yet. Tick it and use Send selected orders now, or "
+                                 "use its Send now button."]
+    short = status.split("(")[0].replace("SKIP", "No order:").strip()
+    # One explanation, not two: the sizing note when there is one, else the raw status.
+    return short or "—", [raw.get("end_note") or status]
+
+
+def suggestion_row(o, names=None, demo=False) -> html.Tr:
+    """One suggested order. The reason cell links to /reasoning/<id> and shows a hover card.
+
+    Plan 10-10: a tick box (sent by "Send selected orders now"), the instrument with its full
+    name, circled-"!" notes on Start wgt (working orders counted) and End wgt (why it is not
+    the target), a "Send now" button (faded "Sent already" once sent), and an explained State.
+    """
+    from portutils.console import rebalance_sessions as RS
+    raw = getattr(o, "raw", None) or {}
+    rid = raw.get("id", o.id)
+    sent = RS.is_sent(raw)
+    status = str(raw.get("status", getattr(o, "status", "")) or "")
+    has_order = bool(o.units) and status.startswith(("OK", "CLOSE", "SENT"))
+    sendable = has_order and not sent and not demo
     reason = html.Div([
         # target=_blank: the reasoning page opens beside the console, not over it.
         html.A(o.reason_short, href=f"/reasoning/{o.id}", target="_blank", className="reason-link"),
@@ -121,26 +195,61 @@ def suggestion_row(o) -> html.Tr:
         ], className="hover-card"),
     ], className="reason-wrap")
     side = "pos" if o.units > 0 else "neg"
+    # INSTRUMENT: symbol and full name, as the watch list shows them; the tooltip holds the
+    # full name when the cell is too narrow (AC-9). An option row's name is already its own.
+    name = (names or {}).get(o.symbol, "") if o.sec_type != "OPT" else ""
+    label = f"{o.instrument} — {name}" if name and name != o.instrument else o.instrument
+    state, state_lines = _state_text(raw, o)
+    # SEND NOW (AC-3): one row, at once. Faded and disabled once sent; disabled for a row
+    # that needs no order. The id carries the ROW id, which is what suggest_orders sends by.
+    send_label = "Sent already" if sent else ("Send now" if has_order else "No order")
+    send_btn = html.Button(send_label, id={"type": "osend", "row": rid},
+                           className="btn small send-now" + (" sent" if sent else ""),
+                           disabled=not sendable,
+                           title=("Already sent in this session" if sent else
+                                  "Send this order now: at once if its market is open, "
+                                  "else at the next open" if has_order else
+                                  "Nothing to trade on this row"))
     return html.Tr([
-        html.Td(o.instrument, className="sym"),
+        # The tick box (AC-2): every row ticked by default; "Send selected orders now" sends
+        # the ticked rows that have an order and have not been sent.
+        html.Td(dcc.Checklist([{"label": "", "value": rid}], [rid],
+                              id={"type": "osel", "row": rid}, className="osel"),
+                className="tick-cell"),
+        html.Td(label, className="sym", title=name or o.instrument),
         _num(f"{o.units:+,.0f}", f"num {side}"),
         _num(fmt_price(o.price)),
         _num(_gbp(o.value, signed=True), f"num {side}"),
-        _num(fmt_pct(o.start_weight, signed=False)),
-        _num(fmt_pct(o.end_weight, signed=False)),
+        # START WGT, counting the working orders (AC-5): the "!" says what is held now.
+        _tip(fmt_pct(o.start_weight, signed=False), [raw.get("start_note", "")]),
+        # END WGT (AC-6): the "!" says why it is not the target (turnover gates, rounding).
+        _tip(fmt_pct(o.end_weight, signed=False), [raw.get("end_note", "")]),
         _num(fmt_pct(o.suggested_weight, signed=False)),
-        html.Td(_when(o), className="num"),
-        html.Td(getattr(o, "ack", "") or getattr(o, "status", ""), className="muted"),
+        html.Td(send_btn, className="send-cell"),
+        html.Td(_when(o) if raw.get("order_id") or not raw else "—", className="num"),
+        _tip(state, state_lines, cls="muted state"),
         html.Td(reason, className="reason"),
-    ])
+    ], className="sent-row" if sent else "")
 
 
 def suggestions_table(orders, meta=None) -> html.Div:
     meta = meta or {}
+    # Plan 10-10: a tick-box column first and a Send column between Target wgt and Fires.
     head = ["Instrument", "Units", "Price £", "Value", "Start wgt", "End wgt", "Target wgt",
-            "Fires", "State", "Reason"]
+            "Send", "Fires", "State", "Reason"]
     demo = meta.get("demo", any(o.demo for o in orders))
     when = (meta.get("generated_at") or "")[:16].replace("T", " ")
+    try:
+        names = _data().instrument_names()
+    except Exception:  # noqa: BLE001 — a name lookup must never blank the order table
+        names = {}
+    # Select / deselect all (AC-2): ONE tick box in the column's header, the same square as the
+    # rows' (user, 2026-12-07: a tick box, not "All" / "None" buttons). Ticked: every row
+    # ticked; unticked: none. It starts ticked, like the rows.
+    tick_head = html.Th(html.Div(
+        dcc.Checklist([{"label": "", "value": "all"}], ["all"], id="osel-master",
+                      className="osel"),
+        title="Select / deselect all"), className="tick-cell")
     return html.Div([
         html.Div([
             html.Span(f"Suggested orders · {meta.get('book') or 'demo'}", className="panel-title"),
@@ -150,11 +259,18 @@ def suggestions_table(orders, meta=None) -> html.Div:
             html.Span("demo reasoning", className="badge demo") if demo else None,
         ], className="panel-head"),
         html.Table([
-            html.Thead(html.Tr([html.Th(h, className="" if h in ("Instrument", "Reason") else "num")
-                                for h in head])),
-            html.Tbody([suggestion_row(o) for o in orders]),
+            html.Thead(html.Tr([tick_head] + [
+                html.Th(h, className="" if h in ("Instrument", "Reason") else "num")
+                for h in head])),
+            html.Tbody([suggestion_row(o, names, demo) for o in orders]),
         ], className="orders-table"),
     ])
+
+
+def _session_label(meta) -> str:
+    """The session menu button's text: the open session, or the newest one."""
+    from portutils.console import rebalance_sessions as RS
+    return (RS.label(meta) if meta and meta.get("id") else "Rebalances") + " ▾"
 
 
 # ----------------------------------------------------------------------------------------
@@ -203,15 +319,37 @@ def orders_panel(orders, meta=None) -> dcc.Tabs:
                     # spaced apart by .orders-actions so one is not clicked for the other.
                     html.Div([
                         html.Button("Edit", id="orders-edit-btn", className="btn nav-btn"),
-                        html.Button("Run & send now", id="orders-run-btn", className="btn nav-btn",
-                                    title="Recompute today's rebalance and send it, each order "
-                                          "at once, or at its market's next open"),
-                        # Refresh (user, 2026-12-07): redraw the table from the newest run's
-                        # file at once. It sends nothing and does not talk to TWS.
+                        # Refresh (plan 10-10, left of the send button): recompute this
+                        # session's start / end weights, targets and reasons against the
+                        # account, counting working orders. Sends nothing; sent rows keep
+                        # their state.
                         html.Button("Refresh", id="orders-refresh-btn", className="btn nav-btn",
-                                    title="Reload the newest suggested orders (sends nothing)"),
+                                    title="Recompute this rebalance against the account now "
+                                          "(sends nothing)"),
+                        # Replaces "Run & send now" (plan 10-10): sends the TICKED rows that
+                        # have an order and have not been sent yet, each at once or at its
+                        # market's next open.
+                        html.Button("Send selected orders now", id="orders-send-sel",
+                                    className="btn nav-btn",
+                                    title="Send the ticked rows not yet sent, at once or at "
+                                          "their market's next open"),
+                        # A new session from the account now; the open one is kept as it is.
+                        html.Button("New rebalance", id="orders-new-btn", className="btn nav-btn",
+                                    title="Start a new rebalance from the account now; earlier "
+                                          "ones stay in the menu"),
                         html.Span(id="orders-job", className="muted"),
+                        # The session menu, like the chart's view menu (AC-8): which rebalance
+                        # the table shows. Its list is built when it opens.
+                        html.Button(_session_label(meta), id="orders-session-btn",
+                                    className="btn nav-btn session-btn",
+                                    title="Switch between saved rebalances"),
                     ], className="row orders-actions"),
+                    html.Div([html.Div("Rebalances", className="pop-label"),
+                              html.Div(id="orders-session-list")],
+                             id="orders-session-pop", className="popover session-pop",
+                             style={"display": "none"}),
+                    # The open session's id; None means "the newest".
+                    dcc.Store(id="orders-session", data=None),
                     html.Div(suggestions_table(orders, meta), id="sugg-body"),
                     editor(),
                     dcc.Interval(id="orders-poll", interval=3000),
@@ -300,47 +438,115 @@ def _allocation(rows):
 
 
 @dash.callback(Output("orders-job", "children"),
+               Output("orders-session", "data", allow_duplicate=True),
                Input("edit-save", "n_clicks"), Input("edit-now", "n_clicks"),
-               Input("orders-run-btn", "n_clicks"),
-               State("edit-table", "data"), prevent_initial_call=True)
-def _launch(_save, _now, _run, rows):
+               Input("orders-send-sel", "n_clicks"), Input("orders-refresh-btn", "n_clicks"),
+               Input("orders-new-btn", "n_clicks"),
+               Input({"type": "osend", "row": dash.ALL}, "n_clicks"),
+               State("edit-table", "data"),
+               State({"type": "osel", "row": dash.ALL}, "value"),
+               State("orders-session", "data"), prevent_initial_call=True)
+def _launch(_save, _now, _sel, _refresh, _new, _row_clicks, rows, ticked, session_id):
     # ============================================================================
-    # Save: the edited targets, sent with each market's scheduled time (working orders
-    # whose size changed are replaced). Execute now: the CHANGED rows only (all if none
-    # changed), sent at once. Run & send now: today's rebalance from the book's own
-    # targets, as the daily run does.
+    # Every panel action that talks to TWS runs as ONE background job (start_job), in the
+    # open session (plan 10-10). The poll redraws the table when it finishes.
+    #   Save          the edited targets, sent in the open session
+    #   Execute now   the CHANGED rows only (all if none changed), replacing their working
+    #                 orders (10-09)
+    #   Send selected the ticked rows that have an order and are not sent yet
+    #   Send now      that one row
+    #   Refresh       recompute the session against the account; nothing is sent
+    #   New rebalance a new session from the account now; the table then shows it
     # ============================================================================
     from portutils.console.order_edits import changed_symbols, edited_targets
-    _, meta = _data().load_live_suggestions()
-    if ctx.triggered_id == "orders-run-btn":
-        ok = start_job("Run & send", do_send=True)
+    trig = ctx.triggered_id
+    # A pattern-matched button fires with n_clicks None when the table is redrawn: only a
+    # real click (a number) is an instruction.
+    if isinstance(trig, dict) and not (ctx.triggered and ctx.triggered[0].get("value")):
+        return no_update, no_update
+    _, meta = _data().load_live_suggestions(session_id)
+    # The session actions apply to: the one open, else the newest (its id is in meta).
+    sid = session_id or meta.get("id")
+    new_sid = no_update
+    if isinstance(trig, dict) and trig.get("type") == "osend":
+        ok = start_job(f"Send now {trig['row']}", do_send=True, session_id=sid,
+                       send_ids=[trig["row"]])
+    elif trig == "orders-send-sel":
+        ids = [v for vals in (ticked or []) for v in (vals or [])]
+        if not ids:
+            return "nothing ticked", no_update
+        ok = start_job(f"Send selected ({len(ids)} ticked)", do_send=True, session_id=sid,
+                       send_ids=ids)
+    elif trig == "orders-refresh-btn":
+        ok = start_job("Refresh", session_id=sid)
+    elif trig == "orders-new-btn":
+        ok = start_job("New rebalance", new_session=True)
+        # Show the newest session (the new one) once the job finishes.
+        new_sid = None
     else:
         edited = edited_targets(rows or [])
-        if ctx.triggered_id == "edit-save":
-            ok = start_job("Save", do_send=True, targets=edited)
+        if trig == "edit-save":
+            ok = start_job("Save", do_send=True, targets=edited, session_id=sid)
         else:
             changed = changed_symbols(meta.get("targets") or {}, edited)
             ok = start_job("Execute now", do_send=True, now=True, targets=edited,
-                           only=changed or None)
-    return JOB["message"] if ok else "a run is already going — wait for it to finish"
+                           only=changed or None, session_id=sid)
+    return (JOB["message"] if ok else "a run is already going — wait for it to finish"), new_sid
+
+
+@dash.callback(Output({"type": "osel", "row": dash.ALL}, "value"),
+               Input("osel-master", "value"),
+               State({"type": "osel", "row": dash.ALL}, "id"), prevent_initial_call=True)
+def _select_all(master, ids):
+    # Select / deselect all (AC-2): the header tick box puts every row's tick box on, or off.
+    if master:
+        return [[i["row"]] for i in ids]
+    return [[] for _ in ids]
+
+
+@dash.callback(Output("orders-session-pop", "style"), Output("orders-session-list", "children"),
+               Input("orders-session-btn", "n_clicks"), State("orders-session-pop", "style"),
+               State("orders-session", "data"), prevent_initial_call=True)
+def _toggle_sessions(_n, style, current):
+    # The session menu (AC-8): every saved rebalance, newest first; the open one is marked.
+    if (style or {}).get("display") == "block":
+        return {"display": "none"}, no_update
+    items = _data().list_rebalance_sessions()
+    newest = items[0]["id"] if items else None
+    open_id = current or newest
+    buttons = [html.Button(("✓ " if s["id"] == open_id else "") + s["label"],
+                           id={"type": "osess", "id": s["id"]}, className="menu-item")
+               for s in items] or [html.Div("No rebalance yet", className="muted")]
+    return {"display": "block"}, buttons
+
+
+@dash.callback(Output("orders-session", "data"),
+               Output("orders-session-pop", "style", allow_duplicate=True),
+               Input({"type": "osess", "id": dash.ALL}, "n_clicks"), prevent_initial_call=True)
+def _pick_session(_clicks):
+    # Opening a session from the menu shows its rows and states as last known.
+    if not (ctx.triggered and ctx.triggered[0].get("value")):
+        return no_update, no_update
+    return ctx.triggered_id["id"], {"display": "none"}
 
 
 @dash.callback(Output("sugg-body", "children", allow_duplicate=True),
-               Input("orders-refresh-btn", "n_clicks"), prevent_initial_call=True)
-def _refresh(_n):
-    # The Refresh button: the newest suggestions file, read again and drawn. No run, no TWS:
-    # what the daily run, a Save or an Execute now last wrote is what is shown.
-    rows, meta = _data().load_live_suggestions()
-    return suggestions_table(rows, meta)
+               Output("orders-session-btn", "children"),
+               Input("orders-session", "data"), prevent_initial_call=True)
+def _show_session(session_id):
+    # The open session changed (picked from the menu, or None for the newest): redraw.
+    rows, meta = _data().load_live_suggestions(session_id)
+    return suggestions_table(rows, meta), _session_label(meta)
 
 
 @dash.callback(Output("sugg-body", "children"), Output("orders-ver", "data"),
                Output("orders-job", "children", allow_duplicate=True),
+               Output("orders-session-btn", "children", allow_duplicate=True),
                Input("orders-poll", "n_intervals"), State("orders-ver", "data"),
-               prevent_initial_call=True)
-def _poll(_n, seen):
-    # Re-render only when a run has finished since the table was drawn.
+               State("orders-session", "data"), prevent_initial_call=True)
+def _poll(_n, seen, session_id):
+    # Re-render only when a run has finished since the table was drawn, in the open session.
     if JOB["version"] == (seen or 0):
-        return no_update, no_update, (JOB["message"] if JOB["running"] else no_update)
-    rows, meta = _data().load_live_suggestions()
-    return suggestions_table(rows, meta), JOB["version"], JOB["message"]
+        return no_update, no_update, (JOB["message"] if JOB["running"] else no_update), no_update
+    rows, meta = _data().load_live_suggestions(session_id)
+    return suggestions_table(rows, meta), JOB["version"], JOB["message"], _session_label(meta)

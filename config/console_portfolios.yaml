@@ -24,6 +24,8 @@ portfolios:
     rebalance: QE
   Paper portfolio:
     weights_file: data/processed/saved_portfolios/paper/weights.csv
+    # Split-adjusted GBP marks, for returns (2026-12-07): prices_gbp.csv beside it holds the
+    # as-traded marks that value the units. Splits are read from the daily snapshots.
     prices_file: data/processed/saved_portfolios/paper/return_prices_gbp.csv
     holdings_file: data/processed/saved_portfolios/paper/quantities.csv
     currency: GBP

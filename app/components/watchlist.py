@@ -319,16 +319,16 @@ def overall_row(label: str, m: dict, units: dict, visible: list[str], colour: st
                 select_all: bool = False) -> html.Div:
     lead = [dot(colour)] if colour else []
     if theme is None:
-        # select_all (user, 2026-12-07): the "Portfolio overview" row carries "All" / "None",
-        # which put every series on the chart or take every one off. Plain data-act buttons,
-        # read by the list's one click listener like every other row control (see _attrs);
-        # portfolio.py's _toggle_marker handles the "allOn" / "allOff" acts.
-        extra = ([html.Button("All", **_attrs({"type": "allOn"}), className="btn mini wl-all",
-                              title="Put every series on the chart"),
-                  html.Button("None", **_attrs({"type": "allOff"}), className="btn mini wl-all",
-                              title="Take every series off the chart")]
-                 if select_all else [])
-        cells = [html.Span(lead + [label] + extra, className="sym c-symbol", title=tip)]
+        # select_all (user, 2026-12-07): the "Portfolio overview" row carries ONE tick box,
+        # the same round marker as every row (first "All" / "None" buttons; the user asked for
+        # a tick box like the suggested-orders table's). Ticked while anything is on the chart;
+        # a click takes everything off, or puts everything on when nothing is shown. A plain
+        # data-act control read by the list's one click listener (see _attrs);
+        # portfolio.py's _toggle_marker handles the "allToggle" act, and console_sync.js's
+        # applyMarks sets its tick.
+        lead = ([html.Button("+", **_attrs({"type": "allToggle"}), className="cmp-box wl-all",
+                             title="Select / deselect all")] if select_all else []) + lead
+        cells = [html.Span(lead + [label], className="sym c-symbol", title=tip)]
     else:
         # A theme header carries the same marker as a row: it adds or removes the whole theme.
         on = bool(shown)

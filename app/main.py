@@ -37,12 +37,14 @@ def start_daily_rebalance(hour=18, minute=0):
     # THE DAILY PAPER REBALANCE (plan 10-08), while the console is open.
     # A daemon thread runs the target book's suggest-and-send once at start-up and then
     # every day at 18:00 London (after London's close, before New York's): suggest_orders
-    # sends each order to paper TWS as a market order active one hour after its market's
-    # next open. With TWS closed the run only writes the suggestions ("not sent: TWS not
-    # connected") and the next day's run tries again. A second run on the same day changes
-    # nothing that is already working (suggest_orders' once-a-day reconcile), so a console
-    # restart never doubles the orders. Runs through the panel's job runner, so a Save or
-    # Execute now in progress is never raced.
+    # sends each order to paper TWS as a market order that executes at once while its market
+    # is open, else at its next open (until 2026-12-07: one hour after the next open). With
+    # TWS closed the run only writes the suggestions ("not sent: TWS not connected") and the
+    # next day's run tries again. A second run on the same day works in today's daily
+    # rebalance session (plan 10-10): rows it already sent are never sent again, and every
+    # working order counts towards the start weights, so a console restart never doubles the
+    # orders (this replaced the once-a-day reconcile). Runs through the panel's job runner,
+    # so a Save or Execute now in progress is never raced.
     # ============================================================================
     import datetime as dt
     import threading

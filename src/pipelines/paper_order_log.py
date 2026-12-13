@@ -32,6 +32,7 @@ sys.path.insert(0, str(REPO / "src"))
 sys.path.insert(0, str(REPO / "src" / "pipelines"))
 
 from portutils.portfolio.order_log import OrderLog, snapshot_row  # noqa: E402
+from portutils.portfolio.splits import snapshot_splits, split_adjusted  # noqa: E402
 
 PAPER_DIR = REPO / "data" / "processed" / "saved_portfolios" / "paper"
 CALLER = "src/pipelines/paper_order_log.py"
@@ -88,10 +89,19 @@ def append_snapshot(folder, day, snap: pd.DataFrame, net_flow: float):
         "Net flow (GBP)": float(net_flow)}], index=pd.DatetimeIndex([day], name="Date"))
     pd.concat([led, total]).sort_index().to_csv(folder / "book_ledger.csv")
     # The return chart's inputs: post-trade weights of the holdings, and per-unit prices.
+    # Two price files, as in the personal book (2026-12-07): prices_gbp.csv (above) holds
+    # IBKR's as-traded marks, which VALUE the units; return_prices_gbp.csv holds the same marks
+    # SPLIT-ADJUSTED, which the return chart, the attribution and price comparisons compound
+    # (it is the paper book's prices_file in config/console_portfolios.yaml). Without the
+    # adjustment a 2-for-1 split reads as a -50% day. A snapshot book has no adjusted bars, so
+    # the splits are read from the snapshots themselves (portfolio.splits) and kept, for
+    # audit, in corporate_splits.csv under the personal book's column names.
+    splits = snapshot_splits(frames["units"], frames["price"])
+    splits.to_csv(folder / "corporate_splits.csv", index=False)
+    split_adjusted(frames["price"].ffill(), splits).to_csv(folder / "return_prices_gbp.csv")
     value = frames["value"]
     weights = value.div(value.sum(axis=1).where(lambda s: s != 0), axis=0).fillna(0.0)
     weights.to_csv(folder / "weights.csv")
-    frames["price"].ffill().to_csv(folder / "return_prices_gbp.csv")
     pd.DataFrame({"Holdings value (GBP)": value.sum(axis=1)}).to_csv(folder / "portfolio_summary.csv")
 
 

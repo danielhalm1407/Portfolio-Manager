@@ -43,9 +43,9 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 
+from portutils.ingestion.price_store import merge_closes
 from portutils.utils.config import PROJECT_ROOT
 
 ROOT = Path(PROJECT_ROOT)
@@ -158,34 +158,15 @@ def build_packets():
                  "yahoo_listing": ymeta.get("source_symbol"),
                  "quote_currency": ymeta.get("quote_currency"),
                  "ibkr_error": ib_meta.get(ticker, {}).get("error")}
-        used_ib = None
-        if ib is not None and yh is not None:
-            both = pd.concat([ib, yh], axis=1, keys=["ib", "y"]).dropna()
-            if len(both):
-                # The unit factor (1, 100, 1/100) that best matches IBKR to Yahoo's quote units.
-                k = min((1.0, 100.0, 0.01), key=lambda f: abs(np.log((both.ib * f / both.y).median())))
-                ib = ib * k
-                gap = (both.ib * k / both.y - 1).abs()
-                entry.update(unit_factor=k, median_gap=float(gap.median()), max_gap=float(gap.max()),
-                             overlap_days=len(both))
-                used_ib = bool(gap.median() < AGREEMENT)
-                if not used_ib:
-                    entry["ibkr_rejected"] = f"median gap {gap.median():.2%} vs Yahoo exceeds {AGREEMENT:.0%}"
-        elif ib is not None:
-            used_ib = True   # no Yahoo series to check against: IBKR alone
-        days = sorted(set(ib.index if ib is not None else []) | set(yh.index if yh is not None else []))
-        packet = pd.DataFrame(index=pd.DatetimeIndex(days, name="Date"))
-        packet["ibkr_close"] = ib.reindex(packet.index) if ib is not None else np.nan
-        packet["yahoo_close"] = yh.reindex(packet.index) if yh is not None else np.nan
-        ib_ok = packet["ibkr_close"] if used_ib else packet["ibkr_close"] * np.nan
-        packet["combined_close"] = ib_ok.combine_first(packet["yahoo_close"])
-        packet["source"] = np.where(ib_ok.notna(), "ibkr",
-                                    np.where(packet["yahoo_close"].notna(), "yahoo", ""))
+        # The unit factor (1, 100, 1/100) that best matches IBKR to Yahoo's quote units, the
+        # 1% agreement check and the combined close (IBKR where it has a close and agrees,
+        # Yahoo for every other day) now live in portutils.ingestion.price_store.merge_closes
+        # (2026-12-08), shared with the date x ticker store so both apply the same rule.
+        # day_tolerance=None: the packets keep the 2026-12-07 rule exactly (median check only),
+        # so the personal portfolio's replay does not move; the shared store adds the day check.
+        packet, check = merge_closes(ib, yh, AGREEMENT, day_tolerance=None)
         packet.to_csv(PACKETS / f"{ticker}.csv")
-        entry.update(ibkr_used=used_ib, days_ibkr=int((packet.source == "ibkr").sum()),
-                     days_yahoo=int((packet.source == "yahoo").sum()),
-                     first=str(packet.index.min().date()) if len(packet) else None,
-                     last=str(packet.index.max().date()) if len(packet) else None)
+        entry.update(check)
         index[ticker] = entry
     summary = {"ibkr_pull": ib_dir.relative_to(ROOT).as_posix() if ib_dir else None,
                "yahoo_cache": y_dir.relative_to(ROOT).as_posix() if y_dir else None,

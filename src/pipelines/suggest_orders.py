@@ -119,29 +119,57 @@ def price_missing(app, acct, weights, cmap):
                     acct["marks"][sym] = last * rate
                 break
 
-def equity_rows(acct, weights, settings, reason, pending_ok=(), cmap=None):
+def equity_rows(acct, weights, settings, reason, pending_ok=(), cmap=None, skip_orders=()):
     # ============================================================================
-    # THE EQUITY SLEEVE: build_orders against the 95% targets. `pending_ok` names symbols
-    # whose working order is THIS book's own from today: they are sized as if not pending,
-    # so the once-a-day reconcile below can compare sizes instead of skipping blindly.
+    # THE EQUITY SLEEVE, one row per instrument with a target, a holding or a working order
+    # (plan 10-10, AC-4: rows that need no order are shown too).
+    # build_orders still supplies each instrument's identity, price and current holding;
+    # the SIZE now comes from rebalance_sessions.size_row, which counts the working orders
+    # at IBKR (all clients) as if filled at the latest price. So a second rebalance in a day
+    # trades only what is still missing, and the start weight shown is the weight once the
+    # working orders fill (AC-5). This replaces build_orders' "SKIP already working" guard,
+    # which refused any instrument with a working order outright.
+    # `skip_orders` are order ids about to be cancelled (Execute now): not counted as pending.
+    # `pending_ok` is kept for callers of the old signature; pending is now always counted.
     # ============================================================================
+    from portutils.console import rebalance_sessions as RS
     cmap = cmap or {}
-    pending = {s: d for s, d in acct["pending"].items() if s not in set(pending_ok)}
+    pending_qty = RS.pending_by_symbol(acct.get("working"), exclude_order_ids=skip_orders)
+    # pending={}: build_orders' own skip would zero these rows; size_row decides instead.
     orders = build_orders(acct["book"], acct["marks"], weights, acct["net_liq"], settings,
-                          detail=acct["detail"], pending=pending)
+                          detail=acct["detail"], pending={})
     rows = []
     for _, r in orders.iterrows():
         sym = r["symbol"]
         px = r.get("base_price")
-        units = int(r.get("units") or 0)
-        start_w = float(r.get("current_weight") or 0.0) if pd.notna(r.get("current_weight")) else 0.0
-        end_w = start_w + (units * px / acct["net_liq"] if px and np.isfinite(px) else 0.0)
+        px = float(px) if px is not None and pd.notna(px) else None
+        held = float(r.get("current_qty") or 0.0)
+        target_w = float(r.get("target_weight") or 0.0)
+        sized = RS.size_row(target_w, held, pending_qty.get(sym, 0.0), px, acct["net_liq"],
+                            in_target=sym in weights,
+                            min_turnover=settings.get("min_turnover_book", RS.MIN_TURNOVER),
+                            max_turnover=settings.get("max_turnover", RS.MAX_TURNOVER))
+        units, status = sized["units"], sized["status"]
+        # The notional ceiling still applies: refuse, never clip (rebalance_live's reasoning).
+        if units and px and abs(units * px) > settings["max_order_value"]:
+            status = (f"REJECT notional {abs(units * px):,.0f} > max_order_value "
+                      f"{settings['max_order_value']:,.0f}")
+            sized["end_note"] = "No order: its value is above the per-order ceiling."
+            units, sized["end_weight"] = 0, sized["start_weight"]
+        start_w = sized["start_weight"] if sized["start_weight"] is not None else 0.0
+        end_w = sized["end_weight"] if sized["end_weight"] is not None else start_w
         rows.append({
-            "id": f"{sym.lower()}-{'buy' if units > 0 else 'sell' if units < 0 else 'hold'}",
+            "id": RS.row_id(sym, "STK"),
             "symbol": sym, "instrument": sym, "sec_type": "STK", "multiplier": 1.0,
-            "units": units, "price": float(px) if px and np.isfinite(px) else 0.0,
-            "start_weight": start_w, "suggested_weight": float(r.get("target_weight") or 0.0),
-            "end_weight": end_w, "reason_short": reason, "status": r.get("status", ""),
+            "units": units, "price": px or 0.0,
+            "start_weight": start_w, "suggested_weight": target_w,
+            "end_weight": end_w, "reason_short": reason, "status": status,
+            # The panel's circled "!" pop-ups (AC-5, AC-6).
+            "held_weight": sized["held_weight"],
+            "pending_units": pending_qty.get(sym, 0.0),
+            "start_note": RS.start_note(sized["held_weight"], sized["start_weight"],
+                                        pending_qty.get(sym, 0.0), acct["pending"].get(sym, "")),
+            "end_note": sized["end_note"],
             # The listing's own currency: the account snapshot's for a held line, else the
             # contract map's (build_orders defaults an unheld line to USD for display only).
             "currency": (cmap.get(sym, {}).get("currency") if sym in cmap and pd.isna(r.get("conId"))
@@ -234,7 +262,11 @@ def hedge_rows(app, acct, book, today, reason, mine=None, resend=False):
 def _hedge_row(underlying, name, units, price_base, acct, reason, status, con_id=None,
                multiplier=100.0):
     value = units * price_base * multiplier
-    return {"id": f"{underlying.lower()}-put-{'buy' if units > 0 else 'sell' if units < 0 else 'hold'}",
+    # Row id: one per underlying's put, stable across refreshes (rebalance_sessions.row_id);
+    # a roll-out row is told apart by its own name, which carries the old expiry.
+    from portutils.console import rebalance_sessions as RS
+    roll = "-roll" if "(roll out)" in name else ""
+    return {"id": RS.row_id(underlying, "OPT") + roll,
             "symbol": underlying, "instrument": name, "sec_type": "OPT", "multiplier": multiplier,
             "units": units, "price": price_base, "start_weight": 0.0,
             "suggested_weight": value / acct["net_liq"] if units > 0 else 0.0,
@@ -261,7 +293,7 @@ def fire_time(row, specs, now_utc):
     return T.next_execution_time(venue, now_utc)
 
 
-def send(app, rows, acct, specs, log, tag, now=False, only=None):
+def send(app, rows, acct, specs, log, tag, now=False, only=None, ids=None):
     # ============================================================================
     # Submit every tradeable row; record each in the order log with its rationale and
     # activation time. Every order goes with NO good-after time (2026-12-07): a market order
@@ -270,6 +302,9 @@ def send(app, rows, acct, specs, log, tag, now=False, only=None):
     # so the re-sent order is not doubled.
     # `only` (plan 10-09): send just these symbols — the rows the user changed before
     # pressing "Execute now" — and leave every other order as scheduled.
+    # `ids` (plan 10-10): send just these ROW ids, the panel's ticked rows ("Send selected
+    # orders now") or the one row whose "Send now" was clicked. A row already sent in this
+    # session has status "SENT" and is never sent again, whatever is asked.
     # ============================================================================
     from portutils.ingestion import ibkr_requests as ib
     order_app = ib.OrderApp(app)
@@ -279,6 +314,8 @@ def send(app, rows, acct, specs, log, tag, now=False, only=None):
         if not row["units"] or not str(row["status"]).startswith(("OK", "CLOSE")):
             continue
         if only is not None and row["symbol"] not in only:
+            continue
+        if ids is not None and row["id"] not in ids:
             continue
         if now:
             for key, o in log.working().items():
@@ -302,7 +339,7 @@ def send(app, rows, acct, specs, log, tag, now=False, only=None):
             oid = order_app.submit_market_order(row["symbol"], action, abs(int(row["units"])),
                                                 good_after=ga, **spec)
         row.update(order_id=oid, fires_at=when.isoformat() if when else "at once / next open",
-                   sent_status="sent")
+                   sent_status="sent", sent_at=now_utc.isoformat(timespec="seconds"))
         sent.append(row)
     if not sent:
         return sent
@@ -317,7 +354,11 @@ def send(app, rows, acct, specs, log, tag, now=False, only=None):
         verdict = ack.loc[ack["orderId"] == row["order_id"]] if len(ack) else ack
         row["ack"] = (verdict["verdict"].iloc[0] if len(verdict) and "verdict" in verdict
                       else "unconfirmed")
+        # IBKR's own message for the order, in full (the State pop-up explains it, AC-7).
+        reason = (verdict["reason"].iloc[0] if len(verdict) and "reason" in verdict else None)
+        row["reason_ib"] = str(reason) if reason is not None and pd.notna(reason) else ""
         perm = perms.get(int(row["order_id"]))
+        row["perm_id"] = perm
         log.record_submission(perm or f"pending-{row['order_id']}-{now_utc:%Y%m%d}",
                               row["order_id"], CLIENT_ID, row["symbol"], row["sec_type"],
                               row.get("currency"), "BUY" if row["units"] > 0 else "SELL",
@@ -362,15 +403,31 @@ def reconcile_today(rows, log, tag, today):
 # ONE RUN
 # ----------------------------------------------------------------------------------------
 
-def run(do_send=False, now=False, targets=None, book_name=None, today=None, only=None):
+def run(do_send=False, now=False, targets=None, book_name=None, today=None, only=None,
+        session_id=None, new_session=False, send_ids=None, kind=None):
     # ============================================================================
-    # Everything above in order. Returns the suggestions payload (also written to
-    # data/outputs/live/suggested_<date>.json). Never raises for a closed TWS: the payload then
-    # carries status "not sent: TWS not connected" and no orders.
+    # Everything above in order, inside a REBALANCE SESSION (plan 10-10). Returns the session
+    # payload, saved to data/outputs/live/sessions/<id>.json and, as before, to
+    # suggested_<date>.json. Never raises for a closed TWS: the payload then carries status
+    # "not sent: TWS not connected".
+    #
+    # WHICH SESSION:
+    #   session_id   refresh that session in place (the panel's Refresh, or a send from it)
+    #   new_session  start a new one ("New rebalance"); earlier sessions are kept as they are
+    #   neither      the daily run: today's daily session if there is one, else a new one
+    # WHAT IS SENT (do_send):
+    #   send_ids     exactly these row ids (ticked rows, or one row's "Send now")
+    #   now          10-09's Execute now: cancel this book's working orders on `only` first
+    #   otherwise    every tradeable row not yet sent (the daily run)
+    # A row this session already sent is never sent again (rebalance_sessions.keep_sent), and
+    # every working order at IBKR counts towards the start weight, so nothing is doubled.
     # ============================================================================
+    from portutils.console import rebalance_sessions as RS
     from portutils.ingestion import ibkr_requests as ib
     name, book = load_book(book_name)
-    today = today or dt.datetime.now(LONDON).date()
+    london_now = dt.datetime.now(LONDON)
+    today = today or london_now.date()
+    old = _pick_session(session_id, new_session, today)
     # EDITS STICK FOR THE DAY (plan 10-09). Targets saved from the panel are written to
     # edits_<date>.json and reused by every later run that day (the 18:00 daily run, a
     # console restart), so the scheduled run never "corrects" an edit back to the pie and
@@ -380,18 +437,30 @@ def run(do_send=False, now=False, targets=None, book_name=None, today=None, only
         OUT_DIR.mkdir(parents=True, exist_ok=True)
         edits_path.write_text(json.dumps({"book": book_name or "", "targets": targets},
                                          indent=2) + "\n", encoding="utf-8")
-    elif edits_path.exists():
+    elif old is not None and old.get("targets"):
+        # A refreshed session keeps the targets it was made with.
+        targets = old["targets"] if old.get("edited") else None
+    if not targets and edits_path.exists():
         targets = json.loads(edits_path.read_text(encoding="utf-8")).get("targets") or None
     weights = dict(targets) if targets else T.target_weights(book)
     reasons = book.get("reasons") or {}
     settings = live_settings()
     settings["max_order_value"] = float(book.get("max_order_value", settings["max_order_value"]))
+    # The book's turnover guards (10-10): min_turnover_book so rebalance_live's own
+    # min_turnover (used by its CLI) is left as it is.
+    settings["min_turnover_book"] = float(book.get("min_turnover", RS.MIN_TURNOVER))
+    settings["max_turnover"] = float(book.get("max_turnover", RS.MAX_TURNOVER))
     cmap = contract_map()
     settings["contract_overrides"] = {**cmap, **(settings.get("contract_overrides") or {})}
-    payload = {"generated_at": dt.datetime.now(LONDON).isoformat(timespec="seconds"),
+    payload = {"id": old["id"] if old else RS.new_id(london_now.replace(tzinfo=None)),
+               "kind": (old or {}).get("kind") or kind or ("manual" if new_session else "daily"),
+               "created_at": (old or {}).get("created_at") or london_now.isoformat(timespec="seconds"),
+               "generated_at": london_now.isoformat(timespec="seconds"),
                "book": name, "targets": weights, "reserve": 1.0 - float(book.get("scale", 1.0)),
                "edited": bool(targets), "send_requested": bool(do_send),
-               "now": bool(now), "orders": [], "status": ""}
+               "now": bool(now), "orders": (old or {}).get("orders", []), "status": "",
+               "min_turnover": settings["min_turnover_book"],
+               "max_turnover": settings["max_turnover"]}
     if not _tws_reachable():
         payload["status"] = "not sent: TWS not connected"
         return _write(payload, today)
@@ -415,37 +484,94 @@ def run(do_send=False, now=False, targets=None, book_name=None, today=None, only
             settings["contract_overrides"] = {**cmap, **(settings.get("contract_overrides") or {})}
         acct = read_account(app, settings, weights, account, exclude_sec_types=("OPT",))
         price_missing(app, acct, weights, cmap)
-        mine_today = {o["metadata"].get("symbol") for o in log.sent_on(today, name)}
-        rows = equity_rows(acct, weights, settings, reasons.get("default", ""), mine_today,
-                           cmap=cmap)
+        # Execute now cancels this book's working orders on the rows it re-sends, so those
+        # orders must not also count as pending when the rows are sized.
+        replaced = ([int(o["metadata"]["order_id"]) for o in log.working().values()
+                     if o["metadata"].get("strategy_tag") == name
+                     and o["metadata"].get("order_id") is not None
+                     and (only is None or o["metadata"].get("symbol") in only)]
+                    if (do_send and now) else [])
+        rows = equity_rows(acct, weights, settings, reasons.get("default", ""), cmap=cmap,
+                           skip_orders=replaced)
         mine_puts = {o["metadata"].get("symbol"): o for o in log.sent_on(today, name)
                      if o["metadata"].get("sec_type") == "OPT"
                      and o["state"].get("status") not in ("Filled", "Gone", "Cancelled",
                                                            "ApiCancelled", "Inactive")}
         rows += hedge_rows(app, acct, book, today, reasons.get("hedge", ""), mine=mine_puts,
                            resend=now)
+        if old is not None:
+            # REFRESH: what this session already sent keeps its row (AC-1).
+            rows = RS.keep_sent(old.get("orders") or [], rows)
         payload.update(net_liq=acct["net_liq"], base_ccy=acct["base_ccy"])
         if do_send:
-            cancel = [] if now else reconcile_today(rows, log, name, today)
-            for oid in cancel:
-                ib.cancel_order(app, oid)
             specs = {**acct["overrides"], **ib.contract_specs_from_portfolio(acct["portfolio_df"])}
-            sent = send(app, rows, acct, specs, log, name, now=now, only=only)
-            payload["status"] = (f"sent {len(sent)} order(s)" + (" now" if now else
-                                 ", each at once or at its market's next open")
-                                 + (f"; replaced {len(cancel)}" if cancel else ""))
+            sent = send(app, rows, acct, specs, log, name, now=now, only=only,
+                        ids=set(send_ids) if send_ids is not None else None)
+            payload["status"] = (f"sent {len(sent)} order(s), each at once or at its market's "
+                                 f"next open")
             time.sleep(1.0)
         else:
-            payload["status"] = "suggested only (not sent)"
-        # Refresh the paper log and today's book snapshot with what TWS now reports.
+            payload["status"] = "refreshed (nothing sent)" if old is not None else \
+                "suggested only (not sent)"
+        # Refresh the paper log and today's book snapshot with what TWS now reports, then
+        # read each sent row's state from it (Working, Filled, Gone, ...).
         PL.save_log(log)
         PL.sync(app, fx_rates=acct["fx_rates"], base_ccy=acct["base_ccy"])
-        payload["orders"] = [_jsonable(r) for r in rows
-                             if r["units"] or str(r["status"]).startswith(("HOLD", "SKIP already", "SENT"))]
+        _update_states(rows, PL.load_log(account=account))
+        payload["orders"] = [_jsonable(r) for r in rows]
     finally:
         time.sleep(1.0)
         ib.disconnect_ib(app)
     return _write(payload, today)
+
+
+def _sessions_dir():
+    # Read at call time (not import time), so a test that moves OUT_DIR moves the sessions too.
+    return OUT_DIR / "sessions"
+
+
+def _pick_session(session_id, new_session, today):
+    # ============================================================================
+    # The session a run works on (see run's WHICH SESSION), or None for a new one. A legacy
+    # suggested_<date>.json named by id is read as a session (rebalance_sessions.from_payload).
+    # ============================================================================
+    from portutils.console import rebalance_sessions as RS
+    if new_session:
+        return None
+    if session_id:
+        s = RS.load(_sessions_dir(), session_id)
+        if s is None:
+            for item in RS.list_sessions(_sessions_dir(), OUT_DIR):
+                if item["id"] == session_id and item.get("legacy"):
+                    s = RS.from_payload(json.loads(pathlib.Path(item["legacy"]).read_text(
+                        encoding="utf-8")))
+        return s
+    # The daily run: today's latest daily session.
+    for item in RS.list_sessions(_sessions_dir(), OUT_DIR):
+        if item["id"].startswith(f"{today:%Y%m%d}") and item["kind"] == "daily":
+            return _pick_session(item["id"], False, today)
+    return None
+
+
+def _update_states(rows, log):
+    # ============================================================================
+    # EACH SENT ROW'S STATE FROM THE ORDER LOG (AC-7): by permId when the submission got one,
+    # else by this client's order id, latest submission first. `state` is the log's status
+    # (Sent, PreSubmitted, Submitted, Filled, Gone, ...); the panel shows and explains it.
+    # ============================================================================
+    by_perm = {str(k): o for k, o in log.orders.items()}
+    by_oid = {}
+    for o in sorted(log.orders.values(), key=lambda o: str(o["metadata"].get("submitted_at") or "")):
+        m = o["metadata"]
+        if m.get("order_id") is not None and m.get("client_id") in (CLIENT_ID, None):
+            by_oid[int(m["order_id"])] = o
+    for r in rows:
+        if not r.get("order_id"):
+            continue
+        o = by_perm.get(str(r.get("perm_id"))) if r.get("perm_id") else None
+        o = o or by_oid.get(int(r["order_id"]))
+        if o is not None:
+            r["state"] = o["state"].get("status") or r.get("state")
 
 
 def latest_suggestions() -> dict | None:
@@ -455,8 +581,23 @@ def latest_suggestions() -> dict | None:
 
 
 def _write(payload, today):
+    # The session file (plan 10-10), then, as before, suggested_<date>.json: the latest run of
+    # the day, which tools outside the console still read. It names its session, so the
+    # session list does not show the same run twice.
+    from portutils.console import rebalance_sessions as RS
+    if payload.get("id"):
+        RS.save(_sessions_dir(), payload)
+        payload["session_id"] = payload["id"]
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     path = OUT_DIR / f"suggested_{today:%Y%m%d}.json"
+    if path.exists():
+        # A run written before sessions existed is kept as a session of its own before the
+        # file is overwritten, so it stays in the panel's session menu.
+        prev = json.loads(path.read_text(encoding="utf-8"))
+        if not prev.get("session_id") and prev.get("id") != payload.get("id"):
+            legacy = RS.from_payload(prev, path.stem)
+            if RS.load(_sessions_dir(), legacy["id"]) is None:
+                RS.save(_sessions_dir(), legacy)
     path.write_text(json.dumps(payload, indent=2, default=str) + "\n", encoding="utf-8")
     # Repo-relative for the printout; absolute when the folder is elsewhere (tests).
     payload["path"] = str(path.relative_to(REPO)) if path.is_relative_to(REPO) else str(path)

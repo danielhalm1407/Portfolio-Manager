@@ -535,5 +535,57 @@ body:has(.console.popout) nav { display: none; }
 /* The "More ▾" menu: narrow, its sections stacked like the ⚙ panel's. */
 .more-pop { width: 250px; }
 .more-pop .seg { margin: 2px 0 4px; }
-/* "All" / "None" on the Portfolio overview row, a little apart from its label. */
-.wl-all { margin-left: 6px; }
+/* The select / deselect-all box on the Portfolio overview row, a little apart from its label. */
+.wl-all { margin-right: 6px; }
+
+/* ---- Plan 10-10: the rebalance workbench (suggested orders) ---- */
+/* The circled "!" at the top right of a Start wgt / End wgt / State cell. Built like the "+"
+   circle (.add-cmp-icon): a round border with the glyph DRAWN as SVG strokes (a bar and a dot),
+   centred, never a font character, which sits off-centre. Very small: 7px (user, 2026-12-07). */
+.tip-wrap { display: inline-flex; align-items: flex-start; gap: 1px; }
+.info-mark {
+    display: inline-block; width: 7px; height: 7px; margin-top: -2px; flex-shrink: 0;
+    border-radius: 50%; border: 0.8px solid #d29922; box-sizing: border-box;
+    background-repeat: no-repeat; background-position: center; background-size: 6px 6px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M6 2.6v4.4' stroke='%23d29922' stroke-width='1.6' stroke-linecap='round'/%3E%3Ccircle cx='6' cy='9.2' r='0.95' fill='%23d29922'/%3E%3C/svg%3E");
+}
+.has-tip { cursor: help; }
+.tip-wrap:hover .hover-card { display: block; }
+.tip-card { width: 300px; font-size: 11px; line-height: 1.4; color: var(--ink); text-align: left; }
+/* Tick boxes: a dark square with the accent tick when on, the console's marker style. */
+.tick-cell { width: 22px; text-align: center; }
+.osel label { margin: 0; cursor: pointer; }
+.osel input[type="checkbox"] {
+    appearance: none; -webkit-appearance: none; width: 13px; height: 13px; margin: 0;
+    border: 1px solid #59616c; border-radius: 3px; background: var(--panel); cursor: pointer;
+    vertical-align: middle; background-repeat: no-repeat; background-position: center;
+    background-size: 10px 10px;
+}
+.osel input[type="checkbox"]:hover { border-color: var(--accent); }
+.osel input[type="checkbox"]:checked {
+    border-color: var(--accent); background-color: #1f2a37;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 6.3l2 2 4-4.6' fill='none' stroke='%237eb8f7' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.tick-head { display: flex; gap: 2px; }
+/* Send now: a sent row's button fades, so what is left to send stands out. */
+.send-now { white-space: nowrap; }
+.send-now.sent, .send-now:disabled { opacity: 0.45; }
+/* A sent row is NOT dimmed (user, 2026-12-07): only its Send button fades (.send-now.sent). */
+/* The session menu (like the chart's view menu), opened under its button at the right. */
+.session-btn { margin-left: auto; }
+.session-pop { top: 64px; right: 14px; left: auto; width: 260px; max-height: 50vh; overflow: auto; z-index: 40; }
+.session-pop .menu-item { display: block; width: 100%; text-align: left; }
+/* The session menu and the hover cards are positioned against the orders panel itself. */
+.orders-panel { position: relative; }
+/* Column widths (10-10): the full names made Instrument take half the table and squeezed
+   Reason into a narrow column that wrapped every row to five lines. The name is cut with an
+   ellipsis (its tooltip holds it in full) and Reason keeps a readable width. */
+.orders-table td.sym { max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
+.orders-table td.reason { min-width: 220px; }
+.orders-table .tick-cell { width: 1%; padding: 2px 4px; }
+.orders-table td.state { max-width: 160px; overflow: visible; }
+/* The whole cell opens its card, not just the value and the "!" inside it. */
+.orders-table td.has-tip:hover .hover-card { display: block; }
+/* The suggested-orders toolbar a size down (user, 2026-12-07): Edit, Refresh, Send selected
+   orders now, New rebalance and the session menu. */
+.orders-actions .btn.nav-btn { font-size: 10.5px; padding: 2px 9px; }

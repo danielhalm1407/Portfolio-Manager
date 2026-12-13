@@ -137,14 +137,32 @@ def load_demo_suggestions():
 LIVE_DIR = ROOT / "data" / "outputs" / "live"
 
 
-def load_live_payload() -> dict | None:
-    """The newest daily suggestion run (suggest_orders.py), or None before the first one."""
+SESSIONS_DIR = LIVE_DIR / "sessions"
+
+
+def list_rebalance_sessions() -> list[dict]:
+    """Every rebalance session, newest first ({"id", "label", "kind"}), for the panel's session
+    menu (plan 10-10). Runs written before sessions existed are listed from their
+    suggested_<date>.json files."""
+    from portutils.console import rebalance_sessions as RS
+    return RS.list_sessions(SESSIONS_DIR, LIVE_DIR)
+
+
+def load_live_payload(session_id: str | None = None) -> dict | None:
+    """One rebalance session's payload (plan 10-10), the newest when `session_id` is None, or
+    None before the first run. A session and a legacy suggested_<date>.json share one shape."""
     import json
-    files = sorted(LIVE_DIR.glob("suggested_*.json"))
-    return json.loads(files[-1].read_text(encoding="utf-8")) if files else None
+    from portutils.console import rebalance_sessions as RS
+    for item in list_rebalance_sessions():
+        if session_id not in (None, item["id"]):
+            continue
+        if item.get("legacy"):
+            return RS.from_payload(json.loads(Path(item["legacy"]).read_text(encoding="utf-8")))
+        return RS.load(SESSIONS_DIR, item["id"])
+    return None
 
 
-def load_live_suggestions():
+def load_live_suggestions(session_id: str | None = None):
     """(rows, meta) for the suggested-orders panel (plan 10-08).
 
     Rows come from the newest daily run of the target book, with the reason text from
@@ -153,7 +171,7 @@ def load_live_suggestions():
     targets the editor starts from. Before the first run, the demo fixture is shown, with
     its demo badge, so an empty panel never looks like "nothing to do".
     """
-    payload = load_live_payload()
+    payload = load_live_payload(session_id)
     if not payload or not payload.get("orders"):
         meta = {"demo": True, "status": (payload or {}).get("status", "no daily run yet"),
                 "book": (payload or {}).get("book", ""), "generated_at": (payload or {}).get("generated_at", ""),
@@ -168,8 +186,12 @@ def load_live_suggestions():
         row.status = raw.get("status", "")
         row.fires_at = raw.get("fires_at") or ""
         row.ack = raw.get("ack") or ""
+        # The whole stored row (plan 10-10): the panel reads its row id, sent state, IBKR
+        # message and the start / end weight notes from it.
+        row.raw = raw
     meta = {k: payload.get(k) for k in ("book", "status", "generated_at", "targets", "reserve",
-                                         "edited", "net_liq", "base_ccy")}
+                                         "edited", "net_liq", "base_ccy", "id", "kind",
+                                         "min_turnover", "max_turnover")}
     if meta.get("reserve") is None:
         # Runs before the reserve was recorded: whatever the targets leave unallocated.
         meta["reserve"] = max(0.0, 1.0 - sum((meta.get("targets") or {}).values()))

@@ -22,6 +22,7 @@ python src/pipelines/<name>.py [--flags]
 | [`cancel_orders.py`](cancel_orders.py) | The undo. Cancel one order or everything on the account, across all client ids. | **cancels orders** | [cancel_orders.md](cancel_orders.md) |
 | [`log_positions.py`](log_positions.py) | Daily position snapshot — the only permanent fix for TWS's ~7-day history ceiling. | reads | [log_positions.md](log_positions.md) |
 | [`cache_prices.py`](cache_prices.py) | Caches a wide daily close-price panel to `data/processed/` for offline scenario work. | reads | — |
+| [`build_price_store.py`](build_price_store.py) | **The shared price store.** Every ticker the project uses, as far back as IBKR and Yahoo serve it, in one Date x ticker parquet per source (`ibkr_close`, `yahoo_close`, `combined_close`, `source`) under `data/processed/price_store/`. Merge rule shared with the price packets (`portutils.ingestion.price_store`). | reads | [shared-price-store.md](../../.claude/plans/shared-price-store.md) |
 | [`rebalance_study.py`](rebalance_study.py) | Rebalancing as the source of realised P&L — three books, one price panel. | offline | [research/rebalancing/rebalance_realisation.md](../../research/rebalancing/rebalance_realisation.md) |
 | [`drawdown_rotation_sim.py`](drawdown_rotation_sim.py) | Scenario: what happens to realised vs unrealised P&L if the hedge is cut on a drawdown. | offline | — |
 | [`scrape_commentary.py`](scrape_commentary.py) | Scrapes Reuters commentary into `data/raw/commentary/`. | web | — |

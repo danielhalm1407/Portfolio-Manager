@@ -17,6 +17,10 @@ books:
     rebalance: D
     scale: 0.95
     max_order_value: 150000
+    # Sizing guards (plan 10-10, starting values from the user, 2026-12-07): a weight change
+    # below min_turnover is not traded; one above max_turnover is capped to it and flagged.
+    min_turnover: 0.001
+    max_turnover: 0.10
     pie:
       5MVL: 0.09
       GGRG: 0.085

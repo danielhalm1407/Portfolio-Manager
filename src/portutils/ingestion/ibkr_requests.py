@@ -3372,7 +3372,61 @@ class OrderApp:
                 'IBApp is not connected — call app.start() before passing it to OrderApp.'
             )
         self.app = app
+        # Lift the order-id counter above every id already in use on the account
+        # before the first order goes out (see raise_order_id_floor for why).
+        self.raise_order_id_floor()
         print(f'OrderApp ready (account(s): {", ".join(app.managed_accounts) or "unknown"})')
+
+    def raise_order_id_floor(self):
+        # ============================================================================
+        # ORDER-ID FLOOR — never hand TWS an id it has already seen.
+        # Called once from __init__, i.e. once per connection that will place orders,
+        # before reserve_order_id() is first used. Blocks for the two snapshot
+        # requests below (normally well under a second each).
+        #
+        # Why: TWS rejects an order whose id it already holds with error 103
+        # ("Duplicate order id") and places nothing. The id is meant to come from
+        # the nextValidId callback, but measured 2026-12-07 on the paper account
+        # that value could not be trusted: a fresh client-152 connection was handed
+        # 3 while ids up to 66 were working, and a second session was handed 71
+        # moments after 71 had been used. Both orders were rejected. So the
+        # callback's value is treated as a lower bound, not the answer.
+        #
+        # How: the highest id visible anywhere on the account (working orders of
+        # EVERY client, plus today's executions of every client, which cover
+        # orders that filled and left the open-order book) + 1, if that is above
+        # what nextValidId gave. Ids only need to be unique and increasing, so
+        # skipping ahead is always safe; reusing one never is.
+        # A failed snapshot must not stop trading: it prints and keeps the
+        # callback's value, which is what every order used before this existed.
+        # ============================================================================
+        seen = []
+        try:
+            # All clients: an id used by another client id or session counts too.
+            oo = get_open_orders_data(self.app, all_clients=True)
+            if oo is not None and len(oo) and 'orderId' in oo.columns:
+                seen += [int(x) for x in oo['orderId'].dropna()]
+            # Filled orders are gone from the open-order book, so read them back
+            # from today's executions (reqExecutions answers for every client).
+            ex = get_executions_data(self.app, days_back=1)
+            if ex is not None and len(ex) and 'orderId' in ex.columns:
+                seen += [int(x) for x in ex['orderId'].dropna()]
+        except Exception as exc:  # never block an order on the safety check itself
+            print(f'OrderApp: order-id floor check failed ({exc}); using nextValidId as given')
+            return
+        # Orders entered by hand in TWS carry id 0 or a negative id: not ours to clash with.
+        seen = [x for x in seen if x > 0]
+        if not seen:
+            return
+        floor = max(seen) + 1
+        # Make sure nextValidId has arrived, so the comparison below is real.
+        current = self.app.reserve_order_id()
+        with self.app.lock:
+            # reserve_order_id() consumed `current`; put it back unless the floor is higher.
+            self.app.next_order_id = max(current, floor)
+        if floor > current:
+            print(f'OrderApp: nextValidId {current} is at or below ids already used on the '
+                  f'account (highest {floor - 1}); next order id raised to {floor}')
 
     def place_order(self, contract_obj, order):
         """Submit an order through the wrapped IBApp and return its order ID."""

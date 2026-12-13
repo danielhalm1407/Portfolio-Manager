@@ -135,7 +135,11 @@ window.dash_clientside.consoleSync = Object.assign({}, window.dash_clientside.co
     if (!marks) return window.dash_clientside.no_update;
     var tick = new Set(marks.tickers || []), theme = new Set(marks.themes || []);
     document.querySelectorAll("#watchlist .cmp-box[data-act]").forEach(function (b) {
-      var on = (b.getAttribute("data-act") === "cmpTheme" ? theme : tick).has(b.getAttribute("data-key"));
+      var act = b.getAttribute("data-act");
+      // The overview row's select / deselect-all box (2026-12-07): ticked while anything is
+      // on the chart at all.
+      var on = act === "allToggle" ? (tick.size > 0 || theme.size > 0)
+        : (act === "cmpTheme" ? theme : tick).has(b.getAttribute("data-key"));
       b.classList.toggle("on", on);
       b.classList.remove("pending");
       b.textContent = on ? "\u2713" : "+";

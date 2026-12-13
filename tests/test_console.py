@@ -432,7 +432,7 @@ def test_orders_panel_reads_the_live_run_and_editor_gates_on_100(monkeypatch):
                     "units": 6, "price": 8.0, "start_weight": 0.0, "suggested_weight": 0.0045,
                     "end_weight": 0.0045, "reason_short": "Own research", "sec_type": "OPT",
                     "multiplier": 100, "status": "OK"}]}
-    monkeypatch.setattr(console_data, "load_live_payload", lambda: payload)
+    monkeypatch.setattr(console_data, "load_live_payload", lambda session_id=None: payload)
     rows, meta = console_data.load_live_suggestions()
     assert [r.reason_short for r in rows] == ["'The Markets' podcast", "Own research"]
     assert meta["demo"] is False and rows[0].fires_at.startswith("2026-12-08")
@@ -446,6 +446,6 @@ def test_orders_panel_reads_the_live_run_and_editor_gates_on_100(monkeypatch):
 
 
 def test_orders_panel_falls_back_to_demo_before_the_first_run(monkeypatch):
-    monkeypatch.setattr(console_data, "load_live_payload", lambda: None)
+    monkeypatch.setattr(console_data, "load_live_payload", lambda session_id=None: None)
     rows, meta = console_data.load_live_suggestions()
     assert meta["demo"] is True and rows and all(r.demo for r in rows)
