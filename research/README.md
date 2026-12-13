@@ -18,10 +18,7 @@ target weights               config/asset_universe.yaml
 the execution stack                                 ← EXECUTION_STACK.md
 ```
 
-**Current state, stated plainly:** `themes/` holds one study, `hedge_sleeves.py`, but no theme
-briefs yet; `archive/` is empty, and `conviction/` has not been created yet. The pipeline that would fill them
-([`theme_scan.py`](../src/pipelines/theme_scan.py)) exists. This part of the project is scaffolded,
-not yet populated.
+**Current state, stated plainly:** `themes/` holds the study `hedge_sleeves.py` and, from 2026-12-13, a hand-written set of theme briefs under one hub, [`themes/current-view.md`](themes/current-view.md), built from podcast transcripts that [`ingest_podcasts.py`](../src/pipelines/ingest_podcasts.py) pulls into `data/raw/commentary/`. `archive/` is empty, and `conviction/` has not been created yet. The automated scorer ([`theme_scan.py`](../src/pipelines/theme_scan.py)) is still a stub.
 
 ## Format rules
 
