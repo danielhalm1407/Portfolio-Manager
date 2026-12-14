@@ -349,7 +349,9 @@ def select(_cells, _sums, _qb, _who, _btns, source_req, current):
         answers = _answers(cells, trig["row"])
         if not answers:
             return no_update
-        return {"row": trig["row"], "key": answers[0].cell_key, "tab": "summary"}
+        # A Bear / Base / Bull cell opens the same Summary focused on its implied returns.
+        focus = "returns" if trig.get("case") not in (None, "overall") else None
+        return {"row": trig["row"], "key": answers[0].cell_key, "tab": "summary", "focus": focus}
     # pcell: a commentator chip. A case-row value's key is its score cell's key plus "|bound".
     key = trig["key"]
     if key.rsplit("|", 1)[1] in ("low", "mid", "high"):
@@ -506,24 +508,25 @@ def render_table(expanded, filter_row, selected, _version, density):
         if not answers:
             return [html.Td(className="persp-sumcell persp-sumcell-first")]
         scores = [r.score for r in answers]
-        mean = sum(scores) / len(scores)
+        # MEDIAN, not mean (user, 2026-12-14): one loud outlier should not move the headline.
+        mid = statistics.median(scores)
         lo, hi = min(scores), max(scores)
-        # The range bar spans -100..+100; the filled part is min..max, the tick is the mean.
+        # The range bar spans -100..+100; the filled part is min..max, the tick is the median.
         left, width = (lo + 100) / 2, max((hi - lo) / 2, 1)
         overall = html.Td(className="persp-sumcell persp-sumcell-first", children=html.Div(
             id={"type": "psum", "row": row_id, "case": "overall"}, n_clicks=0, className="persp-sum", children=[
-                html.Div([_chip(mean, "persp-chip-inline"), html.Span(f"n={len(scores)}", className="persp-sum-n")],
+                html.Div([_chip(mid, "persp-chip-inline"), html.Span(f"med · n={len(scores)}", className="persp-sum-n")],
                          className="persp-sum-top"),
                 html.Div(className="persp-range", children=[
                     html.Div(className="persp-range-fill", style={"left": f"{left}%", "width": f"{width}%"}),
-                    html.Div(className="persp-range-mean", style={"left": f"{(mean + 100) / 2}%"}),
+                    html.Div(className="persp-range-mean", style={"left": f"{(mid + 100) / 2}%"}),
                 ]),
                 html.Div(f"{_fmt(lo)} to {_fmt(hi)}", className="persp-sum-sub"),
             ]))
         return [overall]
 
     def case_summary(sub_id, bound):
-        # Numeric sub-question summary: Avg and a min..max bar when every stated number shares a
+        # Numeric sub-question summary: median and a min..max bar when every stated number shares a
         # unit (e.g. "% equity return"); otherwise just how many experts put a number on it.
         vals = [(r, _case_value(r.outcome, bound)) for r in _answers(cells, sub_id)]
         vals = [(r, v) for r, v in vals if v is not None]
@@ -532,11 +535,11 @@ def render_table(expanded, filter_row, selected, _version, density):
         units = {r.outcome.get("unit", "") for r, _ in vals}
         nums = [v for _, v in vals]
         if len(units) == 1:
-            lo, hi, avg = min(nums), max(nums), sum(nums) / len(nums)
+            lo, hi, avg = min(nums), max(nums), statistics.median(nums)   # median, as in Overall
             span = (hi - lo) or 1
             unit = next(iter(units))
             body = [
-                html.Div([html.Span(f"Avg {_num(avg)}", className="persp-case-avg"),
+                html.Div([html.Span(f"Med {_num(avg)}", className="persp-case-avg"),
                           html.Span(f"n={len(nums)}", className="persp-sum-n")], className="persp-sum-top"),
                 html.Div(className="persp-range", children=[
                     html.Div(className="persp-range-fill persp-range-case", style={"left": "0%", "width": "100%"}),
@@ -846,7 +849,7 @@ def _return_chart(answers, a):
             html.Div(lines, className="qp-imp-list")]
 
 
-def _summary_tab(cells, row_id, answers):
+def _summary_tab(cells, row_id, answers, focus=None):
     # ============================================================================
     # THE QUESTION'S SUMMARY: confidence, approvals, a computed summary, the score
     # distribution, stated numbers, and the quote bank (one best quote per answer).
@@ -928,7 +931,8 @@ def _summary_tab(cells, row_id, answers):
               if len({r.doc_date for r in answers}) > 1 else []),
         ]),
         # Implied returns: secondary, folded away, because few experts give a number.
-        html.Details(className="qp-box qp-fold", children=[
+        # Open whenever there is a scale to show; a Bear / Base / Bull click also scrolls to it.
+        html.Details(className="qp-box qp-fold" + (" qp-focus" if focus == "returns" else ""), open=bool(a), children=[
             html.Summary(f"Implied returns · {n_numbers} number{'s' if n_numbers != 1 else ''} to anchor on"
                          if a else "Implied returns · needs two stated returns or targets", className="qp-box-title"),
             *(_return_chart(shown, a) if a else
@@ -1053,7 +1057,7 @@ def render_panel(selected, edit, _version):
     ])
     if not answers:
         return [head, html.Div("No answers to this question yet.", className="qp-muted")], "persp-panel persp-panel-open"
-    body = (_summary_tab(cells, selected["row"], answers) if selected.get("tab") == "summary"
+    body = (_summary_tab(cells, selected["row"], answers, selected.get("focus")) if selected.get("tab") == "summary"
             else _who_tab(cells, selected, answers, edit))
     return [head, _tabs(selected, answers, cells), *body], "persp-panel persp-panel-open"
 

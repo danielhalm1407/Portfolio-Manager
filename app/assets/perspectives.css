@@ -372,3 +372,17 @@
 .qp-imp-target { background: #3a2e12; color: #f0c674; }
 .qp-stated { flex-wrap: wrap; }
 .qp-stated .qp-implied { flex-basis: 100%; }
+
+/* ---- Resizable question column, commentator columns and header row (drag handles added by
+   perspectives.js; widths live in CSS variables on :root and persist in localStorage) ---- */
+.persp-table .persp-corner, .persp-table .persp-rowhead { width: var(--persp-rowhead-w, 250px);
+    min-width: var(--persp-rowhead-w, 250px); max-width: var(--persp-rowhead-w, 250px); overflow: hidden; text-overflow: ellipsis; }
+.persp-label { min-width: 0; }
+.persp-table .persp-colhead { width: var(--persp-col-w, 84px); min-width: var(--persp-col-w, 84px); max-width: var(--persp-col-w, 84px); }
+.persp-table .persp-group-row + tr th { height: var(--persp-head-h, auto); }
+.persp-grip-x { position: absolute; top: 0; right: -3px; width: 7px; height: 100%; cursor: col-resize; z-index: 5; }
+.persp-grip-y { position: absolute; left: 0; right: 0; bottom: -3px; height: 7px; cursor: row-resize; z-index: 5; }
+.persp-grip-x:hover, .persp-grip-x.dragging { background: rgba(47, 111, 222, .35); }
+.persp-grip-y:hover, .persp-grip-y.dragging { background: rgba(47, 111, 222, .35); }
+body.persp-resizing { user-select: none; cursor: col-resize; }
+.persp-sum { cursor: pointer; }

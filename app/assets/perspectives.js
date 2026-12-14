@@ -124,8 +124,62 @@
         if (ev.key === "Escape") document.querySelectorAll(".qp-pick.open").forEach(function (el) { el.classList.remove("open"); });
     });
 
+    // ============================================================================
+    // DRAG TO RESIZE (user, 2026-12-14): the question column, the commentator columns
+    // (all together) and the header row. Handles are re-added whenever Dash redraws the
+    // table; sizes are CSS variables on :root, so a redraw keeps them, and localStorage
+    // keeps them across visits.
+    // ============================================================================
+    var SIZE_KEY = "persp-sizes";
+    var sizes = {};
+    try { sizes = JSON.parse(localStorage.getItem(SIZE_KEY) || "{}"); } catch (e) { sizes = {}; }
+    function applySizes() {
+        Object.keys(sizes).forEach(function (k) { document.documentElement.style.setProperty(k, sizes[k] + "px"); });
+    }
+    applySizes();
+    function grip(th, cls, prop, axis, min, max) {
+        // One handle per header cell; dragging sets `prop` from the cell's starting size.
+        if (!th || th.querySelector("." + cls)) return;
+        var g = document.createElement("span");
+        g.className = cls;
+        g.title = "Drag to resize";
+        g.addEventListener("mousedown", function (ev) {
+            ev.preventDefault(); ev.stopPropagation();
+            var start = axis === "x" ? ev.clientX : ev.clientY;
+            var base = axis === "x" ? th.getBoundingClientRect().width : th.getBoundingClientRect().height;
+            g.classList.add("dragging"); document.body.classList.add("persp-resizing");
+            function move(e) {
+                var v = Math.max(min, Math.min(max, base + ((axis === "x" ? e.clientX : e.clientY) - start)));
+                sizes[prop] = Math.round(v); document.documentElement.style.setProperty(prop, sizes[prop] + "px");
+            }
+            function up() {
+                g.classList.remove("dragging"); document.body.classList.remove("persp-resizing");
+                document.removeEventListener("mousemove", move); document.removeEventListener("mouseup", up);
+                try { localStorage.setItem(SIZE_KEY, JSON.stringify(sizes)); } catch (e) {}
+            }
+            document.addEventListener("mousemove", move); document.addEventListener("mouseup", up);
+        });
+        // A double-click puts that size back to the default.
+        g.addEventListener("dblclick", function (ev) {
+            ev.stopPropagation(); delete sizes[prop]; document.documentElement.style.removeProperty(prop);
+            try { localStorage.setItem(SIZE_KEY, JSON.stringify(sizes)); } catch (e) {}
+        });
+        th.appendChild(g);
+    }
+    function addGrips() {
+        var head = document.querySelector(".persp-table .persp-group-row + tr");
+        if (!head) return;
+        grip(head.querySelector(".persp-corner"), "persp-grip-x", "--persp-rowhead-w", "x", 120, 600);
+        head.querySelectorAll(".persp-colhead").forEach(function (th) { grip(th, "persp-grip-x", "--persp-col-w", "x", 56, 260); });
+        grip(head.querySelector(".persp-corner"), "persp-grip-y", "--persp-head-h", "y", 40, 220);
+    }
+
     // Scroll a newly drawn source passage into view, once per drawing.
     new MutationObserver(function () {
+        addGrips();
+        // A Bear / Base / Bull summary click opens the sidebar focused on implied returns.
+        var f = document.querySelector(".qp-focus:not([data-scrolled])");
+        if (f) { f.setAttribute("data-scrolled", "1"); setTimeout(function () { f.scrollIntoView({ block: "start", behavior: "smooth" }); }, 150); }
         var el = document.querySelector(".src-target:not([data-scrolled])");
         if (el) {
             el.setAttribute("data-scrolled", "1");

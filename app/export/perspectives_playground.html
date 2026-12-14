@@ -20,6 +20,7 @@
   :root {
     --navy: #0f2241; --navy-2: #16305a; --navy-3: #1f3d6e; --ink: #1f2328; --muted: #6b7280;
     --line: #c9ced6; --line-soft: #e5e8ed; --blue: #2f6fde; --side-w: 440px; --drawer-w: 520px;
+    --rowhead-w: 270px; --col-w: 118px; --head-h: 64px;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   }
   * { box-sizing: border-box; }
@@ -53,12 +54,20 @@
   .grid th, .grid td { border-right: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft); padding: 0; }
   .grid thead th { position: sticky; background: #fff; z-index: 5; font-weight: 600; }
   .grid thead tr.g th { top: 0; height: 26px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; text-align: left; padding: 0 10px; }
-  .grid thead tr.h th { top: 26px; height: 64px; vertical-align: bottom; text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
-  .grid .rowhead { position: sticky; left: 0; z-index: 4; background: #fff; min-width: 270px; max-width: 270px; text-align: left; padding: 6px 10px; font-weight: 500; }
+  .grid thead tr.h th { top: 26px; height: var(--head-h); vertical-align: bottom; text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  .grid .rowhead { position: sticky; left: 0; z-index: 4; background: #fff; width: var(--rowhead-w); min-width: var(--rowhead-w); max-width: var(--rowhead-w); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; padding: 6px 10px; font-weight: 500; }
   .grid thead .rowhead { z-index: 6; }
-  .grid .sumcell { position: sticky; left: 270px; z-index: 3; background: #fbfcfe; min-width: 150px; max-width: 150px; padding: 6px 8px; border-right: 1px solid var(--line); }
+  .grid .sumcell { position: sticky; left: var(--rowhead-w); cursor: pointer; z-index: 3; background: #fbfcfe; min-width: 150px; max-width: 150px; padding: 6px 8px; border-right: 1px solid var(--line); }
   .grid thead .sumcell { z-index: 6; }
-  .colhead { width: 118px; min-width: 118px; max-width: 118px; }
+  .colhead { width: var(--col-w); min-width: var(--col-w); max-width: var(--col-w); overflow: hidden; }
+  .grid td.cell { width: var(--col-w); min-width: var(--col-w); max-width: var(--col-w); }
+  .grid .sumcell:hover { background: #eef3fd; }
+  /* Drag handles: right edge of a header cell (width), bottom of the corner (header height). */
+  .grip-x { position: absolute; top: 0; right: -3px; width: 7px; height: 100%; cursor: col-resize; z-index: 8; }
+  .grip-y { position: absolute; left: 0; right: 0; bottom: -3px; height: 7px; cursor: row-resize; z-index: 8; }
+  .grip-x:hover, .grip-y:hover, .grip-x.on, .grip-y.on { background: rgba(47,111,222,.35); }
+  body.resizing { user-select: none; }
+  .icon { width: 14px; height: 14px; vertical-align: -2px; }
   .colhead .who { font-weight: 600; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .colhead .meta { font-weight: 400; color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .colhead.sel { background: #eef3fd; }
@@ -130,7 +139,9 @@
   .ans .nm { font-weight: 600; font-size: 12px; } .ans .sm { color: #444; font-size: 12px; }
   .src { border: 1px solid var(--line-soft); border-radius: 10px; padding: 8px 10px; margin-top: 8px; }
   .src .hd { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
-  .src .hd .eye { margin-left: auto; border: 0; background: #eef3fd; color: var(--blue); border-radius: 6px; padding: 2px 8px; }
+  .src .hd .eye { margin-left: auto; border: 1px solid #d6e2fb; background: #f4f8ff; color: var(--blue); border-radius: 14px;
+                   width: 28px; height: 24px; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+  .src .hd .eye:hover { background: var(--blue); color: #fff; border-color: var(--blue); }
   .src .tx { font-size: 12px; line-height: 1.45; max-height: 150px; overflow: auto; }
   mark { background: #fff1a8; padding: 0 1px; }
   .slider { width: 100%; }
@@ -358,6 +369,9 @@ function quoteOnly(r) {
   const pid = r.best_passage_id || (r.passage_ids || [])[0]; const p = PASS[pid]; if (!p) return "";
   const sp = (r.quote_spans || {})[pid]; return sp ? p.text.slice(sp[0], sp[1]) : p.text.slice(0, 220) + (p.text.length > 220 ? "…" : "");
 }
+// Line icons (stroke = currentColor), so buttons carry an icon rather than an emoji.
+const EYE = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const GEAR = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
 function info(name) { return P.commentators[name] || {}; }
 function impliedText(imp) {
   // Port of targets.implied_text: "KOSPI 5,064 at call, 5,064 now: +97% (+97%) to target · ..."
@@ -400,34 +414,36 @@ function columns(C) {
   }
   return list;
 }
-function summaryCell(vals) {
+function summaryCell(vals, rowId) {
+  // Overall: the MEDIAN (user, 2026-12-14), n, and a min..max bar with the median ticked.
+  // Clicking it opens the question's Summary in the sidebar.
   if (!vals.length) return '<td class="sumcell"><span class="sum-sub">—</span></td>';
-  const avg = vals.reduce((x, y) => x + y, 0) / vals.length, lo = Math.min(...vals), hi = Math.max(...vals);
+  const avg = median(vals), lo = Math.min(...vals), hi = Math.max(...vals);
   const [bg] = scoreColour(avg);
   const L = v => (v + 100) / 2;
-  return `<td class="sumcell"><div class="sum-top"><span class="chip roll" style="background:${bg};color:${scoreColour(avg)[1]}">${avg > 0 ? "+" : ""}${Math.round(avg)}</span><span class="sum-n">n=${vals.length}</span></div>
+  return `<td class="sumcell" data-sum="${rowId}" title="Open the distribution"><div class="sum-top"><span class="chip roll" style="background:${bg};color:${scoreColour(avg)[1]}">${avg > 0 ? "+" : ""}${Math.round(avg)}</span><span class="sum-n">med · n=${vals.length}</span></div>
     <div class="range"><div class="fill" style="left:${L(lo)}%;width:${Math.max(L(hi) - L(lo), 1)}%;background:linear-gradient(90deg,${scoreColour(lo)[0]},${scoreColour(hi)[0]})"></div><div class="mean" style="left:${L(avg)}%"></div></div></td>`;
 }
-function caseSummary(ans, bound) {
+function caseSummary(ans, bound, subId) {
   const vals = ans.map(r => [r, (r.outcome || {})[bound]]).filter(([, v]) => v != null);
-  if (!vals.length) return '<td class="sumcell"><span class="sum-sub">—</span></td>';
+  if (!vals.length) return `<td class="sumcell" data-sum="${subId}" data-focus="returns"><span class="sum-sub">—</span></td>`;
   const units = new Set(vals.map(([r]) => r.outcome.unit || "")), nums = vals.map(([, v]) => v);
   if (units.size === 1) {
-    const lo = Math.min(...nums), hi = Math.max(...nums), avg = nums.reduce((x, y) => x + y, 0) / nums.length, span = (hi - lo) || 1;
+    const lo = Math.min(...nums), hi = Math.max(...nums), avg = median(nums), span = (hi - lo) || 1;
     const u = [...units][0];
-    return `<td class="sumcell"><div class="sum-top"><span class="sum-avg">Avg ${num(avg)}</span><span class="sum-n">n=${nums.length}</span></div>
+    return `<td class="sumcell" data-sum="${subId}" data-focus="returns"><div class="sum-top"><span class="sum-avg">Med ${num(avg)}</span><span class="sum-n">n=${nums.length}</span></div>
       <div class="range"><div class="fill" style="left:0;width:100%;background:#bcd3fb"></div><div class="mean" style="left:${100 * (avg - lo) / span}%"></div></div>
       <div class="sum-sub" title="${esc(u)}">${num(lo)}–${num(hi)} · ${esc(u)}</div></td>`;
   }
-  return `<td class="sumcell"><div class="sum-avg">n=${nums.length} stated</div><div class="sum-sub" title="${esc([...units].join(" | "))}">mixed units</div></td>`;
+  return `<td class="sumcell" data-sum="${subId}" data-focus="returns"><div class="sum-avg">n=${nums.length} stated</div><div class="sum-sub" title="${esc([...units].join(" | "))}">mixed units</div></td>`;
 }
 function renderGrid() {
   const C = cells(), cols = columns(C);
   const sel = S.sel || {};
   let h = `<thead><tr class="g"><th class="rowhead"></th><th class="sumcell">Summary</th><th colspan="${cols.length || 1}">Commentators</th></tr>
-    <tr class="h"><th class="rowhead">Question</th><th class="sumcell">Overall</th>`;
+    <tr class="h"><th class="rowhead" id="corner">Question<span class="grip-x" data-size="--rowhead-w" title="Drag to resize; double-click to reset"></span><span class="grip-y" data-size="--head-h" title="Drag to resize the header; double-click to reset"></span></th><th class="sumcell">Overall</th>`;
   cols.forEach(c => { const i = info(c.name);
-    h += `<th class="colhead ${sel.key === c.key ? "sel" : ""}" title="${esc(c.title)}"><div class="who">${esc(c.name)}</div><div class="meta">${esc(i.role || c.house || "")}</div><div class="meta">${fmtDate(c.date)} · ${esc(c.source)}</div></th>`; });
+    h += `<th class="colhead ${sel.key === c.key ? "sel" : ""}" title="${esc(c.title)}"><div class="who">${esc(c.name)}</div><div class="meta">${esc(i.role || c.house || "")}</div><div class="meta">${fmtDate(c.date)} · ${esc(c.source)}</div><span class="grip-x" data-size="--col-w" title="Drag to resize; double-click to reset"></span></th>`; });
   h += "</tr></thead><tbody>";
   P.themes.forEach(t => {
     const subIds = t.sub_themes.map(s => s.id);
@@ -435,19 +451,19 @@ function renderGrid() {
     // Theme row: each commentator's rollup is the mean of the sub-themes they answered.
     const rolls = cols.map(c => { const v = subIds.map(s => C[`${c.key}|${s}`]).filter(r => r && (!S.approvedOnly || approved(r))).map(r => r.score); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : null; });
     const allVals = subIds.flatMap(s => answersFor(C, s).map(r => r.score));
-    h += `<tr class="theme"><th class="rowhead"><span class="tog" data-tog="${t.id}">${open ? "▾" : "▸"}</span><span class="rname" data-q="${t.id}">${esc(t.name)}</span><span class="filterbtn" data-filter="${t.id}">filter</span></th>${summaryCell(allVals)}`;
+    h += `<tr class="theme"><th class="rowhead"><span class="tog" data-tog="${t.id}">${open ? "▾" : "▸"}</span><span class="rname" data-q="${t.id}">${esc(t.name)}</span><span class="filterbtn" data-filter="${t.id}">filter</span></th>${summaryCell(allVals, t.id)}`;
     rolls.forEach(v => { h += `<td class="cell">${v == null ? "" : chipHTML({ score: v }, "roll")}</td>`; });
     h += "</tr>";
     if (!open) return;
     t.sub_themes.forEach(s => {
       const ans = answersFor(C, s.id), caseOpen = S.cases.has(s.id);
-      h += `<tr class="sub"><th class="rowhead"><span class="rname" data-q="${s.id}">${esc(s.name)}</span><span class="casebtn ${caseOpen ? "on" : ""}" data-case="${s.id}">B/B/B ${caseOpen ? "▴" : "▾"}</span><span class="filterbtn" data-filter="${s.id}">filter</span></th>${summaryCell(ans.map(r => r.score))}`;
+      h += `<tr class="sub"><th class="rowhead"><span class="rname" data-q="${s.id}">${esc(s.name)}</span><span class="casebtn ${caseOpen ? "on" : ""}" data-case="${s.id}">B/B/B ${caseOpen ? "▴" : "▾"}</span><span class="filterbtn" data-filter="${s.id}">filter</span></th>${summaryCell(ans.map(r => r.score), s.id)}`;
       cols.forEach(c => { const r = C[`${c.key}|${s.id}`]; const show = r && (!S.approvedOnly || approved(r));
         h += `<td class="cell ${sel.row === s.id && sel.key === c.key ? "sel" : ""}" ${show ? `data-cell="${esc(cellKey(r))}"` : ""}>${show ? chipHTML(r) : ""}</td>`; });
       h += "</tr>";
       if (!caseOpen) return;
       [["Bear case", "low"], ["Base case", "mid"], ["Bull case", "high"]].forEach(([label, bound]) => {
-        h += `<tr class="case"><th class="rowhead">${label}</th>${caseSummary(ans, bound)}`;
+        h += `<tr class="case"><th class="rowhead">${label}</th>${caseSummary(ans, bound, s.id)}`;
         cols.forEach(c => { const r = C[`${c.key}|${s.id}`]; const v = r && (r.outcome || {})[bound];
           h += `<td class="cell">${v != null ? `<span class="casechip" title="${esc(r.outcome.unit || "")}">${num(v)}${(r.outcome.unit || "").startsWith("%") ? "%" : ""}</span>` : ""}</td>`; });
         h += "</tr>";
@@ -556,6 +572,8 @@ function renderSide() {
             `<div class="it" data-pick="${esc(cellKey(r))}">${chipHTML(r)}<span class="nm">${esc(r.commentator)}<div class="sm">${esc(SUBS[r.sub_theme_id].name)} · ${fmtDate(r.doc_date)} · ${esc(r.source_label)}</div></span></div>`).join("") || '<div class="muted" style="padding:8px">No answers</div>'}</div></div>`;
   if (S.sel.tab === "summary" || !cur) h += summaryTab(ans); else h += whoTab(cur);
   side.innerHTML = h;
+  // A Bear / Base / Bull summary click lands on the implied-returns section.
+  if (S.sel.focus === "returns") { const f = side.querySelector("details.focus"); if (f) f.scrollIntoView({ block: "start" }); S.sel.focus = null; }
 }
 function summaryTab(ans) {
   if (!ans.length) return '<div class="card">No answers on this question yet.</div>';
@@ -569,13 +587,18 @@ function summaryTab(ans) {
       <span>Spread</span><b>${Math.round(st.sd)} · ${st.agreement}</b><span>Bull / neutral / bear</span><b class="wide">${pc(st.bull)} / ${pc(st.neutral)} / ${pc(st.bear)}</b></div>
     ${scoreChart(ans)}<div class="muted" style="font-size:11px">Bars: answers per 20 points (hatched = proposed, not yet approved). Line: KDE weighted by confidence (high 1, medium 0.7, low 0.4). Ticks: one per answer.</div>
     ${new Set(ans.map(r => r.doc_date)).size > 1 ? `<div class="subt">Over time</div>${timelineChart(ans)}<div class="muted" style="font-size:11px">Dots: each answer at its call date. Line: running mean.</div>` : ""}</div>`;
-  if (SUBS[S.sel.row]) {
-    // Secondary and folded: few experts give a return or a target.
-    const a = anchors(ans), nNum = a ? ans.filter(r => impute(r, a)[3] !== "imputed").length : 0;
-    h += `<details class="card fold"><summary><h4>${a ? `Implied returns · ${nNum} number${nNum === 1 ? "" : "s"} to anchor on` : "Implied returns · needs two stated returns or targets"}</h4></summary>${a
-      ? `<div class="chart">${returnChart(ans, a)}</div><div class="muted" style="font-size:11px;margin-top:6px">Bear ${num(a.bear)}% · Base ${num(a.base)}% · Bull ${num(a.bull)}% from stated returns and level targets (per year, from today's level). Other answers mapped quantile-wise: −100 → 10th pct (bear), 0 → base, +100 → 90th pct (bull), width by confidence.</div>`
+  // Implied returns: open whenever a question has a return scale. A theme row shows one
+  // section per sub-question (returns only compare within one exposure).
+  const subIds = SUBS[S.sel.row] ? [S.sel.row] : (P.themes.find(t => t.id === S.sel.row) || { sub_themes: [] }).sub_themes.map(x => x.id);
+  subIds.forEach(sid => {
+    const sa = ans.filter(r => r.sub_theme_id === sid); if (!sa.length) return;
+    const a = anchors(sa), nNum = a ? sa.filter(r => impute(r, a)[3] !== "imputed").length : 0;
+    if (!a && subIds.length > 1) return;
+    const title = (subIds.length > 1 ? esc(SUBS[sid].name) + " · " : "") + (a ? `Implied returns · ${nNum} number${nNum === 1 ? "" : "s"} to anchor on` : "Implied returns · needs two stated returns or targets");
+    h += `<details class="card fold ${S.sel.focus === "returns" ? "focus" : ""}" ${a ? "open" : ""}><summary><h4>${title}</h4></summary>${a
+      ? `<div class="chart">${returnChart(sa, a)}</div><div class="muted" style="font-size:11px;margin-top:6px">Bear ${num(a.bear)}% · Base ${num(a.base)}% · Bull ${num(a.bull)}% from stated returns and level targets (per year, from today's level). Other answers mapped quantile-wise: −100 → 10th pct (bear), 0 → base, +100 → 90th pct (bull), width by confidence.</div>`
       : `<span class="muted">A question gets a return scale once two answers give a return or a level target (converted from the level on the call date).</span>`}</details>`;
-  }
+  });
   const stated = ans.filter(r => r.outcome && Object.keys(r.outcome).some(k => k !== "unit"));
   if (stated.length) h += `<div class="card"><h4>Stated numbers</h4>${stated.map(r => { const o = r.outcome;
     return `<div class="ans" data-pick="${esc(cellKey(r))}"><span class="nm" style="min-width:120px">${esc(r.commentator)}</span><span class="sm">${["low", "mid", "high"].filter(k => o[k] != null).map(k => `${k} ${num(o[k])}`).join(" · ")} <span class="muted">${esc(o.unit || "")}</span>${o.implied ? `<div class="implied">${esc(impliedText(o.implied))}</div>` : ""}</span></div>`; }).join("")}</div>`;
@@ -599,11 +622,11 @@ function whoTab(r) {
   if (Object.keys(o).length) h += `<div class="card"><h4>Stated number</h4><div>${["low", "mid", "high"].filter(k => o[k] != null).map(k => `${k} ${num(o[k])}`).join(" · ")} <span class="muted">${esc(o.unit || "")}</span></div>${o.implied ? `<div class="implied">${esc(impliedText(o.implied))}</div>` : ""}</div>`;
   h += `<div class="card"><h4>Justification</h4><div>${esc(r.summary)}</div></div>`;
   const pids = r.passage_ids || [];
-  h += `<div class="card"><h4>Used ${pids.length} source${pids.length === 1 ? "" : "s"}<span class="r"><button class="btn" id="gearBtn">${editing ? "Done" : "⚙ Edit sources"}</button></span></h4>
+  h += `<div class="card"><h4>Used ${pids.length} source${pids.length === 1 ? "" : "s"}<span class="r"><button class="btn" id="gearBtn">${editing ? "Done" : GEAR + " Edit sources"}</button></span></h4>
     ${editing ? '<div class="muted" style="font-size:11px">Untick to drop a source. Open the call (eye) and use “+ Add” on any passage to add it.</div>' : ""}
     ${pids.map(pid => { const p = PASS[pid] || {};
       return `<div class="src"><div class="hd">${editing ? `<input type="checkbox" checked data-drop="${esc(pid)}">` : ""}<b>${esc(speakerMap(r.doc_id, cells())[p.speaker] || p.speaker || r.commentator)}</b>${pid === r.best_passage_id ? " · best quote" : ""}
-        <button class="eye" data-view="${esc(pid)}">👁 View source</button></div><div class="tx">${quoteHTML(pid, (r.quote_spans || {})[pid])}</div></div>`; }).join("")}</div>`;
+        <button class="eye" data-view="${esc(pid)}" title="View source">${EYE}</button></div><div class="tx">${quoteHTML(pid, (r.quote_spans || {})[pid])}</div></div>`; }).join("")}</div>`;
   return h;
 }
 
@@ -660,11 +683,13 @@ function renderAll() { renderGrid(); renderSide(); renderDrawer(); if (document.
 // ============================================================================
 const C_ = () => cells();
 document.getElementById("grid").addEventListener("click", e => {
-  const t = e.target.closest("[data-tog],[data-case],[data-filter],[data-q],[data-cell]"); if (!t) return;
+  if (e.target.closest(".grip-x,.grip-y")) return;
+  const t = e.target.closest("[data-tog],[data-case],[data-filter],[data-q],[data-cell],[data-sum]"); if (!t) return;
   if (t.dataset.tog) { S.expanded.has(t.dataset.tog) ? S.expanded.delete(t.dataset.tog) : S.expanded.add(t.dataset.tog); }
   else if (t.dataset.case) { S.cases.has(t.dataset.case) ? S.cases.delete(t.dataset.case) : S.cases.add(t.dataset.case); }
   else if (t.dataset.filter) { S.filter = S.filter === t.dataset.filter ? null : t.dataset.filter; }
   else if (t.dataset.q) { S.sel = { row: t.dataset.q, tab: "summary" }; S.pickOpen = false; }
+  else if (t.dataset.sum) { S.sel = { row: t.dataset.sum, tab: "summary", focus: t.dataset.focus || null }; S.pickOpen = false; }
   else if (t.dataset.cell) { const r = C_()[t.dataset.cell]; S.sel = { row: r.sub_theme_id, key: colKey(r), tab: "who" }; S.pickOpen = false; }
   renderAll();
 });
@@ -740,6 +765,32 @@ document.getElementById("exportBtn").onclick = () => { document.getElementById("
 document.getElementById("closeModal").onclick = () => document.getElementById("modal").classList.remove("open");
 document.getElementById("dlBtn").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([exportRows() + "\n"], { type: "application/json" })); a.download = "perspectives_edits.jsonl"; a.click(); };
 document.addEventListener("keydown", e => { if (e.key === "Escape") { S.pickOpen = false; document.getElementById("modal").classList.remove("open"); renderSide(); } });
+
+// ============================================================================
+// DRAG TO RESIZE: question column, commentator columns (together), header row.
+// Sizes are CSS variables, so every redraw keeps them; saved like the edits.
+// ============================================================================
+const SIZE_KEY = "persp-playground-sizes-v1";
+let SIZES = {}; try { SIZES = JSON.parse((store && store.getItem(SIZE_KEY)) || "{}"); } catch (e) { SIZES = {}; }
+Object.entries(SIZES).forEach(([k, v]) => document.documentElement.style.setProperty(k, v + "px"));
+const LIMITS = { "--rowhead-w": [120, 600], "--col-w": [56, 280], "--head-h": [40, 220] };
+document.getElementById("grid").addEventListener("mousedown", e => {
+  const g = e.target.closest(".grip-x,.grip-y"); if (!g) return;
+  e.preventDefault(); e.stopPropagation();
+  const prop = g.dataset.size, th = g.parentElement, isX = g.classList.contains("grip-x");
+  const start = isX ? e.clientX : e.clientY, base = isX ? th.getBoundingClientRect().width : th.getBoundingClientRect().height;
+  g.classList.add("on"); document.body.classList.add("resizing");
+  const move = ev => { const [lo, hi] = LIMITS[prop]; SIZES[prop] = Math.round(Math.max(lo, Math.min(hi, base + (isX ? ev.clientX : ev.clientY) - start)));
+    document.documentElement.style.setProperty(prop, SIZES[prop] + "px"); };
+  const up = () => { g.classList.remove("on"); document.body.classList.remove("resizing");
+    document.removeEventListener("mousemove", move); document.removeEventListener("mouseup", up);
+    if (store) store.setItem(SIZE_KEY, JSON.stringify(SIZES)); };
+  document.addEventListener("mousemove", move); document.addEventListener("mouseup", up);
+});
+document.getElementById("grid").addEventListener("dblclick", e => {
+  const g = e.target.closest(".grip-x,.grip-y"); if (!g) return;
+  delete SIZES[g.dataset.size]; document.documentElement.style.removeProperty(g.dataset.size); if (store) store.setItem(SIZE_KEY, JSON.stringify(SIZES));
+});
 
 renderAll();
 </script>

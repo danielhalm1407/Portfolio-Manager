@@ -120,6 +120,10 @@ One call, full page, navy like the call view.
 
 **Opened from:** a call title or ↗ on the Calls page, an expert's ↗ (adds `who=`), **View call ↗** in the sidebar (adds `who=`), and **View call ↗** in the call view (adds `who=` and `p=`).
 
+## Grid controls (2026-12-14)
+
+Drag the right edge of the "Question" header to narrow or widen the question column, the right edge of any commentator header to resize all commentator columns, and the bottom edge of the "Question" header to change the header row's height. A double-click on a handle resets it. Sizes persist in the browser. The Overall column shows the MEDIAN score with n and a min..max bar; a Bear / Base / Bull summary shows the median of the stated numbers. Clicking any Overall or case summary cell opens the question's Summary; a case cell lands on its implied returns, which are open whenever a return scale exists.
+
 ## Score distribution and level targets (2026-12-14)
 
 Most experts give no return number, so the Summary tab leads with the score distribution: mean, confidence-weighted mean, median, spread (sd under 25 reads "consensus", under 50 "split", else "polarised"), the bull / neutral / bear shares (±20 neutral band), a histogram with approved answers solid and proposed ones hatched, a KDE and a rug tick per answer, then scores over time with a running mean. Implied returns sit below, folded.
