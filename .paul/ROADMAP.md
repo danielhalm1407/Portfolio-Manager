@@ -256,8 +256,10 @@ the user.
 - [x] 17-09: Grid usability — drag-resize (pointer events, works on iPad), sort and filter on
   every row, median summaries, who-is-in-each-bar, converted targets shown as returns on the
   Bear / Base / Bull rows; `import_playground_edits.py` brings playground edits into the ledger
-- [ ] 17-05: AI score proposals as a Claude Code SKILL run on the user's subscription (rubric,
-  output schema and quote verifier as the skill's parts; `claude -p` for headless runs).
+- [ ] 17-05: AI score proposals as a Claude Code SKILL run on the user's subscription. PLAN created
+  2026-12-14 (`phases/17-theme-scoring-console/17-05-PLAN.md`): one scorer subagent per call with
+  peer END scores in its context, scripted checks before anything is appended, distributions
+  left to code, and one synthesis agent per changed question after the batch (`claude -p` for headless runs).
   The direct Claude API pipeline (structured outputs, Batch API, cached rubric) is PINNED
   (user, 2026-12-14) until a separate API account is worth it. Status `proposed` until approved
 - [ ] 17-06: Score the backlog (20 Surveillance episodes 24 Nov – 8 Dec) and name hosts

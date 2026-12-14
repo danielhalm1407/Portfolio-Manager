@@ -155,6 +155,7 @@ The frequency charts are the first step. The next is a posterior distribution of
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-14 | Per-call scoring uses the skill alone, with other commentators' END scores per question in its context; one synthesis agent per question runs only after the batch | User: scoring a call rarely needs the other calls, but seeing others' scores helps; only a final take on a question needs every call. Distributions stay scripted |
 | 2026-12-14 | Level targets are priced from BOTH the call-date level and today's; per-year from today feeds the anchors | User: "1,200 from 1,000 at the call, 800 now: 50% (20%)". The at-call figure is the forecast to score later; the from-now figure is what the view implies for a position today |
 | 2026-12-14 | Yields and growth rates are not converted | A yield target is a rates view, not a price target; a bond return needs duration |
 | 2026-12-14 | AI proposals run as a Claude Code skill on the subscription; the API pipeline is pinned | User: no separate API spend for now |
