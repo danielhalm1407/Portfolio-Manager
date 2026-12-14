@@ -26,22 +26,62 @@ def doc_speaker_map(doc_id: str) -> dict[str, str]:
     return speaker_names(rows, labels)
 
 
+def question_before(doc_id: str, pid: str, limit: int = 260) -> str:
+    """The question put to the speaker of passage `pid`: the nearest earlier passage by someone else.
+
+    Interview trackers show the question above each quoted answer; a podcast has no question
+    list, but the host's line just before the answer plays that role. Returns "" when the
+    passage opens the call or the transcript has no speaker labels (Whisper).
+    """
+    passages = data.load_passages(doc_id)
+    idx = next((i for i, p in enumerate(passages) if p["passage_id"] == pid), None)
+    if idx is None or not passages[idx].get("speaker"):
+        return ""
+    me = passages[idx]["speaker"]
+    for p in reversed(passages[:idx]):
+        if p.get("speaker") and p["speaker"] != me:
+            text = p["text"]
+            return text if len(text) <= limit else "…" + text[-(limit - 1):].split(" ", 1)[-1]
+    return ""
+
+
 def render_transcript(doc_id: str, target_pid: str | None = None, span: list | None = None,
-                      edit_pids: list[str] | None = None, used: dict[str, list[str]] | None = None):
+                      edit_pids: list[str] | None = None, used: dict[str, list[str]] | None = None,
+                      focus: str | None = None, only_focus: bool = False):
     # ============================================================================
     # DOCUMENT -> LIST OF DASH ELEMENTS.
     # target_pid/span  the passage to scroll to and the quoted words to mark in it.
     # edit_pids        when not None, source-selection mode: each passage gets an
     #                  add/remove toggle, lit if its id is in the list.
     # used             passage_id -> labels of scores that cite it (call page margin tags).
+    # focus            a speaker's name: their passages are emphasised; with only_focus,
+    #                  just their turns are shown, each with the question put to them.
     # ============================================================================
     passages = data.load_passages(doc_id)
     if not passages:
         return [html.Div("This transcript is not on this machine. Run the ingestion pipelines "
                          "(ingest_podcasts.py, then build_passages.py) to view it.", className="src-missing")]
     names = doc_speaker_map(doc_id)
-    out, last_speaker = [], None
-    for p in passages:
+    if focus and only_focus:
+        # Keep the focus speaker's passages, plus the other speaker's line just before each of
+        # their turns (the question), with a gap marker where the transcript skips ahead.
+        keep, prev_name = set(), None
+        for i, p in enumerate(passages):
+            name = names.get(p.get("speaker", ""), p.get("speaker", ""))
+            if name == focus:
+                keep.add(i)
+                if prev_name != focus and i > 0:
+                    keep.add(i - 1)
+            prev_name = name
+        shown = [(i, passages[i]) for i in sorted(keep)]
+    else:
+        shown = list(enumerate(passages))
+    out, last_speaker, last_i = [], None, None
+    for i, p in shown:
+        if last_i is not None and i != last_i + 1:
+            out.append(html.Div("· · ·", className="src-gap"))
+            last_speaker = None
+        last_i = i
         pid, label = p["passage_id"], p.get("speaker", "")
         speaker = names.get(label, label)
         # Name the speaker once per turn, not on every passage of a long answer.
@@ -65,6 +105,8 @@ def render_transcript(doc_id: str, target_pid: str | None = None, span: list | N
             children.append(html.Button("✓ Source" if on else "+ Add as source",
                                         id={"type": "padd", "pid": pid}, n_clicks=0,
                                         className="src-add" + (" src-add-on" if on else "")))
-        cls = "src-p" + (" src-target" if is_target else "") + (" src-cited" if used and pid in used else "")
+        is_focus = bool(focus) and speaker == focus
+        cls = ("src-p" + (" src-target" if is_target else "") + (" src-cited" if used and pid in used else "")
+               + (" src-focus" if is_focus else "") + (" src-dim" if focus and not is_focus and not is_target else ""))
         out.append(html.Div(children, className=cls, id={"type": "srcp", "pid": pid}))
     return out

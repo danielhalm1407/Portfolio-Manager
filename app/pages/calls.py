@@ -4,12 +4,16 @@
 LAYOUT — plan .claude/plans/theme-scoring-console.md
 ============================================================================
 Modelled on an interview tracker: one row per call (podcast episode or newsletter), expandable
-into one row per speaker. By default every call is open, so the list reads speaker by speaker
-under their call; "Calls only" collapses it to one row per call.
+into one row per expert (as Junior.ai's All Calls lists one row per interview). By default every
+call is open, so the list reads expert by expert under their call.
 
-  call row     date & time (ET), show, title, duration, speakers, scores, transcript method.
-               The title opens the cleaned transcript (/call?doc=...).
-  speaker row  name, role, company, the segments (themes) they spoke to, and their score count.
+  call row     title (opens /call?doc=...), experts, length, transcript method, show, date &
+               time (ET), scores.
+  expert row   name, segment chips (themes they were scored on), type chip (Podcast /
+               Newsletter), title (role), company, call, date, scores, and ↗ to the call page
+               centred on them (/call?doc=...&who=...).
+  toolbar      search (name, role, company, segment, call, show), and the grouping switch:
+               group by call / one row per expert / calls only.
 
 Speakers come from two places: commentators the score ledger names (role and company from
 config/commentators.yaml), and guests listed in the show notes (parsed), so unscored calls
@@ -89,16 +93,24 @@ def _calls():
     return calls
 
 
+_TYPE = {"podcasts": "Podcast", "newsletters": "Newsletter"}
+
+
 def layout():
     return html.Div(className="persp-page calls-page", children=[
         dcc.Store(id="calls-collapsed", data=[]),
-        html.Div(className="persp-head", children=[
-            html.Div([html.H2("Calls"), html.Div(id="calls-stats", className="persp-stats")]),
-            dcc.RadioItems(id="calls-mode", value="speakers", inline=True, className="calls-mode",
-                           options=[{"label": "Calls and speakers", "value": "speakers"},
+        html.Div(className="persp-toolbar", children=[
+            html.Div(className="tb-left", children=[
+                dcc.Input(id="calls-search", type="text", placeholder="Search calls, people, companies…",
+                          debounce=True, className="calls-search"),
+                html.Span(id="calls-stats", className="tb-stats"),
+            ]),
+            dcc.RadioItems(id="calls-mode", value="grouped", inline=True, className="calls-mode",
+                           options=[{"label": "Group by call", "value": "grouped"},
+                                    {"label": "One row per expert", "value": "flat"},
                                     {"label": "Calls only", "value": "calls"}]),
         ]),
-        html.Div(id="calls-table-wrap", className="persp-table-wrap calls-wrap"),
+        html.Div(id="calls-table-wrap", className="calls-wrap"),
     ])
 
 
@@ -117,49 +129,73 @@ def toggle_call(_clicks, collapsed):
     return collapsed
 
 
+def _matches(q: str, *fields) -> bool:
+    return not q or any(q in str(f).lower() for f in fields if f)
+
+
 @dash.callback(
     Output("calls-table-wrap", "children"),
     Output("calls-stats", "children"),
     Input("calls-collapsed", "data"),
     Input("calls-mode", "value"),
+    Input("calls-search", "value"),
 )
-def render_calls(collapsed, mode):
+def render_calls(collapsed, mode, search):
+    # ============================================================================
+    # THE CALLS TABLE. "Group by call": a header row per call, its experts beneath
+    # (collapsible). "One row per expert": the experts only, each carrying its call.
+    # "Calls only": the header rows. Search matches name, role, company, segment,
+    # call title and show.
+    # ============================================================================
     collapsed = set(collapsed or [])
+    q = (search or "").strip().lower()
     calls = _calls()
     head = html.Tr([html.Th(h) for h in
-                    ["", "Date & time", "Show", "Call / speaker", "Role", "Company", "Segments",
-                     "Scores", "Length", "Transcript"]])
-    body = []
+                    ["Name", "Segment", "Type", "Title", "Company", "Call", "Date & time", "Scores", ""]])
+    body, n_rows = [], 0
     for c in calls:
-        open_ = mode == "speakers" and c["doc_id"] not in collapsed
-        mins = f"{round(c['duration_s'] / 60)} min" if c.get("duration_s") else "—"
-        body.append(html.Tr(className="calls-call-row", children=[
-            html.Td(html.Button("▾" if open_ else "▸", id={"type": "ctoggle", "doc": c["doc_id"]}, n_clicks=0,
-                                className="persp-toggle", disabled=mode != "speakers")),
-            html.Td(_when(c.get("published", "")), className="calls-when"),
-            html.Td(c.get("show", "")),
-            html.Td(dcc.Link(c.get("title", c["doc_id"]), href=f"/call?doc={c['doc_id']}", className="calls-title")),
-            html.Td(f"{len(c['speakers'])} speaker{'s' if len(c['speakers']) != 1 else ''}", className="calls-muted"),
-            html.Td(""), html.Td(""),
-            html.Td(str(c["n_scores"]) if c["n_scores"] else "—", className="calls-num"),
-            html.Td(mins, className="calls-num"),
-            html.Td(_METHOD.get(c.get("transcript_method", ""), c.get("transcript_method", "")), className="calls-muted"),
-        ]))
-        if not open_:
+        kind = _TYPE.get(c["doc_id"].split("/", 1)[0], "Call")
+        call_hit = _matches(q, c.get("title"), c.get("show"))
+        speakers = [sp for sp in c["speakers"]
+                    if call_hit or _matches(q, sp["name"], sp.get("role"), sp.get("company"), *sp["segments"])]
+        if q and not call_hit and not speakers:
             continue
-        for sp in c["speakers"]:
+        when = _when(c.get("published", ""))
+        mins = f" · {round(c['duration_s'] / 60)} min" if c.get("duration_s") else ""
+        if mode in ("grouped", "calls"):
+            open_ = mode == "grouped" and c["doc_id"] not in collapsed
+            body.append(html.Tr(className="calls-call-row", children=[
+                html.Td(colSpan=5, children=[
+                    html.Button("▾" if open_ else "▸", id={"type": "ctoggle", "doc": c["doc_id"]}, n_clicks=0,
+                                className="persp-toggle", disabled=mode != "grouped"),
+                    dcc.Link(c.get("title", c["doc_id"]), href=f"/call?doc={c['doc_id']}", className="calls-title"),
+                    html.Span(f"  ·  {len(c['speakers'])} expert{'s' if len(c['speakers']) != 1 else ''}"
+                              f"{mins} · {_METHOD.get(c.get('transcript_method', ''), '')}", className="calls-muted"),
+                ]),
+                html.Td(c.get("show", ""), className="calls-muted"),
+                html.Td(when, className="calls-when"),
+                html.Td(str(c["n_scores"]) if c["n_scores"] else "—", className="calls-num"),
+                html.Td(dcc.Link("↗", href=f"/call?doc={c['doc_id']}", className="calls-open", title="Open call")),
+            ]))
+            n_rows += 1
+            if not open_:
+                continue
+        for sp in speakers:
             segs = sorted(sp["segments"])
             body.append(html.Tr(className="calls-speaker-row", children=[
-                html.Td(""), html.Td(""), html.Td(""),
-                html.Td(html.Span(sp["name"], className="calls-name")),
+                html.Td(html.Span(sp["name"], className="calls-name"), className="calls-indent" if mode == "grouped" else ""),
+                html.Td([html.Span(s, className="calls-seg") for s in segs] or html.Span("—", className="calls-muted")),
+                html.Td(html.Span(["💬 ", kind], className="calls-type")),
                 html.Td(sp.get("role", "")),
                 html.Td(sp.get("company", "")),
-                html.Td([html.Span(s, className="calls-seg") for s in segs] or "—"),
+                html.Td(c.get("title", ""), className="calls-muted"),
+                html.Td(when, className="calls-when calls-muted"),
                 html.Td(str(sp["scores"]) if sp["scores"] else "—", className="calls-num"),
-                html.Td(""), html.Td(""),
+                html.Td(dcc.Link("↗", href=f"/call?doc={c['doc_id']}&who={sp['name']}", className="calls-open",
+                                 title=f"Open the call at {sp['name']}")),
             ]))
+            n_rows += 1
     table = html.Table(className="calls-table", children=[html.Thead(head), html.Tbody(body)])
     n_sp = sum(len(c["speakers"]) for c in calls)
-    scored = sum(1 for c in calls if c["n_scores"])
-    stats = f"{len(calls)} calls · {n_sp} speakers · {scored} calls scored"
+    stats = f"{len(calls)} calls · {n_sp} experts · {sum(1 for c in calls if c['n_scores'])} scored"
     return table, stats

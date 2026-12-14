@@ -8,6 +8,8 @@ Status: **steps 1–3 done, step 4 read-only** (2026-12-14). The page is live at
 
 Scripted Gmail ingestion has its own plan: [gmail-newsletter-ingestion.md](gmail-newsletter-ingestion.md).
 
+The page specification (what each page stores, how it looks, when each sidebar appears) is [app/research_pages.md](../../app/research_pages.md).
+
 ## Why an interview, not a fully automatic scan
 
 An LLM can propose scores, but the evidence has to be the user's. The page works like an interview over each new document:
@@ -122,6 +124,8 @@ The API key goes in `.env` and is read through `portutils.utils.config`. Without
 | 2026-12-14 | 4c. View source | done | From the hover box or a source card: the full call slides in beside the sidebar, scrolled to the passage with the quote marked |
 | 2026-12-14 | 4d. Calls tracker | done | `/calls`: one row per call, expandable into speakers (name, role, company, time ET, segments, scores); `/call?doc=` shows the cleaned transcript with cited passages tagged. Roles from `config/commentators.yaml` and parsed show notes |
 | 2026-12-14 | Restyle | done | Table white (empty boxes white, chips only where scored); navy-blue surround matching the console |
+| 2026-12-14 | Junior layout, transposed | done | Grid full-bleed under the nav; Summary block (Overall, Bear, Base, Bull, stated numbers); sidebar tabs Summary / Interviewee with ↑ ↓, searchable dropdown, Approve, Approve all, flag, quote bank, distribution; call view docked far right; Calls page with search and grouping; Call page with "only their sections" |
+| 2026-12-14 | Spec | done | `app/research_pages.md` |
 | 2026-12-14 | Backfill | done | 20 more Surveillance episodes (24 Nov – 8 Dec) ingested; not yet scored |
 
 ## Decisions

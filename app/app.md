@@ -4,6 +4,8 @@ The console is a local Dash app (`127.0.0.1:8050`, debug off) for one user. It s
 
 All links are relative to this folder (`app/`).
 
+The research pages (Themes, Calls, Call: commentators' views on each theme, with sources) have their own specification: [research_pages.md](research_pages.md).
+
 ---
 
 ## Start here: your personal portfolio

@@ -1,0 +1,136 @@
+# Research pages: Themes, Calls and Call
+
+The specification for the console's research pages: what each page is for, what it stores and reads, how it looks, and when each sidebar appears. The layout follows interview trackers such as Junior.ai, transposed: in Junior the interviewees are rows and the questions are columns; here the **questions (themes) are rows** and the **interviewees (commentators in a call) are columns**.
+
+Plan and progress log: [theme-scoring-console.md](../.claude/plans/theme-scoring-console.md). Code: [pages/themes.py](pages/themes.py), [pages/calls.py](pages/calls.py), [pages/call.py](pages/call.py), [components/transcript.py](components/transcript.py), [assets/perspectives.css](assets/perspectives.css), [assets/perspectives.js](assets/perspectives.js).
+
+## Vocabulary
+
+| Term | Meaning here | Junior.ai equivalent |
+|---|---|---|
+| Call | One document: a podcast episode or a newsletter issue | Call / interview |
+| Expert, commentator, interviewee | One person speaking in a call | Interviewee |
+| Question | A theme or sub-theme from `config/research_themes.yaml` | Question |
+| Answer, score | One expert's view on one sub-theme in one call, −100 to +100 | Response |
+| Source | A passage of the call that backs an answer | Source |
+| Segment | A theme an expert has been scored on | Segment |
+
+## What is stored, and where
+
+| Data | File | In git | Written by |
+|---|---|---|---|
+| Transcripts and newsletters | `data/raw/commentary/` | No (third-party text, public repo) | `src/pipelines/ingest_podcasts.py`; newsletters by hand via the Gmail connector until [gmail-newsletter-ingestion.md](../.claude/plans/gmail-newsletter-ingestion.md) is built |
+| Passages (each call split into numbered, quotable units) | `data/processed/commentary/passages/` | No | `src/pipelines/build_passages.py` |
+| Answers (the score ledger) | `data/processed/theme_scores/scores.jsonl` | Yes | The pages (append-only) and the seed script |
+| Questions | `config/research_themes.yaml` | Yes | By hand |
+| Expert roles and companies | `config/commentators.yaml` | Yes | By hand; unscored guests are parsed from show notes |
+
+**One ledger row** holds: commentator, house, call (document id, date, title, show), theme and sub-theme, score, horizon, extraction confidence, justification (the scorer's own words), source passage ids, character offsets of the quoted words, the best passage, any **stated numbers** (low / mid / high and a unit, only when the expert said them), status (`proposed`, `accepted`, `edited`, `rejected`), the flag, author and timestamp. Quotes are never stored in the ledger: the pages rebuild them from the local passages.
+
+**Append-only.** Every change (Approve, flag, new sources) appends a row with the same cell key; the newest row wins and older rows stay as history.
+
+## Page 1: Themes (`/themes`)
+
+The grid of questions against interviewees.
+
+**Layout.** The grid fills the page from just below the navy nav bar to the bottom of the screen. Its first row is a white toolbar: page title, counts, **Expand all**, **Collapse all**, **Density**, the active filter chip, and the colour legend. Only the nav bar and the two sidebars are navy.
+
+**Columns, left to right:**
+
+1. **Question.** Theme rows with ▸ / ▾ to expand into sub-themes, an answer count badge, and a funnel (filter) on hover.
+2. **Summary block** (tinted blue header):
+   - **Overall:** mean score as a chip, `n=`, a range bar from the lowest to the highest answer with a tick at the mean, and "low to high".
+   - **Bear:** the most negative answer (chip, who, any stated number).
+   - **Base:** the median answer.
+   - **Bull:** the most positive answer.
+3. **Commentators:** one column per expert per call, oldest call first. The header shows name, house, show and date.
+
+**Cells.** White, with mid-light grey grid lines. A scored cell holds a rounded chip coloured from dark red (−100) through white (0) to deep green (+100). An unscored cell is plain white. Theme rows show each expert's mean over the sub-themes they answered, in italics. Small marks: ⚑ (flagged) at top right, an amber dot (not yet approved) at bottom right.
+
+**Interactions:**
+
+| Action | Result |
+|---|---|
+| ▸ on a theme | Expands it into sub-themes (Expand all / Collapse all do every theme) |
+| Funnel on a row | Shows only the experts who answered that row; click again, or × on the toolbar chip, to clear |
+| Hover a chip | Hover box: who, question, score, justification, the exact quoted words, and **View source →**. The box stays open while the pointer moves into it |
+| Click a chip | Opens the sidebar on that answer (Interviewee tab) |
+| Click Overall | Opens the sidebar on the question (Summary tab) |
+| Click Bear, Base or Bull | Opens the sidebar on that answer |
+| Density | Compact rows hide the range bar and second lines |
+
+## The question sidebar (right, navy)
+
+**When it appears:** on any click in the grid. It docks at the right edge, full height below the nav bar, and the grid narrows to make room. × closes it.
+
+**Header:** the theme as a small crumb, the question (sub-theme) as the title, ×.
+
+**Tab bar:** **Summary** | **Interviewee (n)**, and ↑ / ↓ at the right to step to the previous or next interviewee who answered this question.
+
+**Summary tab:**
+
+1. **Confidence:** counts of high, medium and low extraction confidence, **✓ Approve all**, and "x/y approved".
+2. **Summary:** computed from the scores (not model-written): how many views, how many firms, the balance, and the most bullish and most bearish views with their justifications.
+3. **Distribution:** bars for strong bull, bull, neutral, bear and strong bear.
+4. **Stated numbers:** every number an expert put on this question, with who and when.
+5. **Quote bank (n):** one best quote per answer, with score, who, date and sub-theme. Clicking one opens that answer in the Interviewee tab.
+
+**Interviewee tab:**
+
+1. **Dropdown**, searchable by name, company and date, listing every answer to this question with its score.
+2. **Person:** name, role and company, show and date, and **View call ↗** (opens the Call page centred on them).
+3. **Response:** the score chip, horizon, confidence dots and any stated number; **⚑** (flag) and **Approve / ✓ Approved**.
+4. **Justification.**
+5. **Used N sources** with **⚙ Edit sources**. Each source card shows, in bold, the question put to the expert (the other speaker's line just before the answer), then the answer with the quoted words highlighted, and an **eye** button that opens the call view at that passage.
+
+**Edit sources (the gear):** each card gets a tick box (untick to drop the source); the call view, if open, shows **+ Add as source** on every passage. **Save sources** appends an `edited` row; **Cancel** discards the change. Selecting another answer also discards it.
+
+## The call view (far right, navy)
+
+**When it appears:** on **View source →** in the hover box, or the eye on a source card.
+
+**Where:** docked at the far right edge, as in Junior.ai; the question sidebar moves to its left, so both are visible, and the grid narrows again.
+
+**Content:** a "Call notes · time" line, the expert's name, role and company, the show and title, **View call ↗**, and ×. Below that, the whole cleaned call: speakers named wherever a score identifies them, the expert's own turns emphasised, other speakers dimmed. The view scrolls to the source passage, which is boxed with the quoted words highlighted. In Edit sources mode every passage has **+ Add as source**.
+
+## Page 2: Calls (`/calls`)
+
+The list of every call and every expert in it, like Junior.ai's All Calls.
+
+**Toolbar:** search (matches name, role, company, segment, call title and show), counts, and the grouping switch:
+
+- **Group by call** (default): one header row per call (▾ to collapse) with its experts beneath.
+- **One row per expert:** experts only, each carrying its call.
+- **Calls only:** the header rows.
+
+**Call row:** title (opens the Call page), number of experts, length, transcript type, show, date and time (ET), number of scores, ↗.
+
+**Expert row:** name, segment chips, type chip (Podcast or Newsletter), title (role), company, call, date and time, number of scores, and **↗**, which opens the Call page centred on that expert.
+
+Experts come from the score ledger (with roles from `config/commentators.yaml`) and from show notes. That gives unscored calls a list of guests too. Hosts are not listed.
+
+## Page 3: Call (`/call?doc=…[&who=…][&p=…]`)
+
+One call, full page, navy like the call view.
+
+**Header:** ← All calls, show, title, time, length, and how many scores the call carries.
+
+**With `who=`:** an expert card with name, role, company and a chip for each of their scores in this call, plus the toggle **Only <name>'s sections**. Off: the whole call, with their turns emphasised and the page scrolled to their first turn. On: only their turns, each preceded by the question put to them, with "· · ·" where the call skips ahead.
+
+**Body:** the cleaned transcript. Passages that any score cites are tagged with that score (for example "Nvidia −70 · Ted Mortonson"). With `p=` the page scrolls to that passage, with the quoted words highlighted.
+
+**Opened from:** a call title or ↗ on the Calls page, an expert's ↗ (adds `who=`), **View call ↗** in the sidebar (adds `who=`), and **View call ↗** in the call view (adds `who=` and `p=`).
+
+## Rules that hold across pages
+
+- **Different speakers are different opinions,** even within one firm: columns and the consensus are never merged by house.
+- **Every quote is verified:** a quote must match a stored passage exactly, or it is not stored.
+- **The public repo never carries transcript text.** On a machine without the passages (such as the Render deployment), scores, justifications and stated numbers still show; quotes and call text read "not available on this machine".
+- **Colours:** red → white → green for scores everywhere. Navy for the nav, sidebars and call pages. White for the grid and the calls list.
+
+## Not built yet
+
+- Speaker names for hosts and unscored guests inside transcripts (they stay "Speaker N").
+- Model-proposed scores (`propose_scores.py`) and a "Regenerate" for the summary.
+- Search within the call view, and audio playback (Junior.ai's call notes player).
+- Manual segment allocation on the Calls page, and Add a call / Export.
