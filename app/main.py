@@ -26,6 +26,7 @@ app.layout = html.Div([
     html.Nav([
         dcc.Link("Console", href="/"),
         dcc.Link("Themes", href="/themes"),
+        dcc.Link("Calls", href="/calls"),
         dcc.Link("Conviction", href="/conviction"),
     ]),
     dash.page_container,

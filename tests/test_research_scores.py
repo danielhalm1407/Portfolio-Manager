@@ -82,3 +82,33 @@ def test_colour_ramp_ends_and_middle():
     assert score_colour(100)[0] == "#14532d"
     # Dark ends get white text; the pale middle gets dark text.
     assert score_colour(-100)[1] == "#ffffff" and score_colour(10)[1] != "#ffffff"
+
+
+# ---- calls tracker helpers (portutils.research.calls) ----
+from portutils.research.calls import parse_guests, same_person, speaker_names  # noqa: E402
+
+NOTES = """The latest in finance.
+
+Featuring:
+
+1) Ted Mortonson, Managing Director: Technology at Baird, on the latest Nvidia news
+
+Rick Rieder, Senior Managing Director & Chief Investment Officer: Global Fixed Income at BlackRock
+
+See omnystudio.com/listener for privacy information.
+"""
+
+
+def test_parse_guests_numbered_and_plain_lines():
+    g = parse_guests(NOTES)
+    assert [x["name"] for x in g] == ["Ted Mortonson", "Rick Rieder"]
+    assert g[0]["company"] == "Baird" and g[0]["role"] == "Managing Director: Technology"
+    assert g[1]["company"] == "BlackRock"
+
+
+def test_speaker_names_majority_vote_and_surname_match():
+    a = _row(commentator="Rick Rieder", passage_ids=["d#p001", "d#p002"])
+    b = _row(commentator="Gary Cohn", sub_theme_id="nvidia", passage_ids=["d#p002"])
+    labels = {"d#p001": "Speaker 3", "d#p002": "Speaker 3"}
+    assert speaker_names([a, b], labels) == {"Speaker 3": "Rick Rieder"}
+    assert same_person("Bob Hormats", "Robert Hormats")

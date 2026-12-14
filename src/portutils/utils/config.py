@@ -80,6 +80,16 @@ if _research_themes_path.exists():
 else:
     RESEARCH_THEMES = []
 
+# --- Commentator roster (from config/commentators.yaml) ---
+# Name -> {role, company} for the calls tracker. Hand-written; guests found only in show notes
+# are parsed at read time and need no entry.
+_commentators_path = PROJECT_ROOT / "config" / "commentators.yaml"
+if _commentators_path.exists():
+    with open(_commentators_path, encoding="utf-8") as f:
+        COMMENTATORS = (yaml.safe_load(f) or {}).get("commentators") or {}
+else:
+    COMMENTATORS = {}
+
 # Machine-written overrides laid over THEMES["tickers"]. The console writes this file when a
 # ticker is re-themed from the page; themes.yaml itself is never rewritten, because a YAML
 # dump would strip its comments. Exposed as a path because the WRITER lives in app/ (side

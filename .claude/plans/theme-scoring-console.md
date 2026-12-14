@@ -105,7 +105,8 @@ The API key goes in `.env` and is read through `portutils.utils.config`. Without
 
 ## Open questions
 
-- "Just like junior does it": the user referred to an existing tool or pattern to follow. It needs identifying before the page design is fixed.
+- Answered 2026-12-14: "like Junior" means Junior.ai, an interview and call tracking platform. The design follows its pattern: question sidebar, interviewee dropdown, response, justification, sources with "View source →".
+- Speaker naming for hosts and unscored guests (Bloomberg "Speaker 2" stays unnamed until a score quotes them).
 - Whether one passage can support several themes. It probably should, but that is to be confirmed.
 
 ## Progress Log
@@ -116,7 +117,11 @@ The API key goes in `.env` and is read through `portutils.utils.config`. Without
 | 2026-12-14 | 1. Passages | done | `build_passages.py`: 40 documents, 4,051 passages |
 | 2026-12-14 | 2. Ledger | done | `portutils.research.scores`; tests in `tests/test_research_scores.py` |
 | 2026-12-14 | 3. Seed | done | 72 hand-scored rows from 20 documents (30 Nov – 14 Dec); every quote verified, stored as passage ids plus character offsets |
-| 2026-12-14 | 4. Page | read-only | Grid, expandable themes, per-row filter, hover quote, side panel with the quote highlighted. Editing from the panel still to do |
+| 2026-12-14 | 4. Page | done | Grid, expandable themes, per-row filter, hover quote |
+| 2026-12-14 | 4b. Junior-style sidebar | done | Question at the top, interviewee dropdown, Response / Justification / Sources; the gear selects sources (tick to keep, "+ Add as source" in the call), Save appends an `edited` ledger row |
+| 2026-12-14 | 4c. View source | done | From the hover box or a source card: the full call slides in beside the sidebar, scrolled to the passage with the quote marked |
+| 2026-12-14 | 4d. Calls tracker | done | `/calls`: one row per call, expandable into speakers (name, role, company, time ET, segments, scores); `/call?doc=` shows the cleaned transcript with cited passages tagged. Roles from `config/commentators.yaml` and parsed show notes |
+| 2026-12-14 | Restyle | done | Table white (empty boxes white, chips only where scored); navy-blue surround matching the console |
 | 2026-12-14 | Backfill | done | 20 more Surveillance episodes (24 Nov – 8 Dec) ingested; not yet scored |
 
 ## Decisions
@@ -131,3 +136,5 @@ The API key goes in `.env` and is read through `portutils.utils.config`. Without
 | 2026-12-14 | Research rows live in `config/research_themes.yaml`, not `themes.yaml` | A research row can never move the console's watch list; `book_theme` links them later |
 | 2026-12-14 | Ledger stores quote character offsets as well as passage ids | Hover shows the exact sentence and the panel highlights it, with no text in the public repo |
 | 2026-12-14 | Light table inside the dark console | User spec: mid-light grey lines, very light grey empty boxes, dark red → white → deep green chips |
+| 2026-12-14 | Sidebar fixed on the right, transcript drawer opens to its left | The question, its sources and the call are visible together while selecting sources |
+| 2026-12-14 | Speaker names resolved from the scores that quote them | Omny transcripts label speakers by number; a scored quote ties a label to a name |

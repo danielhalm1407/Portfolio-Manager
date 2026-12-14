@@ -1,0 +1,53 @@
+# Commentators: role title and company for everyone on the calls tracker (app/pages/calls.py).
+#
+# The score ledger records a commentator's NAME and house; this file adds what the tracker shows
+# beside it. Hand-written from each episode's introductions and show notes. Guests who appear only
+# in show notes (not yet scored) are parsed from those notes by portutils.research.calls and do
+# not need an entry here; an entry here always wins over the parse.
+#
+# Read it via portutils.utils.config (COMMENTATORS), never by opening it directly.
+
+commentators:
+  # ---- Morgan Stanley, Thoughts on the Market ----
+  Mike Wilson: {role: "CIO & Chief US Equity Strategist", company: "Morgan Stanley"}
+  Adam Jonas: {role: "Physical AI & Robotics Strategist", company: "Morgan Stanley"}
+  Ariana Salvatore: {role: "Head of Public Policy Research", company: "Morgan Stanley"}
+  Arunima Sinha: {role: "US & Global Economics", company: "Morgan Stanley"}
+  Simeon Gutman: {role: "US Hardlines, Broadlines & Food Retail Analyst", company: "Morgan Stanley"}
+  Michelle Weaver: {role: "Head of US Thematic Research", company: "Morgan Stanley"}
+  Andrew Sheets: {role: "Global Head of Fixed Income Research", company: "Morgan Stanley"}
+  Chetan Ahya: {role: "Chief Asia Economist", company: "Morgan Stanley"}
+  Sarah Wolfe: {role: "Senior Economist & Strategist, Global Investment Office", company: "Morgan Stanley"}
+  Michael Gapen: {role: "Chief US Economist", company: "Morgan Stanley"}
+  Matthew Hornbach: {role: "Global Head of Macro Strategy", company: "Morgan Stanley"}
+  Joon Seok: {role: "Chief Korea Equity Strategist", company: "Morgan Stanley"}
+  # ---- Goldman Sachs, The Markets ----
+  Anshul Sehgal: {role: "Co-head of FICC", company: "Goldman Sachs"}
+  Mike Mitchell: {role: "Head of US Treasuries & Inflation Trading", company: "Goldman Sachs"}
+  # ---- Bloomberg Surveillance guests ----
+  Sarah Hunt: {role: "Partner & Chief Market Strategist", company: "Alpine Saxon Woods"}
+  Mike Pence: {role: "Former US Vice President", company: ""}
+  Patrick Harker: {role: "Former President, Philadelphia Fed", company: "Federal Reserve"}
+  Henrietta Treyz: {role: "Co-founder", company: "Veda Partners"}
+  Melody Wright: {role: "Housing analyst (mortgage servicing)", company: "Independent"}
+  Molly Peroni: {role: "Portfolio Manager", company: "Yacktman Asset Management"}
+  Julia Coronado: {role: "Founder", company: "MacroPolicy Perspectives"}
+  Anika Treyn: {role: "Global Head of Private Banking, Wealth Management & Investment", company: "ING"}
+  Rick Rieder: {role: "CIO, Global Fixed Income", company: "BlackRock"}
+  Gary Cohn: {role: "Vice Chairman", company: "IBM"}
+  Esther George: {role: "Former President, Kansas City Fed", company: "Federal Reserve"}
+  Selma Hepp: {role: "Chief Economist", company: "Cotality"}
+  Mandeep Singh: {role: "Global Head of Tech Research", company: "Bloomberg Intelligence"}
+  Citi Wealth economist: {role: "Economist", company: "Citi Wealth"}
+  Anna Wong: {role: "Economist", company: "Bloomberg Economics"}
+  Heidi Crebo-Rediker: {role: "Senior Fellow", company: "Council on Foreign Relations"}
+  Barbara Reinhard: {role: "CIO, Multi-Asset Strategies & Solutions", company: "Voya Investment Management"}
+  Nela Richardson: {role: "Chief Economist", company: "ADP"}
+  Brooke Roach: {role: "Analyst", company: "Goldman Sachs"}
+  Ted Mortonson: {role: "Managing Director, Technology", company: "Baird"}
+  David Herro: {role: "Partner & CIO, International Equities", company: "Harris Associates"}
+  Sachee Trivedi: {role: "Founder", company: "Trident Capital"}
+  Robert Hormats: {role: "Vice Chairman", company: "Kissinger Associates"}
+  # ---- Reuters newsletters ----
+  Wayne Cole: {role: "Chief Correspondent, Treasury", company: "Reuters"}
+  Claire Beers: {role: "Daily Briefing editor", company: "Reuters"}

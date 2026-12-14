@@ -519,3 +519,73 @@ def load_passage_texts(doc_id: str) -> dict[str, str]:
 def research_themes() -> list[dict]:
     """The perspectives page's rows: themes with their sub-themes (config/research_themes.yaml)."""
     return config.RESEARCH_THEMES
+
+
+# ---- Calls tracker and transcript views (plan: theme-scoring-console.md) ----
+RAW_COMMENTARY = ROOT / "data" / "raw" / "commentary"
+
+_PASSAGE_LIST_CACHE: dict[str, list[dict]] = {}
+
+
+def load_passages(doc_id: str) -> list[dict]:
+    """Every passage of one document, in order ({passage_id, speaker, text, ...}); [] if absent."""
+    import json
+    if doc_id not in _PASSAGE_LIST_CACHE:
+        path = PASSAGES_DIR / (doc_id + ".jsonl")
+        rows = []
+        if path.exists():
+            with path.open(encoding="utf-8") as f:
+                rows = [json.loads(line) for line in f if line.strip()]
+        _PASSAGE_LIST_CACHE[doc_id] = rows
+    return _PASSAGE_LIST_CACHE[doc_id]
+
+
+def _split_front(text: str) -> tuple[dict, str]:
+    """(front matter dict, the rest) for a raw commentary Markdown file."""
+    if text.startswith("---"):
+        _, fm, rest = text.split("---", 2)
+        return yaml.safe_load(fm) or {}, rest
+    return {}, text
+
+
+def load_document(doc_id: str) -> dict | None:
+    """Front matter plus show notes for one raw document, or None if it is not on this machine."""
+    path = RAW_COMMENTARY / (doc_id + ".md")
+    if not path.exists():
+        return None
+    fm, rest = _split_front(path.read_text(encoding="utf-8"))
+    notes = ""
+    if "## Show notes" in rest:
+        notes = rest.split("## Show notes", 1)[1].split("## Transcript", 1)[0].strip()
+    return {**fm, "doc_id": doc_id, "show_notes": notes}
+
+
+def list_documents() -> list[dict]:
+    """Every raw commentary document's metadata, newest first.
+
+    Documents named in the score ledger but absent from disk (e.g. on the Render deployment,
+    where transcripts are not shipped) are included from the ledger's own metadata, so the
+    tracker never hides a scored call.
+    """
+    docs = {}
+    if RAW_COMMENTARY.exists():
+        for md in RAW_COMMENTARY.rglob("*.md"):
+            doc_id = md.relative_to(RAW_COMMENTARY).with_suffix("").as_posix()
+            docs[doc_id] = load_document(doc_id)
+    for r in load_theme_scores():
+        docs.setdefault(r.doc_id, {"doc_id": r.doc_id, "title": r.doc_title, "show": r.source_label,
+                                   "market_date": r.doc_date, "published": r.doc_date, "show_notes": ""})
+    return sorted(docs.values(), key=lambda d: str(d.get("published", "")), reverse=True)
+
+
+def append_score_row(row) -> None:
+    """Append one ScoreRow to the ledger. Never rewrites: the newest row for a cell wins on read."""
+    import json
+    THEME_SCORES.parent.mkdir(parents=True, exist_ok=True)
+    with THEME_SCORES.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(row.to_json(), ensure_ascii=False) + "\n")
+
+
+def commentator_info(name: str) -> dict:
+    """{role, company} for a commentator from config/commentators.yaml, or {} if unknown."""
+    return config.COMMENTATORS.get(name, {}) or {}
