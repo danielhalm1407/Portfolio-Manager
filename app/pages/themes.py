@@ -196,6 +196,27 @@ def _columns(cells: dict) -> list[dict]:
     return sorted(cols.values(), key=lambda c: (c["date"], c["source"], c["commentator"]))
 
 
+# ---- Per-row sort and filter (user, 2026-12-14) ----
+# Every row (theme, sub-question, Bear / Base / Bull) has a menu that reorders or narrows the
+# COMMENTATOR COLUMNS by that row's values, like sorting a spreadsheet by one row. One row drives
+# the view at a time; the store holds {row, case, sort, filter}.
+_VIEW_SORTS = [("score_desc", "High → low"), ("score_asc", "Low → high"),
+               ("date_desc", "Newest call first"), ("date_asc", "Oldest call first")]
+_VIEW_FILTERS = [("answered", "Answered only"), ("bull", "Bullish (≥ +20)"), ("bear", "Bearish (≤ −20)"),
+                 ("approved", "Approved only"), ("proposed", "Proposed only")]
+_CASE_FILTERS = [("answered", "Stated a number")]
+_VIEW_LABEL = dict(_VIEW_SORTS + _VIEW_FILTERS)
+
+
+def _as_view(stored) -> dict | None:
+    """The view store as a dict; an older plain row id still means "answered only" on that row."""
+    if not stored:
+        return None
+    if isinstance(stored, str):
+        return {"row": stored, "case": "overall", "sort": None, "filter": "answered"}
+    return stored
+
+
 def _chip(val, extra_cls="", **kw):
     bg, ink = score_colour(val)
     return html.Div(_fmt(val), className="persp-chip " + extra_cls, style={"backgroundColor": bg, "color": ink}, **kw)
@@ -278,19 +299,30 @@ def toolbar(_toggles, _cases, _tools, expanded, density):
 
 @dash.callback(
     Output("persp-filter", "data"),
-    Input({"type": "pfilter", "row": ALL}, "n_clicks"),
+    Input({"type": "pview", "row": ALL, "case": ALL, "op": ALL}, "n_clicks"),
     Input({"type": "ptool", "name": ALL}, "n_clicks"),
     State("persp-filter", "data"),
     prevent_initial_call=True,
 )
 def set_filter(_clicks, _tools, current):
+    # ============================================================================
+    # A ROW'S SORT / FILTER MENU. A sort or filter on the row already driving the
+    # view combines with what is set there; on another row it starts afresh.
+    # Choosing the active option again turns it off; "clear" resets everything.
+    # ============================================================================
     if not _real_click():
         return no_update
     trig = ctx.triggered_id
     if trig["type"] == "ptool":
         return None if trig["name"] == "clear-filter" else no_update
-    row = trig["row"]
-    return None if row == current else row     # clicking the active funnel again clears it
+    op, cur = trig["op"], _as_view(current)
+    if op == "clear":
+        return None
+    same = cur and cur["row"] == trig["row"] and cur.get("case", "overall") == trig["case"]
+    view = dict(cur) if same else {"row": trig["row"], "case": trig["case"], "sort": None, "filter": None}
+    key = "sort" if op in dict(_VIEW_SORTS) else "filter"
+    view[key] = None if view.get(key) == op else op
+    return view if (view["sort"] or view["filter"]) else None
 
 
 @dash.callback(
@@ -484,9 +516,40 @@ def render_table(expanded, filter_row, selected, _version, density):
     theme_name = {t["id"]: t["name"] for t in themes}
     all_cols = _columns(cells)
     columns = all_cols
-    if filter_row:
-        wanted = subs_of.get(filter_row, [filter_row])
-        columns = [c for c in columns if any(f"{c['key']}|{s}" in cells for s in wanted)]
+    view = _as_view(filter_row)
+
+    def row_value(c, row_id, case):
+        # The number a commentator column holds on one row: a stated bound on a case row, the
+        # mean of their sub-question scores on a theme row, else their score.
+        if case != "overall":
+            r = cells.get(f"{c['key']}|{row_id}")
+            return (r.outcome or {}).get(case) if r else None
+        if row_id in subs_of:
+            return theme_rollup(cells, c["key"], subs_of[row_id])
+        r = cells.get(f"{c['key']}|{row_id}")
+        return r.score if r else None
+
+    def row_rows(c, row_id):
+        return [cells[k] for s in subs_of.get(row_id, [row_id]) if (k := f"{c['key']}|{s}") in cells]
+
+    if view:
+        vr, vc, flt, srt = view["row"], view.get("case", "overall"), view.get("filter"), view.get("sort")
+        keep = {
+            "answered": lambda c: row_value(c, vr, vc) is not None,
+            "bull": lambda c: (v := row_value(c, vr, vc)) is not None and v >= 20,
+            "bear": lambda c: (v := row_value(c, vr, vc)) is not None and v <= -20,
+            "approved": lambda c: bool(rs := row_rows(c, vr)) and all(is_approved(r) for r in rs),
+            "proposed": lambda c: any(not is_approved(r) for r in row_rows(c, vr)),
+        }.get(flt)
+        if keep:
+            columns = [c for c in columns if keep(c)]
+        if srt in ("score_desc", "score_asc"):
+            # Columns without a value on this row go last whichever way the sort runs.
+            has = [c for c in columns if row_value(c, vr, vc) is not None]
+            columns = (sorted(has, key=lambda c: row_value(c, vr, vc), reverse=srt == "score_desc")
+                       + [c for c in columns if row_value(c, vr, vc) is None])
+        elif srt in ("date_desc", "date_asc"):
+            columns = sorted(columns, key=lambda c: (c["date"], c["source"], c["commentator"]), reverse=srt == "date_desc")
     sel_key = selected.get("key") if selected else None
     sel_row = selected.get("row") if selected else None
 
@@ -496,7 +559,7 @@ def render_table(expanded, filter_row, selected, _version, density):
         html.Th(f"Commentators ({len(columns)})", colSpan=max(len(columns), 1), className="persp-group"),
     ])
     header = html.Tr([html.Th("Question", className="persp-corner")]
-                     + [html.Th("Overall", className="persp-sumhead persp-sumhead-first")]
+                     + [html.Th(["Overall", html.Div("median", className="persp-when")], className="persp-sumhead persp-sumhead-first")]
                      + [html.Th(className="persp-colhead", title=c["title"], children=[
                          html.Div(c["commentator"], className="persp-who"),
                          html.Div(c["house"], className="persp-house"),
@@ -515,7 +578,7 @@ def render_table(expanded, filter_row, selected, _version, density):
         left, width = (lo + 100) / 2, max((hi - lo) / 2, 1)
         overall = html.Td(className="persp-sumcell persp-sumcell-first", children=html.Div(
             id={"type": "psum", "row": row_id, "case": "overall"}, n_clicks=0, className="persp-sum", children=[
-                html.Div([_chip(mid, "persp-chip-inline"), html.Span(f"med · n={len(scores)}", className="persp-sum-n")],
+                html.Div([_chip(mid, "persp-chip-inline"), html.Span(f"n={len(scores)}", className="persp-sum-n")],
                          className="persp-sum-top"),
                 html.Div(className="persp-range", children=[
                     html.Div(className="persp-range-fill", style={"left": f"{left}%", "width": f"{width}%"}),
@@ -588,10 +651,26 @@ def render_table(expanded, filter_row, selected, _version, density):
             *marks,
         ])
 
-    def filter_button(row_id):
-        return html.Button("", id={"type": "pfilter", "row": row_id}, n_clicks=0,
-                           title="Show only commentators who answered this question",
-                           className="persp-filter" + (" persp-filter-on" if row_id == filter_row else ""))
+    def filter_button(row_id, case="overall"):
+        # The row's sort / filter menu: a small button that opens a card of options
+        # (assets/perspectives.js toggles it); the active options are ticked.
+        active = view and view["row"] == row_id and view.get("case", "overall") == case
+        filters = _CASE_FILTERS if case != "overall" else _VIEW_FILTERS
+        sorts = _VIEW_SORTS if case == "overall" else [("score_desc", "Number: high → low"), ("score_asc", "Number: low → high")] + _VIEW_SORTS[2:]
+
+        def item(op, label):
+            on = active and op in (view.get("sort"), view.get("filter"))
+            return html.Button(("✓ " if on else "") + label, id={"type": "pview", "row": row_id, "case": case, "op": op},
+                               n_clicks=0, className="persp-view-item" + (" on" if on else ""))
+        return html.Div(className="persp-view" + (" persp-view-on" if active else ""), children=[
+            html.Button("", className="persp-view-btn", title="Sort and filter the commentators by this row"),
+            html.Div(className="persp-view-menu", children=[
+                html.Div("Sort", className="persp-view-h"), *[item(o, l) for o, l in sorts],
+                html.Div("Filter", className="persp-view-h"), *[item(o, l) for o, l in filters],
+                html.Button("Clear", id={"type": "pview", "row": row_id, "case": case, "op": "clear"}, n_clicks=0,
+                            className="persp-view-item persp-view-clear"),
+            ]),
+        ])
 
     body = []
     for t in themes:
@@ -626,7 +705,8 @@ def render_table(expanded, filter_row, selected, _version, density):
                 if cases_open:
                     for case, label, bound in _CASES:
                         body.append(html.Tr(className="persp-case-row", children=[
-                            html.Th(html.Span(label, className="persp-label"), className="persp-rowhead persp-case"),
+                            html.Th([html.Span(label, className="persp-label"), filter_button(s["id"], bound)],
+                                    className="persp-rowhead persp-case"),
                             case_summary(s["id"], bound),
                         ] + [case_cell(c, s["id"], bound) for c in columns]))
 
@@ -635,9 +715,15 @@ def render_table(expanded, filter_row, selected, _version, density):
     dates = sorted(r.doc_date for r in cells.values())
     stats = (f"{len(cells)} answers · {len(all_cols)} commentator-calls · {len(docs)} calls · "
              f"{_short_date(dates[0])} – {_short_date(dates[-1])}") if dates else "No scores yet"
-    banner = html.Div(className="tb-chip", style={} if filter_row else {"display": "none"}, children=[
-        html.Span(f"Filter: {theme_name.get(filter_row) or sub_name.get(filter_row, '')} "
-                  f"· {len(columns)}/{len(all_cols)}"),
+    if view:
+        case_word = {"low": " · Bear case", "mid": " · Base case", "high": " · Bull case"}.get(view.get("case"), "")
+        what = " · ".join(_VIEW_LABEL[x] for x in (view.get("sort"), view.get("filter")) if x)
+        banner_text = (f"{theme_name.get(view['row']) or sub_name.get(view['row'], '')}{case_word}: {what} "
+                       f"· {len(columns)}/{len(all_cols)}")
+    else:
+        banner_text = ""
+    banner = html.Div(className="tb-chip", style={} if view else {"display": "none"}, children=[
+        html.Span(banner_text),
         html.Button("×", id={"type": "ptool", "name": "clear-filter"}, n_clicks=0, className="tb-chip-x"),
     ])
     return table, f"persp-table-wrap density-{density}", stats, banner
@@ -747,8 +833,16 @@ def _score_chart(answers):
     edges = list(range(-100, 101, 20))
     centres = [(a + b) / 2 for a, b in zip(edges, edges[1:])]
 
+    def in_bin(r, a, b):
+        return a <= r.score < b or (b == 100 and r.score == 100)
+
     def count(rows):
-        return [sum(1 for r in rows if a <= r.score < b or (b == 100 and r.score == 100)) for a, b in zip(edges, edges[1:])]
+        return [sum(1 for r in rows if in_bin(r, a, b)) for a, b in zip(edges, edges[1:])]
+
+    def names(rows):
+        # Hover / tap on a bar lists who is in it (user, 2026-12-14), one per line.
+        return ["<br>".join(f"{r.commentator} {_fmt(r.score)} · {_short_date(r.doc_date)}" for r in rows if in_bin(r, a, b))
+                for a, b in zip(edges, edges[1:])]
 
     approved = [r for r in answers if is_approved(r)]
     proposed = [r for r in answers if not is_approved(r)]
@@ -756,12 +850,14 @@ def _score_chart(answers):
     fig = go.Figure()
     fig.add_trace(go.Bar(x=centres, y=count(approved), width=[19] * len(centres), name="approved",
                          marker=dict(color=colours, line=dict(color="#0e1621", width=1)),
-                         hovertemplate="%{x:+.0f} ± 10: %{y} approved<extra></extra>"))
+                         customdata=names(approved),
+                         hovertemplate="<b>%{x:+.0f} ± 10 · %{y} approved</b><br>%{customdata}<extra></extra>"))
     if proposed:
         fig.add_trace(go.Bar(x=centres, y=count(proposed), width=[19] * len(centres), name="proposed",
                              marker=dict(color=colours, opacity=0.55, pattern=dict(shape="/", fgcolor="#0e1621", size=5),
                                          line=dict(color="#0e1621", width=1)),
-                             hovertemplate="%{x:+.0f} ± 10: %{y} proposed<extra></extra>"))
+                             customdata=names(proposed),
+                             hovertemplate="<b>%{x:+.0f} ± 10 · %{y} proposed</b><br>%{customdata}<extra></extra>"))
     grid = [x / 2 for x in range(-220, 221)]
     dens = kde(scores, grid, weights=[_CONF_WEIGHT.get(r.confidence, 0.7) for r in answers], bandwidth=15)
     fig.add_trace(go.Scatter(x=grid, y=[d * 20 for d in dens], mode="lines", line=dict(color="#7eb8f7", width=2),
@@ -823,9 +919,12 @@ def _return_chart(answers, a):
     edges = [lo_x + i * width for i in range(nbins + 1)]
     centres = [(x + y) / 2 for x, y in zip(edges, edges[1:])]
     counts = [sum(1 for m in mids if x <= m < y) for x, y in zip(edges, edges[1:])]
-    fig = go.Figure(go.Bar(x=centres, y=counts, width=[width * 0.92] * nbins,
+    # Who sits in each bar, for hover / tap.
+    who = ["<br>".join(f"{r.commentator} {lo:.1f}–{hi:.1f}% ({how})" for r, lo, m, hi, how in rows if x <= m < y)
+           for x, y in zip(edges, edges[1:])]
+    fig = go.Figure(go.Bar(x=centres, y=counts, width=[width * 0.92] * nbins, customdata=who,
                            marker=dict(color="#3b5f8a", line=dict(color="#0e1621", width=1)),
-                           hovertemplate="%{x:.1f}%: %{y}<extra></extra>"))
+                           hovertemplate="<b>%{x:.1f}% · %{y}</b><br>%{customdata}<extra></extra>"))
     grid = [lo_x + (hi_x - lo_x) * i / 200 for i in range(201)]
     dens = kde(mids, grid, weights=[_CONF_WEIGHT.get(r.confidence, 0.7) for r, *_ in rows])
     fig.add_trace(go.Scatter(x=grid, y=[d * width for d in dens], mode="lines", line=dict(color="#7eb8f7", width=2),

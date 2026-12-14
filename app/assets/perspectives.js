@@ -122,7 +122,31 @@
     });
     document.addEventListener("keydown", function (ev) {
         if (ev.key === "Escape") document.querySelectorAll(".qp-pick.open").forEach(function (el) { el.classList.remove("open"); });
+        if (ev.key === "Escape") document.querySelectorAll(".persp-view.open").forEach(function (el) { el.classList.remove("open"); });
     });
+
+    // ============================================================================
+    // ROW SORT / FILTER MENU. The button opens its card; the card is fixed-position
+    // and placed under the button (the sticky row header would clip it otherwise).
+    // Choosing an option is a normal Dash click; any other click closes the card.
+    // ============================================================================
+    document.addEventListener("click", function (ev) {
+        var btn = ev.target.closest && ev.target.closest(".persp-view-btn");
+        var inMenu = ev.target.closest && ev.target.closest(".persp-view-menu");
+        document.querySelectorAll(".persp-view.open").forEach(function (el) {
+            if (!btn || el !== btn.parentElement) el.classList.remove("open");
+        });
+        if (inMenu) { var v = inMenu.parentElement; setTimeout(function () { v.classList.remove("open"); }, 0); return; }
+        if (!btn) return;
+        ev.stopPropagation();
+        var wrap = btn.parentElement, menu = wrap.querySelector(".persp-view-menu");
+        wrap.classList.toggle("open");
+        if (wrap.classList.contains("open")) {
+            var r = btn.getBoundingClientRect();
+            menu.style.top = Math.min(r.bottom + 4, window.innerHeight - menu.offsetHeight - 8) + "px";
+            menu.style.left = Math.min(r.left, window.innerWidth - menu.offsetWidth - 8) + "px";
+        }
+    }, true);
 
     // ============================================================================
     // DRAG TO RESIZE (user, 2026-12-14): the question column, the commentator columns

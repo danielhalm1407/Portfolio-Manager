@@ -81,8 +81,24 @@
   .rname:hover { color: var(--blue); }
   .casebtn { margin-left: 6px; font-size: 10px; color: var(--muted); border: 1px solid var(--line); border-radius: 10px; padding: 0 6px; cursor: pointer; }
   .casebtn.on { color: var(--blue); border-color: var(--blue); }
-  .filterbtn { float: right; font-size: 10px; color: var(--muted); cursor: pointer; visibility: hidden; }
-  tr:hover .filterbtn { visibility: visible; }
+  /* Per-row sort & filter button and its floating menu. */
+  .grid .rowhead { padding-right: 34px; }
+  .viewbtn { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 22px; height: 20px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--muted);
+             display: inline-flex; align-items: center; justify-content: center; padding: 0; opacity: .45; cursor: pointer; }
+  tr:hover .viewbtn { opacity: 1; border-color: var(--line); background: #fff; }
+  .viewbtn.on { opacity: 1; color: var(--blue); border-color: var(--blue); background: #eef3fd; }
+  .vmenu { position: fixed; z-index: 70; display: none; min-width: 200px; background: #fff; border: 1px solid #d5dbe3; border-radius: 12px;
+           box-shadow: 0 10px 28px rgba(15,34,65,.18); padding: 6px; }
+  .vmenu.open { display: block; }
+  .vmenu .h { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: 6px 8px 2px; }
+  .vmenu button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 5px 8px; border-radius: 8px; font-size: 12.5px; color: var(--ink); }
+  .vmenu button:hover { background: #f1f4fa; } .vmenu button.on { color: var(--blue); font-weight: 600; }
+  .vmenu .clear { color: var(--muted); border-top: 1px solid #eef0f3; margin-top: 4px; }
+  .bar { cursor: pointer; } .bar:hover { stroke: #0f2241; stroke-width: 1.5; }
+  .binlist { font-size: 12px; margin-top: 6px; }
+  .binlist .bh { font-weight: 600; margin-bottom: 2px; }
+  .binlist .bi { display: flex; gap: 8px; align-items: center; padding: 3px 0; border-top: 1px solid var(--line-soft); cursor: pointer; }
+  .binlist .bi:hover { color: var(--blue); }
   td.cell { text-align: center; height: 34px; }
   body.compact td.cell { height: 26px; }
   .chip { display: inline-block; min-width: 44px; padding: 3px 6px; border-radius: 6px; font-weight: 600; font-size: 12px;
@@ -221,6 +237,7 @@
 <aside class="side" id="side"></aside>
 <aside class="drawer" id="drawer"></aside>
 <div class="tip" id="tip"></div>
+<div class="vmenu" id="vmenu"></div>
 <div class="modal" id="modal"><div class="box">
   <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
     <b>Edits as ledger rows (JSONL)</b><span class="muted">Append to data/processed/theme_scores/scores.jsonl to keep them.</span>
@@ -395,7 +412,7 @@ function scoreStats(ans) {
 // ============================================================================
 // UI STATE
 // ============================================================================
-const S = { expanded: new Set(P.themes.map(t => t.id)), cases: new Set(), filter: null, compact: false, approvedOnly: false,
+const S = { expanded: new Set(P.themes.map(t => t.id)), cases: new Set(), view: null, compact: false, approvedOnly: false,
             sel: null, drawer: null, editSources: null, pickOpen: false, pickQ: "" };
 
 // ============================================================================
@@ -408,11 +425,39 @@ function columns(C) {
   const cols = {};
   rows.forEach(r => { const k = colKey(r); cols[k] = cols[k] || { key: k, name: r.commentator, house: r.house, doc: r.doc_id, date: r.doc_date, source: r.source_label, title: r.doc_title }; });
   let list = Object.values(cols).sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name));
-  if (S.filter) {
-    const subs = SUBS[S.filter] ? [S.filter] : (P.themes.find(t => t.id === S.filter) || { sub_themes: [] }).sub_themes.map(s => s.id);
-    list = list.filter(c => subs.some(s => C[`${c.key}|${s}`]));
+  // Per-row sort / filter (user, 2026-12-14): one row drives the column order and selection.
+  const v = S.view;
+  if (v) {
+    const val = c => rowValue(C, c, v.row, v.case);
+    const keep = { answered: c => val(c) != null, bull: c => val(c) != null && val(c) >= 20, bear: c => val(c) != null && val(c) <= -20,
+      approved: c => { const rs = rowRows(C, c, v.row); return rs.length && rs.every(approved); },
+      proposed: c => rowRows(C, c, v.row).some(r => !approved(r)) }[v.filter];
+    if (keep) list = list.filter(keep);
+    if (v.sort === "score_desc" || v.sort === "score_asc") {
+      // Columns without a value on that row stay at the end either way.
+      const has = list.filter(c => val(c) != null).sort((a, b) => v.sort === "score_desc" ? val(b) - val(a) : val(a) - val(b));
+      list = has.concat(list.filter(c => val(c) == null));
+    } else if (v.sort === "date_asc") list = [...list].sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
+    else if (v.sort === "date_desc") list = [...list].sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name));
   }
   return list;
+}
+function subsOf(row) { return SUBS[row] ? [row] : (P.themes.find(t => t.id === row) || { sub_themes: [] }).sub_themes.map(s => s.id); }
+function rowRows(C, c, row) { return subsOf(row).map(s => C[`${c.key}|${s}`]).filter(r => r && (!S.approvedOnly || approved(r))); }
+function rowValue(C, c, row, kase) {
+  // What one commentator column holds on a row: a stated bound on a case row, the mean of their
+  // sub-question scores on a theme row, else their score.
+  const rs = rowRows(C, c, row);
+  if (kase && kase !== "overall") { const r = rs[0]; return r && r.outcome && r.outcome[kase] != null ? r.outcome[kase] : null; }
+  if (!rs.length) return null;
+  return SUBS[row] ? rs[0].score : rs.reduce((x, r) => x + r.score, 0) / rs.length;
+}
+const SORTS = [["score_desc", "High → low"], ["score_asc", "Low → high"], ["date_desc", "Newest call first"], ["date_asc", "Oldest call first"]];
+const FILTERS = [["answered", "Answered only"], ["bull", "Bullish (≥ +20)"], ["bear", "Bearish (≤ −20)"], ["approved", "Approved only"], ["proposed", "Proposed only"]];
+const SORT_ICON = '<svg class="icon" viewBox="0 0 16 16" fill="currentColor"><path d="M1 3h14v1.6H1zM3.5 7.2h9v1.6h-9zM6 11.4h4V13H6z"/></svg>';
+function viewBtn(row, kase) {
+  const on = S.view && S.view.row === row && S.view.case === kase;
+  return `<button class="viewbtn ${on ? "on" : ""}" data-vrow="${row}" data-vcase="${kase}" title="Sort and filter the commentators by this row">${SORT_ICON}</button>`;
 }
 function summaryCell(vals, rowId) {
   // Overall: the MEDIAN (user, 2026-12-14), n, and a min..max bar with the median ticked.
@@ -451,19 +496,19 @@ function renderGrid() {
     // Theme row: each commentator's rollup is the mean of the sub-themes they answered.
     const rolls = cols.map(c => { const v = subIds.map(s => C[`${c.key}|${s}`]).filter(r => r && (!S.approvedOnly || approved(r))).map(r => r.score); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : null; });
     const allVals = subIds.flatMap(s => answersFor(C, s).map(r => r.score));
-    h += `<tr class="theme"><th class="rowhead"><span class="tog" data-tog="${t.id}">${open ? "▾" : "▸"}</span><span class="rname" data-q="${t.id}">${esc(t.name)}</span><span class="filterbtn" data-filter="${t.id}">filter</span></th>${summaryCell(allVals, t.id)}`;
+    h += `<tr class="theme"><th class="rowhead"><span class="tog" data-tog="${t.id}">${open ? "▾" : "▸"}</span><span class="rname" data-q="${t.id}">${esc(t.name)}</span>${viewBtn(t.id, "overall")}</th>${summaryCell(allVals, t.id)}`;
     rolls.forEach(v => { h += `<td class="cell">${v == null ? "" : chipHTML({ score: v }, "roll")}</td>`; });
     h += "</tr>";
     if (!open) return;
     t.sub_themes.forEach(s => {
       const ans = answersFor(C, s.id), caseOpen = S.cases.has(s.id);
-      h += `<tr class="sub"><th class="rowhead"><span class="rname" data-q="${s.id}">${esc(s.name)}</span><span class="casebtn ${caseOpen ? "on" : ""}" data-case="${s.id}">B/B/B ${caseOpen ? "▴" : "▾"}</span><span class="filterbtn" data-filter="${s.id}">filter</span></th>${summaryCell(ans.map(r => r.score), s.id)}`;
+      h += `<tr class="sub"><th class="rowhead"><span class="rname" data-q="${s.id}">${esc(s.name)}</span><span class="casebtn ${caseOpen ? "on" : ""}" data-case="${s.id}">B/B/B ${caseOpen ? "▴" : "▾"}</span>${viewBtn(s.id, "overall")}</th>${summaryCell(ans.map(r => r.score), s.id)}`;
       cols.forEach(c => { const r = C[`${c.key}|${s.id}`]; const show = r && (!S.approvedOnly || approved(r));
         h += `<td class="cell ${sel.row === s.id && sel.key === c.key ? "sel" : ""}" ${show ? `data-cell="${esc(cellKey(r))}"` : ""}>${show ? chipHTML(r) : ""}</td>`; });
       h += "</tr>";
       if (!caseOpen) return;
       [["Bear case", "low"], ["Base case", "mid"], ["Bull case", "high"]].forEach(([label, bound]) => {
-        h += `<tr class="case"><th class="rowhead">${label}</th>${caseSummary(ans, bound, s.id)}`;
+        h += `<tr class="case"><th class="rowhead">${label}${viewBtn(s.id, bound)}</th>${caseSummary(ans, bound, s.id)}`;
         cols.forEach(c => { const r = C[`${c.key}|${s.id}`]; const v = r && (r.outcome || {})[bound];
           h += `<td class="cell">${v != null ? `<span class="casechip" title="${esc(r.outcome.unit || "")}">${num(v)}${(r.outcome.unit || "").startsWith("%") ? "%" : ""}</span>` : ""}</td>`; });
         h += "</tr>";
@@ -475,7 +520,10 @@ function renderGrid() {
   const docs = new Set(Object.values(C).map(r => r.doc_id)), dates = Object.values(C).map(r => r.doc_date).sort();
   document.getElementById("stats").textContent = dates.length ? `${Object.keys(C).length} answers · ${cols.length} commentator-calls · ${docs.size} calls · ${fmtDate(dates[0])} – ${fmtDate(dates[dates.length - 1])}` : "No scores";
   const fc = document.getElementById("filterChip");
-  if (S.filter) { fc.style.display = ""; fc.innerHTML = `Filter: ${esc((SUBS[S.filter] || P.themes.find(t => t.id === S.filter)).name)} ✕`; } else fc.style.display = "none";
+  if (S.view) { const v = S.view, lab = Object.fromEntries(SORTS.concat(FILTERS));
+    const caseWord = { low: " · Bear case", mid: " · Base case", high: " · Bull case" }[v.case] || "";
+    fc.style.display = ""; fc.innerHTML = `${esc((SUBS[v.row] || P.themes.find(t => t.id === v.row)).name)}${caseWord}: ${[v.sort, v.filter].filter(Boolean).map(x => lab[x]).join(" · ")} · ${cols.length} shown ✕`; }
+  else fc.style.display = "none";
 }
 
 // ============================================================================
@@ -487,7 +535,7 @@ function histSVG({ bins, kdeX, kdeY, xmin, xmax, xlabel, colours, vlines }) {
   const X = x => L + (x - xmin) / (xmax - xmin) * (W - L - R), Y = y => H - B - y / ymax * (H - T - B);
   let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-size="10" font-family="inherit">`;
   for (let k = 0; k <= Math.floor(ymax); k += Math.max(1, Math.ceil(ymax / 4))) s += `<line x1="${L}" x2="${W - R}" y1="${Y(k)}" y2="${Y(k)}" stroke="#eef0f3"/><text x="${L - 4}" y="${Y(k) + 3}" text-anchor="end" fill="#888">${k}</text>`;
-  bins.forEach((b, i) => { if (!b.n) return; s += `<rect x="${X(b.x0) + 1}" y="${Y(b.n)}" width="${Math.max(X(b.x1) - X(b.x0) - 2, 1)}" height="${Y(0) - Y(b.n)}" rx="2" fill="${colours ? colours(b) : "#bcd3fb"}" stroke="#9aa3b2" stroke-width=".6"/>`; });
+  bins.forEach((b, i) => { if (!b.n) return; s += `<rect ${b.keys ? `class="bar" data-keys="${esc(b.keys.join("||"))}" data-label="${num(b.x0)}% to ${num(b.x1)}%"` : ""} x="${X(b.x0) + 1}" y="${Y(b.n)}" width="${Math.max(X(b.x1) - X(b.x0) - 2, 1)}" height="${Y(0) - Y(b.n)}" rx="2" fill="${colours ? colours(b) : "#bcd3fb"}" stroke="#9aa3b2" stroke-width=".6"/>`; });
   if (kdeY) s += `<polyline fill="none" stroke="#0f2241" stroke-width="1.8" points="${kdeX.map((x, i) => `${X(x).toFixed(1)},${Y(kdeY[i]).toFixed(1)}`).join(" ")}"/>`;
   (vlines || []).forEach(v => { s += `<line x1="${X(v.x)}" x2="${X(v.x)}" y1="${T - 4}" y2="${H - B}" stroke="${v.c}" stroke-dasharray="4 3"/><text x="${X(v.x)}" y="${T - 7}" text-anchor="middle" fill="${v.c}" font-weight="600">${v.label}</text>`; });
   s += `<line x1="${L}" x2="${W - R}" y1="${Y(0)}" y2="${Y(0)}" stroke="#9aa3b2"/>`;
@@ -500,7 +548,8 @@ function scoreChart(ans) {
   const W = 400, H = 180, L = 30, R = 10, T = 8, B = 36;
   const bins = []; for (let x = -100; x < 100; x += 20) {
     const inBin = r => r.score >= x && (r.score < x + 20 || (x === 80 && r.score === 100));
-    bins.push({ x0: x, x1: x + 20, a: ans.filter(r => inBin(r) && approved(r)).length, p: ans.filter(r => inBin(r) && !approved(r)).length });
+    bins.push({ x0: x, x1: x + 20, a: ans.filter(r => inBin(r) && approved(r)).length, p: ans.filter(r => inBin(r) && !approved(r)).length,
+                keys: ans.filter(inBin).map(cellKey) });
   }
   const gx = Array.from({ length: 101 }, (_, i) => -100 + 2 * i);
   const gy = kde(ans.map(r => r.score), gx, ans.map(r => KDE_W[r.confidence] || .7), 15).map(y => y * 20);
@@ -509,8 +558,10 @@ function scoreChart(ans) {
   let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-size="10"><defs><pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="#1f2328" stroke-width="1.2" opacity=".55"/></pattern></defs>`;
   for (let k = 0; k <= Math.floor(ymax); k += Math.max(1, Math.ceil(ymax / 4))) s += `<line x1="${L}" x2="${W - R}" y1="${Y(k)}" y2="${Y(k)}" stroke="#eef0f3"/><text x="${L - 4}" y="${Y(k) + 3}" text-anchor="end" fill="#888">${k}</text>`;
   bins.forEach(b => { const c = scoreColour((b.x0 + b.x1) / 2)[0], x = X(b.x0) + 1, w = X(b.x1) - X(b.x0) - 2;
-    if (b.a) s += `<rect x="${x}" y="${Y(b.a)}" width="${w}" height="${Y(0) - Y(b.a)}" fill="${c}" stroke="#9aa3b2" stroke-width=".6"><title>${b.a} approved</title></rect>`;
-    if (b.p) { s += `<rect x="${x}" y="${Y(b.a + b.p)}" width="${w}" height="${Y(b.a) - Y(b.a + b.p)}" fill="${c}" opacity=".6" stroke="#9aa3b2" stroke-width=".6"/><rect x="${x}" y="${Y(b.a + b.p)}" width="${w}" height="${Y(b.a) - Y(b.a + b.p)}" fill="url(#hatch)"><title>${b.p} proposed</title></rect>`; } });
+    // Every bar carries its respondents' cell keys: hover shows them, a tap lists them below.
+    const bar = `class="bar" data-keys="${esc(b.keys.join("||"))}" data-label="${b.x0 > -1 ? "+" : ""}${b.x0} to ${b.x1 > 0 ? "+" : ""}${b.x1}"`;
+    if (b.a) s += `<rect ${bar} x="${x}" y="${Y(b.a)}" width="${w}" height="${Y(0) - Y(b.a)}" fill="${c}" stroke="#9aa3b2" stroke-width=".6"/>`;
+    if (b.p) { s += `<rect x="${x}" y="${Y(b.a + b.p)}" width="${w}" height="${Y(b.a) - Y(b.a + b.p)}" fill="${c}" opacity=".6" stroke="#9aa3b2" stroke-width=".6"/><rect ${bar} x="${x}" y="${Y(b.a + b.p)}" width="${w}" height="${Y(b.a) - Y(b.a + b.p)}" fill="url(#hatch)"/>`; } });
   s += `<polyline fill="none" stroke="#0f2241" stroke-width="1.8" points="${gx.map((x, i) => `${X(x).toFixed(1)},${Y(gy[i]).toFixed(1)}`).join(" ")}"/>`;
   s += `<line x1="${L}" x2="${W - R}" y1="${Y(0)}" y2="${Y(0)}" stroke="#9aa3b2"/>`;
   ans.forEach(r => { s += `<line x1="${X(r.score)}" x2="${X(r.score)}" y1="${Y(0) + 3}" y2="${Y(0) + 11}" stroke="${scoreColour(r.score)[0] === "rgb(255,255,255)" ? "#9aa3b2" : scoreColour(r.score)[0]}" stroke-width="2.5"><title>${esc(r.commentator)} · ${fmtDate(r.doc_date)}: ${r.score > 0 ? "+" : ""}${r.score}</title></line>`; });
@@ -538,7 +589,8 @@ function returnChart(ans, a) {
   let lo = Math.min(a.bear, ...imp.map(o => o.v[0])), hi = Math.max(a.bull, ...imp.map(o => o.v[2]));
   const pad = (hi - lo) * .12 || 1; lo -= pad; hi += pad;
   const nb = 10, w = (hi - lo) / nb, bins = [];
-  for (let i = 0; i < nb; i++) bins.push({ x0: lo + i * w, x1: lo + (i + 1) * w, n: mids.filter(m => m >= lo + i * w && (m < lo + (i + 1) * w || i === nb - 1)).length });
+  for (let i = 0; i < nb; i++) { const inB = m => m >= lo + i * w && (m < lo + (i + 1) * w || i === nb - 1);
+    bins.push({ x0: lo + i * w, x1: lo + (i + 1) * w, n: mids.filter(inB).length, keys: imp.filter(o => inB(o.v[1])).map(o => cellKey(o.r)) }); }
   const gx = Array.from({ length: 121 }, (_, i) => lo + (hi - lo) * i / 120);
   const gy = kde(mids, gx, imp.map(o => KDE_W[o.r.confidence] || .7)).map(y => y * w);
   const svg = histSVG({ bins, kdeX: gx, kdeY: gy, xmin: lo, xmax: hi, xlabel: "Implied return, %",
@@ -585,7 +637,7 @@ function summaryTab(ans) {
   h += `<div class="card chart"><h4>Distribution of scores</h4>
     <div class="stats2"><span>Mean</span><b>${sg(st.mean)}</b><span>Weighted</span><b>${sg(st.wmean)}</b><span>Median</span><b>${sg(st.median)}</b>
       <span>Spread</span><b>${Math.round(st.sd)} · ${st.agreement}</b><span>Bull / neutral / bear</span><b class="wide">${pc(st.bull)} / ${pc(st.neutral)} / ${pc(st.bear)}</b></div>
-    ${scoreChart(ans)}<div class="muted" style="font-size:11px">Bars: answers per 20 points (hatched = proposed, not yet approved). Line: KDE weighted by confidence (high 1, medium 0.7, low 0.4). Ticks: one per answer.</div>
+    ${scoreChart(ans)}<div class="binlist"></div><div class="muted" style="font-size:11px">Bars: answers per 20 points (hatched = proposed, not yet approved). Line: KDE weighted by confidence (high 1, medium 0.7, low 0.4). Ticks: one per answer.</div>
     ${new Set(ans.map(r => r.doc_date)).size > 1 ? `<div class="subt">Over time</div>${timelineChart(ans)}<div class="muted" style="font-size:11px">Dots: each answer at its call date. Line: running mean.</div>` : ""}</div>`;
   // Implied returns: open whenever a question has a return scale. A theme row shows one
   // section per sub-question (returns only compare within one exposure).
@@ -596,7 +648,7 @@ function summaryTab(ans) {
     if (!a && subIds.length > 1) return;
     const title = (subIds.length > 1 ? esc(SUBS[sid].name) + " · " : "") + (a ? `Implied returns · ${nNum} number${nNum === 1 ? "" : "s"} to anchor on` : "Implied returns · needs two stated returns or targets");
     h += `<details class="card fold ${S.sel.focus === "returns" ? "focus" : ""}" ${a ? "open" : ""}><summary><h4>${title}</h4></summary>${a
-      ? `<div class="chart">${returnChart(sa, a)}</div><div class="muted" style="font-size:11px;margin-top:6px">Bear ${num(a.bear)}% · Base ${num(a.base)}% · Bull ${num(a.bull)}% from stated returns and level targets (per year, from today's level). Other answers mapped quantile-wise: −100 → 10th pct (bear), 0 → base, +100 → 90th pct (bull), width by confidence.</div>`
+      ? `<div class="chart">${returnChart(sa, a)}</div><div class="binlist"></div><div class="muted" style="font-size:11px;margin-top:6px">Bear ${num(a.bear)}% · Base ${num(a.base)}% · Bull ${num(a.bull)}% from stated returns and level targets (per year, from today's level). Other answers mapped quantile-wise: −100 → 10th pct (bear), 0 → base, +100 → 90th pct (bull), width by confidence.</div>`
       : `<span class="muted">A question gets a return scale once two answers give a return or a level target (converted from the level on the call date).</span>`}</details>`;
   });
   const stated = ans.filter(r => r.outcome && Object.keys(r.outcome).some(k => k !== "unit"));
@@ -612,7 +664,7 @@ function whoTab(r) {
     <div class="muted" style="margin-top:4px">${esc(r.doc_title)} · ${fmtDate(r.doc_date)} · ${esc(r.source_label)}</div></div>`;
   h += `<div class="card"><h4>Response<span class="r">
       <button class="btn ${r.flagged ? "warn" : ""}" id="flagBtn">${r.flagged ? "⚑ Flagged" : "⚐ Flag"}</button>
-      <button class="btn ${approved(r) ? "ok" : "primary"}" id="approveBtn">${approved(r) ? "✓ Approved" : "Approve"}</button></span></h4>
+      <button class="btn ${approved(r) ? "ok" : "primary"}" id="approveBtn" title="${approved(r) ? "Click to mark it proposed again" : "Approve this score"}">${approved(r) ? "✓ Approved" : "Approve"}</button></span></h4>
     <div style="display:flex;align-items:center;gap:10px">${chipHTML(r)}<span class="muted">${esc(r.status)} · ${esc(r.confidence)} confidence · ${esc(r.horizon)}</span></div>
     <input type="range" class="slider" id="scoreSlider" min="-100" max="100" step="5" value="${r.score}">
     <div style="display:flex;gap:8px;align-items:center"><span class="muted">Confidence</span>
@@ -684,10 +736,10 @@ function renderAll() { renderGrid(); renderSide(); renderDrawer(); if (document.
 const C_ = () => cells();
 document.getElementById("grid").addEventListener("click", e => {
   if (e.target.closest(".grip-x,.grip-y")) return;
-  const t = e.target.closest("[data-tog],[data-case],[data-filter],[data-q],[data-cell],[data-sum]"); if (!t) return;
+  const vb = e.target.closest(".viewbtn"); if (vb) { openViewMenu(vb); return; }
+  const t = e.target.closest("[data-tog],[data-case],[data-q],[data-cell],[data-sum]"); if (!t) return;
   if (t.dataset.tog) { S.expanded.has(t.dataset.tog) ? S.expanded.delete(t.dataset.tog) : S.expanded.add(t.dataset.tog); }
   else if (t.dataset.case) { S.cases.has(t.dataset.case) ? S.cases.delete(t.dataset.case) : S.cases.add(t.dataset.case); }
-  else if (t.dataset.filter) { S.filter = S.filter === t.dataset.filter ? null : t.dataset.filter; }
   else if (t.dataset.q) { S.sel = { row: t.dataset.q, tab: "summary" }; S.pickOpen = false; }
   else if (t.dataset.sum) { S.sel = { row: t.dataset.sum, tab: "summary", focus: t.dataset.focus || null }; S.pickOpen = false; }
   else if (t.dataset.cell) { const r = C_()[t.dataset.cell]; S.sel = { row: r.sub_theme_id, key: colKey(r), tab: "who" }; S.pickOpen = false; }
@@ -714,7 +766,7 @@ document.getElementById("side").addEventListener("click", e => {
   else if (t.closest("[data-pick]")) { const r = C[t.closest("[data-pick]").dataset.pick]; S.sel = { ...S.sel, key: colKey(r), tab: "who", row: SUBS[S.sel.row] ? S.sel.row : S.sel.row }; S.sel.pick = cellKey(r); S.pickOpen = false; S.pickQ = ""; }
   else if (t.dataset.step) { if (!ans.length) return; const i = Math.max(0, ans.indexOf(cur())); const r = ans[(i + +t.dataset.step + ans.length) % ans.length]; S.sel = { ...S.sel, key: colKey(r), tab: "who" }; }
   else if (t.id === "approveAll") { ans.filter(r => !approved(r)).forEach(r => { const k = cellKey(r); EDITS[k] = { ...(EDITS[k] || {}), status: "accepted", author: "user", created: new Date().toISOString().slice(0, 19) + "+00:00" }; }); saveEdits(); }
-  else if (t.id === "approveBtn") { const r = cur(); if (!approved(r)) edit(r, { status: "accepted" }); return; }
+  else if (t.id === "approveBtn") { const r = cur(); edit(r, { status: approved(r) ? "proposed" : "accepted" }); return; }
   else if (t.id === "flagBtn") { const r = cur(); edit(r, { flagged: !r.flagged }); return; }
   else if (t.id === "undoBtn") { delete EDITS[cellKey(cur())]; saveEdits(); }
   else if (t.id === "gearBtn") { const k = cellKey(cur()); S.editSources = S.editSources === k ? null : k; }
@@ -723,6 +775,22 @@ document.getElementById("side").addEventListener("click", e => {
   else return;
   renderAll();
 });
+// Bars: hover lists who is in the bar; a tap pins the list under the chart (each name opens that answer).
+function barPeople(el) { const C = C_(); return (el.dataset.keys || "").split("||").map(k => C[k]).filter(Boolean); }
+document.getElementById("side").addEventListener("mousemove", e => {
+  const b = e.target.closest(".bar"); if (!b) { tip.style.display = "none"; return; }
+  const ppl = barPeople(b);
+  tip.innerHTML = `<div class="t1">${esc(b.dataset.label)} · ${ppl.length}</div>` + ppl.map(r => `<div>${esc(r.commentator)} <span class="muted">${r.score > 0 ? "+" : ""}${r.score} · ${fmtDate(r.doc_date)}${approved(r) ? "" : " · proposed"}</span></div>`).join("");
+  tip.style.display = "block";
+  tip.style.left = Math.max(8, Math.min(e.clientX - 380, innerWidth - 380)) + "px"; tip.style.top = Math.min(e.clientY + 14, innerHeight - tip.offsetHeight - 10) + "px";
+});
+document.getElementById("side").addEventListener("mouseleave", () => tip.style.display = "none");
+document.getElementById("side").addEventListener("click", e => {
+  const b = e.target.closest(".bar"); if (!b) return;
+  const list = b.closest(".card").querySelector(".binlist"), ppl = barPeople(b);
+  list.innerHTML = `<div class="bh">${esc(b.dataset.label)} · ${ppl.length} respondent${ppl.length === 1 ? "" : "s"}</div>` +
+    ppl.map(r => `<div class="bi" data-pick="${esc(cellKey(r))}">${chipHTML(r)}<span>${esc(r.commentator)} <span class="muted">· ${fmtDate(r.doc_date)} · ${esc(SUBS[r.sub_theme_id].name)}</span></span></div>`).join("");
+}, true);
 // Picker filter: typing narrows the list without closing the card.
 document.getElementById("side").addEventListener("input", e => {
   if (e.target.id === "popQ") { S.pickQ = e.target.value; renderSide(); const q = document.getElementById("popQ"); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
@@ -757,7 +825,35 @@ document.getElementById("collapseAll").onclick = () => { S.expanded.clear(); S.c
 document.getElementById("casesAll").onclick = e => { const any = S.cases.size; S.cases.clear(); if (!any) Object.keys(SUBS).forEach(s => S.cases.add(s)); e.target.classList.toggle("on", !any); renderGrid(); };
 document.getElementById("density").onclick = e => { S.compact = !S.compact; document.body.classList.toggle("compact", S.compact); e.target.classList.toggle("on", S.compact); };
 document.getElementById("approvedOnly").onclick = e => { S.approvedOnly = !S.approvedOnly; e.target.classList.toggle("on", S.approvedOnly); renderAll(); };
-document.getElementById("filterChip").onclick = () => { S.filter = null; renderGrid(); };
+document.getElementById("filterChip").onclick = () => { S.view = null; renderGrid(); };
+// ---- The row menu: one floating card, filled for the row whose button was clicked. ----
+const vmenu = document.getElementById("vmenu");
+function openViewMenu(btn) {
+  const row = btn.dataset.vrow, kase = btn.dataset.vcase, v = S.view && S.view.row === row && S.view.case === kase ? S.view : null;
+  const sorts = kase === "overall" ? SORTS : [["score_desc", "Number: high → low"], ["score_asc", "Number: low → high"]].concat(SORTS.slice(2));
+  const filters = kase === "overall" ? FILTERS : [["answered", "Stated a number"]];
+  const item = ([op, label]) => { const on = v && (v.sort === op || v.filter === op); return `<button data-op="${op}" class="${on ? "on" : ""}">${on ? "✓ " : ""}${label}</button>`; };
+  vmenu.innerHTML = `<div class="h">Sort</div>${sorts.map(item).join("")}<div class="h">Filter</div>${filters.map(item).join("")}<button data-op="clear" class="clear">Clear</button>`;
+  vmenu.dataset.row = row; vmenu.dataset.case = kase; vmenu.classList.add("open");
+  const r = btn.getBoundingClientRect();
+  vmenu.style.top = Math.min(r.bottom + 4, innerHeight - vmenu.offsetHeight - 8) + "px";
+  vmenu.style.left = Math.min(r.left, innerWidth - vmenu.offsetWidth - 8) + "px";
+}
+vmenu.addEventListener("click", e => {
+  const b = e.target.closest("[data-op]"); if (!b) return;
+  const op = b.dataset.op, row = vmenu.dataset.row, kase = vmenu.dataset.case;
+  if (op === "clear") S.view = null;
+  else {
+    // A sort or filter on the row already driving the view combines with it; another row starts afresh.
+    const same = S.view && S.view.row === row && S.view.case === kase;
+    const v = same ? { ...S.view } : { row, case: kase, sort: null, filter: null };
+    const key = SORTS.some(([o]) => o === op) ? "sort" : "filter";
+    v[key] = v[key] === op ? null : op;
+    S.view = v.sort || v.filter ? v : null;
+  }
+  vmenu.classList.remove("open"); renderGrid();
+});
+document.addEventListener("click", e => { if (!e.target.closest("#vmenu,.viewbtn")) vmenu.classList.remove("open"); });
 document.getElementById("resetBtn").onclick = () => { if (confirm("Drop every local edit?")) { EDITS = {}; saveEdits(); renderAll(); } };
 // Export: full ledger rows for every edited cell, ready to append (supersession keeps history).
 function exportRows() { const C = cells(); return Object.keys(EDITS).map(k => { const base = P.rows.find(r => cellKey(r) === k); return JSON.stringify({ ...base, ...EDITS[k] }); }).join("\n"); }
