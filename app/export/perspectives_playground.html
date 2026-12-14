@@ -63,10 +63,18 @@
   .grid td.cell { width: var(--col-w); min-width: var(--col-w); max-width: var(--col-w); }
   .grid .sumcell:hover { background: #eef3fd; }
   /* Drag handles: right edge of a header cell (width), bottom of the corner (header height). */
-  .grip-x { position: absolute; top: 0; right: -3px; width: 7px; height: 100%; cursor: col-resize; z-index: 8; }
-  .grip-y { position: absolute; left: 0; right: 0; bottom: -3px; height: 7px; cursor: row-resize; z-index: 8; }
+  .grip-x { position: absolute; top: 0; right: 0; width: 8px; height: 100%; cursor: col-resize; z-index: 8; }
+  .grip-y { position: absolute; left: 0; right: 0; bottom: 0; height: 8px; cursor: row-resize; z-index: 8; }
   .grip-x:hover, .grip-y:hover, .grip-x.on, .grip-y.on { background: rgba(47,111,222,.35); }
   body.resizing { user-select: none; }
+  .grip-x, .grip-y { touch-action: none; }
+  /* Touch screens: wider grips with a visible bar, and row buttons always shown (no hover). */
+  @media (pointer: coarse) {
+    .grip-x { width: 20px; right: 0; } .grip-y { height: 20px; bottom: 0; }
+    .grip-x::after { content: ""; position: absolute; top: 30%; bottom: 30%; right: 3px; width: 4px; border-radius: 2px; background: rgba(47,111,222,.45); }
+    .grip-y::after { content: ""; position: absolute; left: 35%; right: 35%; bottom: 3px; height: 4px; border-radius: 2px; background: rgba(47,111,222,.45); }
+    .viewbtn { opacity: 1; }
+  }
   .icon { width: 14px; height: 14px; vertical-align: -2px; }
   .colhead .who { font-weight: 600; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .colhead .meta { font-weight: 400; color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -240,7 +248,7 @@
 <div class="vmenu" id="vmenu"></div>
 <div class="modal" id="modal"><div class="box">
   <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-    <b>Edits as ledger rows (JSONL)</b><span class="muted">Append to data/processed/theme_scores/scores.jsonl to keep them.</span>
+    <b>Edits as ledger rows (JSONL)</b><span class="muted">Download, then <code>python src/pipelines/import_playground_edits.py perspectives_edits.jsonl --apply</code> adds them to the ledger.</span>
     <span style="flex:1"></span><button class="btn" id="dlBtn">Download</button><button class="btn" id="closeModal">Close</button>
   </div>
   <textarea id="jsonl" readonly></textarea>
@@ -369,7 +377,7 @@ function kde(points, grid, weights, bw) {
 // HELPERS
 // ============================================================================
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const num = x => Math.abs(x) >= 1000 ? Math.round(x).toLocaleString() : (+x.toFixed(2)).toString();
+window.num = x => Math.abs(x) >= 1000 ? Math.round(x).toLocaleString() : (+x.toFixed(2)).toString();
 const fmtDate = iso => { const d = new Date(iso + "T12:00:00Z"); return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }); };
 function chipHTML(r, extra) {
   const [bg, fg] = scoreColour(r.score);
@@ -448,7 +456,7 @@ function rowValue(C, c, row, kase) {
   // What one commentator column holds on a row: a stated bound on a case row, the mean of their
   // sub-question scores on a theme row, else their score.
   const rs = rowRows(C, c, row);
-  if (kase && kase !== "overall") { const r = rs[0]; return r && r.outcome && r.outcome[kase] != null ? r.outcome[kase] : null; }
+  if (kase && kase !== "overall") { const r = rs[0]; return r ? caseValue(r.outcome, kase)[0] : null; }
   if (!rs.length) return null;
   return SUBS[row] ? rs[0].score : rs.reduce((x, r) => x + r.score, 0) / rs.length;
 }
@@ -469,13 +477,24 @@ function summaryCell(vals, rowId) {
   return `<td class="sumcell" data-sum="${rowId}" title="Open the distribution"><div class="sum-top"><span class="chip roll" style="background:${bg};color:${scoreColour(avg)[1]}">${avg > 0 ? "+" : ""}${Math.round(avg)}</span><span class="sum-n">med · n=${vals.length}</span></div>
     <div class="range"><div class="fill" style="left:${L(lo)}%;width:${Math.max(L(hi) - L(lo), 1)}%;background:linear-gradient(90deg,${scoreColour(lo)[0]},${scoreColour(hi)[0]})"></div><div class="mean" style="left:${L(avg)}%"></div></div></td>`;
 }
+function caseValue(o, bound) {
+  // Port of targets.case_value: a converted level target shows its return to target from today,
+  // with the return from the call-date level in brackets ("+97% (+97%)"); else the stated number.
+  o = o || {}; const imp = o.implied;
+  const pct = x => (x >= 0 ? "+" : "") + (Math.abs(x) >= 10 ? x.toFixed(0) : x.toFixed(1)) + "%";
+  if (imp && imp.now && imp.now[bound] != null) return [imp.now[bound], `${pct(imp.now[bound])} (${pct(imp.at_call[bound])})`, `% to ${imp.name} target, from today (from the call)`];
+  const v = o[bound]; if (v == null) return [null, "", o.unit || ""];
+  return [v, num(v) + ((o.unit || "").startsWith("%") ? "%" : ""), o.unit || ""];
+}
 function caseSummary(ans, bound, subId) {
-  const vals = ans.map(r => [r, (r.outcome || {})[bound]]).filter(([, v]) => v != null);
+  const vals = ans.map(r => [r, caseValue(r.outcome, bound)[0], caseValue(r.outcome, bound)[2]]).filter(([, v]) => v != null);
   if (!vals.length) return `<td class="sumcell" data-sum="${subId}" data-focus="returns"><span class="sum-sub">—</span></td>`;
-  const units = new Set(vals.map(([r]) => r.outcome.unit || "")), nums = vals.map(([, v]) => v);
+  const units = new Set(vals.map(([, , u]) => u)), nums = vals.map(([, v]) => v);
   if (units.size === 1) {
     const lo = Math.min(...nums), hi = Math.max(...nums), avg = median(nums), span = (hi - lo) || 1;
     const u = [...units][0];
+    // Converted targets are returns: signed percentages, not 97.46.
+    const num = u.startsWith("% to") ? (x => (x >= 0 ? "+" : "") + (Math.abs(x) >= 10 ? x.toFixed(0) : x.toFixed(1)) + "%") : window.num;
     return `<td class="sumcell" data-sum="${subId}" data-focus="returns"><div class="sum-top"><span class="sum-avg">Med ${num(avg)}</span><span class="sum-n">n=${nums.length}</span></div>
       <div class="range"><div class="fill" style="left:0;width:100%;background:#bcd3fb"></div><div class="mean" style="left:${100 * (avg - lo) / span}%"></div></div>
       <div class="sum-sub" title="${esc(u)}">${num(lo)}–${num(hi)} · ${esc(u)}</div></td>`;
@@ -510,7 +529,8 @@ function renderGrid() {
       [["Bear case", "low"], ["Base case", "mid"], ["Bull case", "high"]].forEach(([label, bound]) => {
         h += `<tr class="case"><th class="rowhead">${label}${viewBtn(s.id, bound)}</th>${caseSummary(ans, bound, s.id)}`;
         cols.forEach(c => { const r = C[`${c.key}|${s.id}`]; const v = r && (r.outcome || {})[bound];
-          h += `<td class="cell">${v != null ? `<span class="casechip" title="${esc(r.outcome.unit || "")}">${num(v)}${(r.outcome.unit || "").startsWith("%") ? "%" : ""}</span>` : ""}</td>`; });
+          const cv = r ? caseValue(r.outcome, bound) : [null];
+          h += `<td class="cell">${cv[0] != null ? `<span class="casechip" title="${esc(r.outcome.unit || "")}${r.outcome.implied ? " · " + esc(impliedText(r.outcome.implied)) : ""}">${esc(cv[1])}</span>` : ""}</td>`; });
         h += "</tr>";
       });
     });
@@ -870,18 +890,21 @@ const SIZE_KEY = "persp-playground-sizes-v1";
 let SIZES = {}; try { SIZES = JSON.parse((store && store.getItem(SIZE_KEY)) || "{}"); } catch (e) { SIZES = {}; }
 Object.entries(SIZES).forEach(([k, v]) => document.documentElement.style.setProperty(k, v + "px"));
 const LIMITS = { "--rowhead-w": [120, 600], "--col-w": [56, 280], "--head-h": [40, 220] };
-document.getElementById("grid").addEventListener("mousedown", e => {
+// POINTER events so the same drag works with a mouse and on an iPad (touch never fires mousedown);
+// the grip captures the pointer and has touch-action: none, so the table does not scroll instead.
+document.getElementById("grid").addEventListener("pointerdown", e => {
   const g = e.target.closest(".grip-x,.grip-y"); if (!g) return;
   e.preventDefault(); e.stopPropagation();
+  try { g.setPointerCapture(e.pointerId); } catch (err) {}
   const prop = g.dataset.size, th = g.parentElement, isX = g.classList.contains("grip-x");
   const start = isX ? e.clientX : e.clientY, base = isX ? th.getBoundingClientRect().width : th.getBoundingClientRect().height;
   g.classList.add("on"); document.body.classList.add("resizing");
   const move = ev => { const [lo, hi] = LIMITS[prop]; SIZES[prop] = Math.round(Math.max(lo, Math.min(hi, base + (isX ? ev.clientX : ev.clientY) - start)));
     document.documentElement.style.setProperty(prop, SIZES[prop] + "px"); };
   const up = () => { g.classList.remove("on"); document.body.classList.remove("resizing");
-    document.removeEventListener("mousemove", move); document.removeEventListener("mouseup", up);
+    g.removeEventListener("pointermove", move); g.removeEventListener("pointerup", up); g.removeEventListener("pointercancel", up);
     if (store) store.setItem(SIZE_KEY, JSON.stringify(SIZES)); };
-  document.addEventListener("mousemove", move); document.addEventListener("mouseup", up);
+  g.addEventListener("pointermove", move); g.addEventListener("pointerup", up); g.addEventListener("pointercancel", up);
 });
 document.getElementById("grid").addEventListener("dblclick", e => {
   const g = e.target.closest(".grip-x,.grip-y"); if (!g) return;

@@ -68,7 +68,7 @@ Progress: [█████░░░░░] 50%
 | 14 | Regime labelling and scenario guardrails | TBD | Not started | - |
 | 15 | Conviction write-up — how much hedging is enough | TBD | Not started | - |
 | 16 | Strategy architecture consolidation | 7 | In progress (16-02, 16-03 complete 2026-09-20) | - |
-| 17 | Theme scoring console | 8 | In progress (17-01 to 17-04 complete 2026-12-14) | - |
+| 17 | Theme scoring console | 9 | In progress (17-01 to 17-04 complete 2026-12-14) | - |
 | 18 | Views to weights | 3 | Not started (design written 2026-12-14) | - |
 | 19 | Macro state | TBD | Pinned (user, 2026-12-14) | - |
 
@@ -253,6 +253,9 @@ the user.
   approved / proposed bars, rug, over-time view); implied returns folded beneath it; level
   targets converted to returns from the call-date level and from today's
   (`research/targets.py`, `fetch_reference_levels.py`, `config/outcome_references.yaml`)
+- [x] 17-09: Grid usability — drag-resize (pointer events, works on iPad), sort and filter on
+  every row, median summaries, who-is-in-each-bar, converted targets shown as returns on the
+  Bear / Base / Bull rows; `import_playground_edits.py` brings playground edits into the ledger
 - [ ] 17-05: AI score proposals as a Claude Code SKILL run on the user's subscription (rubric,
   output schema and quote verifier as the skill's parts; `claude -p` for headless runs).
   The direct Claude API pipeline (structured outputs, Batch API, cached rubric) is PINNED
@@ -416,6 +419,13 @@ published research pages are not touched by this track.
   hedge leg, plus a simple manual buy/sell ticket, all through `OrderApp` with the same five
   safety gates as `rebalance_live.py`, and every action written to `outputs/live/`. Full order
   entry stays in IBKR.
+- [ ] 10-11: Static console snapshot (user, 2026-12-14). The console as one self-contained HTML
+  page, like the theme playground: cached prices, model-portfolio paths, attribution and the
+  watch list baked in as JSON, charts drawn client-side, so it opens on any device with no
+  server. The personal portfolio stays OUT (public repo; and it needs the live IBKR read).
+  Interactions that only rearrange cached data (ranges, chart modes, theme / ticker views,
+  saved model portfolios) carry over; anything that calls IBKR or writes orders does not.
+  Builds on 10-01's static-export pattern.
 
 **Recommended stack (2026-12-05):** Dash, locally hosted, before considering a JavaScript
 front end. Reasons: every figure builder, the accounting engine and the IBKR client are Python

@@ -167,8 +167,13 @@
         var g = document.createElement("span");
         g.className = cls;
         g.title = "Drag to resize";
-        g.addEventListener("mousedown", function (ev) {
+        // POINTER events, not mouse events: one code path for mouse, pen and touch (iPad sends
+        // touch, which mousedown never sees). The pointer is captured by the handle, so the drag
+        // keeps tracking even when the finger leaves the thin handle; CSS sets touch-action: none
+        // on it so the browser does not scroll the table instead.
+        g.addEventListener("pointerdown", function (ev) {
             ev.preventDefault(); ev.stopPropagation();
+            try { g.setPointerCapture(ev.pointerId); } catch (e) {}
             var start = axis === "x" ? ev.clientX : ev.clientY;
             var base = axis === "x" ? th.getBoundingClientRect().width : th.getBoundingClientRect().height;
             g.classList.add("dragging"); document.body.classList.add("persp-resizing");
@@ -178,11 +183,13 @@
             }
             function up() {
                 g.classList.remove("dragging"); document.body.classList.remove("persp-resizing");
-                document.removeEventListener("mousemove", move); document.removeEventListener("mouseup", up);
+                g.removeEventListener("pointermove", move); g.removeEventListener("pointerup", up); g.removeEventListener("pointercancel", up);
                 try { localStorage.setItem(SIZE_KEY, JSON.stringify(sizes)); } catch (e) {}
             }
-            document.addEventListener("mousemove", move); document.addEventListener("mouseup", up);
+            g.addEventListener("pointermove", move); g.addEventListener("pointerup", up); g.addEventListener("pointercancel", up);
         });
+        // A tap would otherwise bubble up as a click on the header cell.
+        g.addEventListener("click", function (ev) { ev.stopPropagation(); });
         // A double-click puts that size back to the default.
         g.addEventListener("dblclick", function (ev) {
             ev.stopPropagation(); delete sizes[prop]; document.documentElement.style.removeProperty(prop);

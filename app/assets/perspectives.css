@@ -380,8 +380,8 @@
 .persp-label { min-width: 0; }
 .persp-table .persp-colhead { width: var(--persp-col-w, 84px); min-width: var(--persp-col-w, 84px); max-width: var(--persp-col-w, 84px); }
 .persp-table .persp-group-row + tr th { height: var(--persp-head-h, auto); }
-.persp-grip-x { position: absolute; top: 0; right: -3px; width: 7px; height: 100%; cursor: col-resize; z-index: 5; }
-.persp-grip-y { position: absolute; left: 0; right: 0; bottom: -3px; height: 7px; cursor: row-resize; z-index: 5; }
+.persp-grip-x { position: absolute; top: 0; right: 0; width: 8px; height: 100%; cursor: col-resize; z-index: 5; }
+.persp-grip-y { position: absolute; left: 0; right: 0; bottom: 0; height: 8px; cursor: row-resize; z-index: 5; }
 .persp-grip-x:hover, .persp-grip-x.dragging { background: rgba(47, 111, 222, .35); }
 .persp-grip-y:hover, .persp-grip-y.dragging { background: rgba(47, 111, 222, .35); }
 body.persp-resizing { user-select: none; cursor: col-resize; }
@@ -408,3 +408,14 @@ body.persp-resizing { user-select: none; cursor: col-resize; }
 .persp-view-item:hover { background: #f1f4fa; }
 .persp-view-item.on { color: #2f6fde; font-weight: 600; }
 .persp-view-clear { color: var(--t-muted); border-top: 1px solid #eef0f3; border-radius: 0 0 8px 8px; margin-top: 4px; }
+
+/* Resize handles take touch: no browser scrolling on them, and on touch screens (iPad) a wider,
+   always-visible grip, since there is no hover to reveal it. */
+.persp-grip-x, .persp-grip-y { touch-action: none; }
+@media (pointer: coarse) {
+    .persp-grip-x { width: 20px; right: 0; }
+    .persp-grip-y { height: 20px; bottom: 0; }
+    .persp-grip-x::after { content: ""; position: absolute; top: 30%; bottom: 30%; right: 3px; width: 4px; border-radius: 2px; background: rgba(47, 111, 222, .45); }
+    .persp-grip-y::after { content: ""; position: absolute; left: 35%; right: 35%; bottom: 3px; height: 4px; border-radius: 2px; background: rgba(47, 111, 222, .45); }
+    .persp-view-btn { opacity: 1; }
+}

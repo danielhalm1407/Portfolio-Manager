@@ -150,3 +150,27 @@ def implied_text(implied: dict) -> str:
         text += (f" · {pct(implied['now_pa'][k])} ({pct(implied['at_call_pa'][k])}) a year over "
                  f"{round(implied['years'], 1):g}y")
     return text
+
+
+def case_value(outcome: dict, bound: str) -> tuple[float | None, str, str]:
+    # ============================================================================
+    # WHAT A BEAR / BASE / BULL CELL SHOWS for one bound ("low" / "mid" / "high"):
+    # (value, label, unit). A converted level target shows its RETURN to target from
+    # today's level, with the return from the level on the call date in brackets
+    # (user, 2026-12-14: "+97% (+97%)", never "10,000"); anything else shows the
+    # stated number in its own unit.
+    # ============================================================================
+    o = outcome or {}
+    imp = o.get("implied") or {}
+    if imp.get("now", {}).get(bound) is not None:
+        now, then = imp["now"][bound], imp["at_call"][bound]
+
+        def pct(x):
+            return f"{x:+.0f}%" if abs(x) >= 10 else f"{x:+.1f}%"
+        return now, f"{pct(now)} ({pct(then)})", f"% to {imp['name']} target, from today (from the call)"
+    v = o.get(bound)
+    if v is None:
+        return None, "", o.get("unit", "")
+    unit = o.get("unit", "")
+    n = f"{v:,.0f}" if abs(v) >= 1000 else f"{v:g}"
+    return v, f"{n}%" if unit.startswith("%") else n, unit

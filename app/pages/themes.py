@@ -47,7 +47,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import console_data as data  # noqa: E402
 from components.transcript import question_before, render_transcript  # noqa: E402
 from portutils.research.imputation import anchors, impute, kde  # noqa: E402
-from portutils.research.targets import implied_text  # noqa: E402
+from portutils.research.targets import case_value, implied_text  # noqa: E402
 from portutils.research.scores import is_approved, latest_scores, score_colour, theme_rollup  # noqa: E402
 import plotly.graph_objects as go  # noqa: E402
 
@@ -517,13 +517,16 @@ def render_table(expanded, filter_row, selected, _version, density):
     all_cols = _columns(cells)
     columns = all_cols
     view = _as_view(filter_row)
+    # Display copies with level targets converted, for the Bear / Base / Bull rows only:
+    # a KOSPI 10,000 floor shows as "+97% (+97%)", its return from today (from the call).
+    ecells = {r.cell_key: r for r in data.with_implied_returns(list(cells.values()))}
 
     def row_value(c, row_id, case):
         # The number a commentator column holds on one row: a stated bound on a case row, the
         # mean of their sub-question scores on a theme row, else their score.
         if case != "overall":
-            r = cells.get(f"{c['key']}|{row_id}")
-            return (r.outcome or {}).get(case) if r else None
+            r = ecells.get(f"{c['key']}|{row_id}")
+            return case_value(r.outcome, case)[0] if r else None
         if row_id in subs_of:
             return theme_rollup(cells, c["key"], subs_of[row_id])
         r = cells.get(f"{c['key']}|{row_id}")
@@ -591,24 +594,26 @@ def render_table(expanded, filter_row, selected, _version, density):
     def case_summary(sub_id, bound):
         # Numeric sub-question summary: median and a min..max bar when every stated number shares a
         # unit (e.g. "% equity return"); otherwise just how many experts put a number on it.
-        vals = [(r, _case_value(r.outcome, bound)) for r in _answers(cells, sub_id)]
-        vals = [(r, v) for r, v in vals if v is not None]
+        vals = [(r, case_value(ecells[r.cell_key].outcome, bound)) for r in _answers(cells, sub_id)]
+        vals = [(r, cv) for r, cv in vals if cv[0] is not None]
         if not vals:
             return html.Td(html.Div("—", className="persp-sum-sub"), className="persp-sumcell persp-sumcell-first")
-        units = {r.outcome.get("unit", "") for r, _ in vals}
-        nums = [v for _, v in vals]
+        units = {cv[2] for _, cv in vals}
+        nums = [cv[0] for _, cv in vals]
         if len(units) == 1:
             lo, hi, avg = min(nums), max(nums), statistics.median(nums)   # median, as in Overall
             span = (hi - lo) or 1
             unit = next(iter(units))
+            # Converted targets are returns: show them as signed percentages, not 97.46.
+            f = (lambda v: f"{v:+.0f}%" if abs(v) >= 10 else f"{v:+.1f}%") if unit.startswith("% to") else _num
             body = [
-                html.Div([html.Span(f"Med {_num(avg)}", className="persp-case-avg"),
+                html.Div([html.Span(f"Med {f(avg)}", className="persp-case-avg"),
                           html.Span(f"n={len(nums)}", className="persp-sum-n")], className="persp-sum-top"),
                 html.Div(className="persp-range", children=[
                     html.Div(className="persp-range-fill persp-range-case", style={"left": "0%", "width": "100%"}),
                     html.Div(className="persp-range-mean", style={"left": f"{100 * (avg - lo) / span}%"}),
                 ]),
-                html.Div(f"{_num(lo)}–{_num(hi)} · {unit}", className="persp-sum-sub", title=unit),
+                html.Div(f"{f(lo)}–{f(hi)} · {unit}", className="persp-sum-sub", title=unit),
             ]
         else:
             body = [html.Div(f"n={len(nums)} stated", className="persp-case-avg"),
@@ -617,13 +622,14 @@ def render_table(expanded, filter_row, selected, _version, density):
             body, id={"type": "psum", "row": sub_id, "case": bound}, n_clicks=0, className="persp-sum"))
 
     def case_cell(col, sub_id, bound):
-        row = cells.get(f"{col['key']}|{sub_id}")
-        text = _case_label(row.outcome, bound) if row else ""
+        row = ecells.get(f"{col['key']}|{sub_id}")
+        text = case_value(row.outcome, bound)[1] if row else ""
         if not text:
             return html.Td(className="persp-cell")
         return html.Td(className="persp-cell", children=html.Div(
             text, id={"type": "pcell", "key": f"{row.cell_key}|{bound}"}, n_clicks=0, className="persp-case-chip",
-            title=f"{row.commentator}: {_outcome_text(row.outcome)}"))
+            title=f"{row.commentator}: {_outcome_text(row.outcome)}"
+                  + (f" · {implied_text(row.outcome['implied'])}" if row.outcome.get("implied") else "")))
 
     def score_cell(col, sub_ids, is_theme):
         if is_theme:
