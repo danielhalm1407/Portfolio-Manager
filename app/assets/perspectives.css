@@ -357,3 +357,18 @@
 .qp-imp-how { font-size: 10.5px; text-align: center; border-radius: 10px; padding: 1px 6px; }
 .qp-imp-stated { background: #12391f; color: #8fe0a8; }
 .qp-imp-imputed { background: #1f3350; color: var(--n-accent); }
+
+/* ---- Score distribution build-out (2026-12-14): stats grid, timeline, folded implied returns ---- */
+.qp-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 12px; margin: 2px 0 8px; }
+.qp-stats > div { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--n-line); padding: 2px 0; }
+.qp-stats > div:last-child { grid-column: 1 / -1; }
+.qp-stat-k { color: var(--n-muted); }
+.qp-stat-v { font-weight: 600; color: #f2f6fb; font-variant-numeric: tabular-nums; }
+.qp-sub-title { margin: 10px 0 2px; color: var(--n-muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.qp-fold > summary { cursor: pointer; list-style: none; }
+.qp-fold > summary::before { content: "▸ "; }
+.qp-fold[open] > summary::before { content: "▾ "; }
+.qp-implied { font-size: 11.5px; color: #8fc1f5; margin-top: 2px; }
+.qp-imp-target { background: #3a2e12; color: #f0c674; }
+.qp-stated { flex-wrap: wrap; }
+.qp-stated .qp-implied { flex-basis: 100%; }

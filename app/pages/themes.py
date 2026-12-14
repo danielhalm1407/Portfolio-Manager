@@ -47,6 +47,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import console_data as data  # noqa: E402
 from components.transcript import question_before, render_transcript  # noqa: E402
 from portutils.research.imputation import anchors, impute, kde  # noqa: E402
+from portutils.research.targets import implied_text  # noqa: E402
 from portutils.research.scores import is_approved, latest_scores, score_colour, theme_rollup  # noqa: E402
 import plotly.graph_objects as go  # noqa: E402
 
@@ -708,24 +709,97 @@ def _chart_layout(fig, x_title, top=6):
     return dcc.Graph(figure=fig, config={"displayModeBar": False}, className="qp-chart")
 
 
+def _score_stats(answers) -> dict:
+    # ============================================================================
+    # THE NUMBERS UNDER THE SCORE CHART (user, 2026-12-14: few experts give returns,
+    # so the score distribution is the main read of a question).
+    #   mean / median      where the room sits
+    #   weighted mean      the same, high-confidence reads counting more (1 / 0.7 / 0.4)
+    #   spread (sd)        how much they disagree; read as consensus < 25 <= split < 50 <= polarised
+    #   bull / neutral / bear shares, with +/-20 as the neutral band (the page's buckets)
+    # ============================================================================
+    scores = [r.score for r in answers]
+    w = [_CONF_WEIGHT.get(r.confidence, 0.7) for r in answers]
+    n = len(scores)
+    mean = sum(scores) / n
+    sd = statistics.stdev(scores) if n > 1 else 0.0
+    return {
+        "n": n, "mean": mean, "median": statistics.median(scores),
+        "wmean": sum(s * x for s, x in zip(scores, w)) / sum(w), "sd": sd,
+        "agreement": "one view" if n == 1 else "consensus" if sd < 25 else "split" if sd < 50 else "polarised",
+        "bull": sum(1 for v in scores if v >= 20) / n, "neutral": sum(1 for v in scores if -20 < v < 20) / n,
+        "bear": sum(1 for v in scores if v <= -20) / n,
+    }
+
+
 def _score_chart(answers):
     # ============================================================================
     # SCORES: a count histogram in 20-point bins across -100..+100, each bar coloured
     # by the score scale, with a confidence-weighted Gaussian KDE laid over it.
+    # Bars are STACKED: approved answers solid, proposed (not yet reviewed) hatched,
+    # so the shape that rests on unreviewed reads is visible at a glance. A rug of
+    # ticks under the axis marks each answer; hover names it.
     # ============================================================================
     scores = [r.score for r in answers]
     edges = list(range(-100, 101, 20))
     centres = [(a + b) / 2 for a, b in zip(edges, edges[1:])]
-    counts = [sum(1 for v in scores if a <= v < b or (b == 100 and v == 100)) for a, b in zip(edges, edges[1:])]
-    fig = go.Figure(go.Bar(x=centres, y=counts, width=[19] * len(centres),
-                           marker=dict(color=[score_colour(c)[0] for c in centres], line=dict(color="#0e1621", width=1)),
-                           hovertemplate="%{x:+.0f} ± 10: %{y}<extra></extra>"))
+
+    def count(rows):
+        return [sum(1 for r in rows if a <= r.score < b or (b == 100 and r.score == 100)) for a, b in zip(edges, edges[1:])]
+
+    approved = [r for r in answers if is_approved(r)]
+    proposed = [r for r in answers if not is_approved(r)]
+    colours = [score_colour(c)[0] for c in centres]
+    fig = go.Figure()
+    fig.add_trace(go.Bar(x=centres, y=count(approved), width=[19] * len(centres), name="approved",
+                         marker=dict(color=colours, line=dict(color="#0e1621", width=1)),
+                         hovertemplate="%{x:+.0f} ± 10: %{y} approved<extra></extra>"))
+    if proposed:
+        fig.add_trace(go.Bar(x=centres, y=count(proposed), width=[19] * len(centres), name="proposed",
+                             marker=dict(color=colours, opacity=0.55, pattern=dict(shape="/", fgcolor="#0e1621", size=5),
+                                         line=dict(color="#0e1621", width=1)),
+                             hovertemplate="%{x:+.0f} ± 10: %{y} proposed<extra></extra>"))
     grid = [x / 2 for x in range(-220, 221)]
     dens = kde(scores, grid, weights=[_CONF_WEIGHT.get(r.confidence, 0.7) for r in answers], bandwidth=15)
     fig.add_trace(go.Scatter(x=grid, y=[d * 20 for d in dens], mode="lines", line=dict(color="#7eb8f7", width=2),
                              hoverinfo="skip"))
+    # Rug: one tick per answer just below zero, so single views are never lost inside a bar.
+    fig.add_trace(go.Scatter(x=scores, y=[-0.18] * len(scores), mode="markers",
+                             marker=dict(symbol="line-ns-open", size=10, line=dict(width=2),
+                                         color=[score_colour(v)[0] for v in scores]),
+                             text=[f"{r.commentator} · {_short_date(r.doc_date)}" for r in answers],
+                             hovertemplate="%{text}: %{x:+.0f}<extra></extra>"))
+    fig.update_layout(barmode="stack")
     fig.update_xaxes(range=[-105, 105], tickvals=[-100, -50, 0, 50, 100])
-    return _chart_layout(fig, "Score")
+    graph = _chart_layout(fig, "Score")
+    graph.figure.update_yaxes(range=[-0.4, max(max(count(answers)), 1) * 1.15])
+    return graph
+
+
+def _score_timeline(answers):
+    # ============================================================================
+    # SCORES OVER TIME: one dot per answer at its call date, coloured by the score,
+    # with the running mean of everything said up to each date. Shows whether a
+    # question's room is drifting, not just where it sits.
+    # ============================================================================
+    rows = sorted(answers, key=lambda r: r.doc_date)
+    dates = sorted({r.doc_date for r in rows})
+    running, seen = [], []
+    for d in dates:
+        seen += [r.score for r in rows if r.doc_date == d]
+        running.append(sum(seen) / len(seen))
+    fig = go.Figure()
+    fig.add_hline(y=0, line=dict(color="#3a4b63", width=1))
+    fig.add_trace(go.Scatter(x=dates, y=running, mode="lines", line=dict(color="#7eb8f7", width=2, shape="hv"),
+                             hovertemplate="%{x}: running mean %{y:+.0f}<extra></extra>"))
+    fig.add_trace(go.Scatter(x=[r.doc_date for r in rows], y=[r.score for r in rows], mode="markers",
+                             marker=dict(size=9, color=[score_colour(r.score)[0] for r in rows], line=dict(color="#0e1621", width=1)),
+                             text=[r.commentator for r in rows], hovertemplate="%{text} · %{x}: %{y:+.0f}<extra></extra>"))
+    graph = _chart_layout(fig, "Call date")
+    graph.figure.update_layout(height=150)
+    graph.figure.update_yaxes(range=[-110, 110], tickvals=[-100, 0, 100], dtick=None)
+    graph.figure.update_xaxes(type="date", tickformat="%-d %b")
+    return graph
 
 
 def _return_chart(answers, a):
@@ -778,6 +852,9 @@ def _summary_tab(cells, row_id, answers):
     # distribution, stated numbers, and the quote bank (one best quote per answer).
     # ============================================================================
     sub_name = _taxonomy()[1]
+    # Display copies with level targets converted to returns (from the call date and from
+    # today). Read-only: nothing below writes these back to the ledger.
+    shown = data.with_implied_returns(answers)
     scores = [r.score for r in answers]
     mean = sum(scores) / len(scores)
     approved = sum(1 for r in answers if is_approved(r))
@@ -803,7 +880,15 @@ def _summary_tab(cells, row_id, answers):
             html.Span(str(n), className="qp-dist-n"),
         ]))
 
-    stated = [r for r in answers if r.outcome]
+    stated = [r for r in shown if r.outcome]
+    st = _score_stats(answers)
+    a = anchors(shown)
+    n_numbers = sum(1 for r in shown if impute(r, a)[3] != "imputed") if a else 0
+    stats_grid = html.Div(className="qp-stats", children=[
+        html.Div([html.Span(label, className="qp-stat-k"), html.Span(value, className="qp-stat-v")])
+        for label, value in (("Mean", _fmt(st["mean"])), ("Weighted", _fmt(st["wmean"])),
+                             ("Median", _fmt(st["median"])), ("Spread", f"{st['sd']:.0f} · {st['agreement']}"),
+                             ("Bull / neutral / bear", f"{st['bull']:.0%} / {st['neutral']:.0%} / {st['bear']:.0%}"))])
     quote_bank = []
     for r in answers:
         if not r.best_passage_id:
@@ -833,16 +918,31 @@ def _summary_tab(cells, row_id, answers):
             html.P(summary, className="qp-summary-text"),
             html.Div("Computed from the scores; not model-written.", className="qp-muted qp-small"),
         ]),
-        html.Div(className="qp-box", children=[html.Div("Distribution of scores", className="qp-box-title"),
-                                                _score_chart(answers), *dist]),
-        *([html.Div(className="qp-box", children=[html.Div("Implied returns", className="qp-box-title"),
-                                                  *_return_chart(answers, anchors(answers))])]
-          if anchors(answers) else []),
+        html.Div(className="qp-box", children=[
+            html.Div("Distribution of scores", className="qp-box-title"), stats_grid,
+            _score_chart(answers),
+            html.Div("Bars: answers per 20 points (hatched = proposed, not yet approved). Line: KDE weighted by "
+                     "confidence. Ticks: one per answer.", className="qp-muted qp-small"),
+            *dist,
+            *([html.Div("Over time", className="qp-sub-title"), _score_timeline(answers)]
+              if len({r.doc_date for r in answers}) > 1 else []),
+        ]),
+        # Implied returns: secondary, folded away, because few experts give a number.
+        html.Details(className="qp-box qp-fold", children=[
+            html.Summary(f"Implied returns · {n_numbers} number{'s' if n_numbers != 1 else ''} to anchor on"
+                         if a else "Implied returns · needs two stated returns or targets", className="qp-box-title"),
+            *(_return_chart(shown, a) if a else
+              [html.Div("A question gets a return scale once two answers give a return or a level target "
+                        "(converted from the level on the call date).", className="qp-muted qp-small")]),
+        ]),
         html.Div(className="qp-box", children=[
             html.Div("Stated numbers", className="qp-box-title"),
             *([html.Div(className="qp-stated", children=[
                 html.Span(_outcome_text(r.outcome), className="qp-stated-num"),
-                html.Span(f"{r.commentator} · {_short_date(r.doc_date)}", className="qp-muted")]) for r in stated]
+                html.Span(f"{r.commentator} · {_short_date(r.doc_date)}", className="qp-muted"),
+                # A level target, priced: return to target from today's level (from the level at the call).
+                *([html.Div(implied_text(r.outcome["implied"]), className="qp-implied")]
+                  if r.outcome.get("implied") else [])]) for r in stated]
               or [html.Div("No one put a number on this yet.", className="qp-muted")]),
         ]),
         html.Div(className="qp-box", children=[
@@ -909,6 +1009,8 @@ def _who_tab(cells, selected, answers, edit):
                     html.Div([html.Span(_CONF_DOTS.get(row.confidence, ""), className=f"qp-dots qp-dots-{row.confidence}"),
                               f" {row.confidence.title()} confidence"], className="qp-muted"),
                     html.Div(f"Stated: {_outcome_text(row.outcome)}", className="qp-stated-num") if row.outcome else None,
+                    *([html.Div(implied_text(o["implied"]), className="qp-implied")]
+                      if (o := data.with_implied_returns([row])[0].outcome or {}).get("implied") else []),
                 ]),
             ]),
         ]),

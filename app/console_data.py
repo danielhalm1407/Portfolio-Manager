@@ -516,6 +516,30 @@ def load_passage_texts(doc_id: str) -> dict[str, str]:
     return _PASSAGE_CACHE[doc_id]
 
 
+REFERENCE_LEVELS = ROOT / "data" / "processed" / "theme_scores" / "reference_levels.csv"
+
+
+def load_reference_levels() -> dict[str, list[tuple[str, float]]]:
+    """ticker -> date-sorted [(iso date, close)] from fetch_reference_levels.py's cache; {} if absent."""
+    import csv
+    out: dict[str, list[tuple[str, float]]] = {}
+    if REFERENCE_LEVELS.exists():
+        with REFERENCE_LEVELS.open(encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                out.setdefault(row["ticker"], []).append((row["date"], float(row["close"])))
+    return {k: sorted(v) for k, v in out.items()}
+
+
+def with_implied_returns(rows):
+    """Display copies of ledger rows with level targets converted (portutils.research.targets).
+
+    For the page's charts and text only: the copies carry outcome["implied"], which must never be
+    written back to the ledger, so callers keep using the plain rows for every write.
+    """
+    from portutils.research.targets import enrich
+    return enrich(rows, config.OUTCOME_REFERENCES, load_reference_levels())
+
+
 def research_themes() -> list[dict]:
     """The perspectives page's rows: themes with their sub-themes (config/research_themes.yaml)."""
     return config.RESEARCH_THEMES

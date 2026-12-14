@@ -41,6 +41,24 @@ def is_return_unit(unit: str) -> bool:
     return any(k in u for k in _RETURN_UNITS)
 
 
+def return_view(o: dict) -> dict:
+    # ============================================================================
+    # THE RETURN-LIKE BOUNDS OF ONE OUTCOME, {low, mid, high} in % (any subset).
+    #   - A stated return ("% equity return", "% a year") is used as given.
+    #   - A level target converted by portutils.research.targets carries
+    #     outcome["implied"]; its PER-YEAR return from TODAY's level is used, so a
+    #     3-5 year KOSPI floor sits on the same scale as a 12-month return, and
+    #     the view is priced from where the market is now, not where it was.
+    #   - Anything else (yields, growth rates) gives {}.
+    # ============================================================================
+    o = o or {}
+    if is_return_unit(o.get("unit", "")):
+        return {k: o[k] for k in ("low", "mid", "high") if o.get(k) is not None}
+    imp = o.get("implied") or {}
+    pa = imp.get("now_pa") or {}
+    return {k: v for k, v in pa.items() if v is not None}
+
+
 def anchors(answers) -> dict | None:
     # ============================================================================
     # BEAR / BASE / BULL from the stated return numbers of one question's answers.
@@ -50,9 +68,8 @@ def anchors(answers) -> dict | None:
     # ============================================================================
     lows, mids, highs = [], [], []
     for r in answers:
-        o = r.outcome or {}
-        if not is_return_unit(o.get("unit", "")):
-            continue
+        # Stated returns and converted level targets alike (return_view above).
+        o = return_view(r.outcome)
         if o.get("low") is not None:
             lows.append(o["low"])
         if o.get("mid") is not None:
@@ -85,14 +102,17 @@ def quantile_to_return(q: float, a: dict) -> float:
 
 def impute(row, a: dict) -> tuple[float, float, float, str]:
     # ============================================================================
-    # ONE ANSWER -> (low, mid, high, how). A stated return wins ("stated"); otherwise
+    # ONE ANSWER -> (low, mid, high, how). A stated return wins ("stated"), then a
+    # converted level target ("target", per year from today's level); otherwise
     # the score and its confidence band are mapped through the split-normal ("imputed").
     # ============================================================================
-    o = row.outcome or {}
-    if is_return_unit(o.get("unit", "")) and any(o.get(k) is not None for k in ("low", "mid", "high")):
+    # A stated return, or a level target converted to a per-year return from today, wins.
+    o = return_view(row.outcome)
+    if o:
         vals = [o[k] for k in ("low", "mid", "high") if o.get(k) is not None]
         mid = o.get("mid") if o.get("mid") is not None else sum(vals) / len(vals)
-        return min(vals), mid, max(vals), "stated"
+        how = "target" if (row.outcome or {}).get("implied") else "stated"
+        return min(vals), mid, max(vals), how
     w = _HALF_WIDTH.get(row.confidence, 12)
     lo = quantile_to_return(score_to_quantile(row.score - w), a)
     hi = quantile_to_return(score_to_quantile(row.score + w), a)

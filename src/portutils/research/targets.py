@@ -1,0 +1,152 @@
+"""Level targets -> implied returns, measured from the level when the view was given.
+
+Pure: numbers and dates in, numbers out. The levels come from
+src/pipelines/fetch_reference_levels.py (Yahoo closes cached beside the ledger); the console and
+the playground call `enrich` when they load the ledger.
+
+WHY FROM THE CALL DATE (user spec, 2026-12-14)
+----------------------------------------------
+A target is a view about the path from where the market stood WHEN IT WAS SAID. "KOSPI 1,200"
+said at 1,000 is a +20% call. If the index has since fallen to 800, the same target now implies
++50% from here. Both numbers matter: the first is what the commentator actually forecast and is
+what any later scoring of their record must use; the second is what the view implies for a
+position opened today. Both are kept; the page shows "now (at call)", e.g. "+50% (+20%)".
+
+ANNUALISING
+-----------
+A 3-5 year index floor and a 12-month equity return are not comparable as totals. Each total is
+also given per year, (1 + total) ** (1 / years) - 1, with `years` read from the unit text (the
+middle of a range, or the time to the end of a named year). Implied-return anchoring
+(portutils.research.imputation) uses the per-year figure from today's level.
+
+WHAT IS NOT CONVERTED
+---------------------
+Yields ("% 10y yield"), growth rates ("% EPS growth") and anything without a reference series in
+config/outcome_references.yaml stay as stated. A yield target is a rates view, not a price
+target; turning it into a bond return needs duration, which is a separate piece of work.
+"""
+
+from __future__ import annotations
+
+import re
+from bisect import bisect_right
+from datetime import date
+
+
+def match_reference(unit: str, references: list[dict]) -> dict | None:
+    """The first reference whose `match` text appears in the unit (case-insensitive), or None."""
+    u = (unit or "").lower()
+    for ref in references:
+        if ref.get("match", "").lower() in u:
+            return ref
+    return None
+
+
+def parse_years(unit: str, doc_date: str) -> float | None:
+    # ============================================================================
+    # THE HORIZON IN YEARS, read from the unit text:
+    #   "3-5 years" -> 4.0 (the middle), "5 years" -> 5.0, "12m" / "12 months" -> 1.0,
+    #   "2027" / "end-2027" -> years from the call date to 31 Dec 2027.
+    # None when the text names no horizon; callers then show totals only.
+    # ============================================================================
+    u = (unit or "").lower()
+    m = re.search(r"(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)\s*(?:years|yrs|y)\b", u)
+    if m:
+        return (float(m.group(1)) + float(m.group(2))) / 2
+    m = re.search(r"(\d+(?:\.\d+)?)\s*(?:years|yrs|year)\b", u)
+    if m:
+        return float(m.group(1))
+    m = re.search(r"(\d+)\s*(?:m|months)\b", u)
+    if m:
+        return float(m.group(1)) / 12
+    m = re.search(r"\b(20\d\d)\b", u)
+    if m:
+        # A named year means "by the end of it": count from the call date to 31 December.
+        end = date(int(m.group(1)), 12, 31)
+        days = (end - date.fromisoformat(doc_date[:10])).days
+        return max(days, 1) / 365.25
+    return None
+
+
+def level_on(series: list[tuple[str, float]], day: str) -> tuple[str, float] | None:
+    """The last (date, close) on or before `day` in a date-sorted series, or None."""
+    dates = [d for d, _ in series]
+    i = bisect_right(dates, day[:10]) - 1
+    return series[i] if i >= 0 else None
+
+
+def _pct(target: float, level: float) -> float:
+    return (target / level - 1.0) * 100.0
+
+
+def _per_year(total_pct: float, years: float | None) -> float | None:
+    if not years or total_pct <= -100:
+        return None
+    return ((1 + total_pct / 100.0) ** (1.0 / years) - 1.0) * 100.0
+
+
+def convert(outcome: dict, ref: dict, then: tuple[str, float], now: tuple[str, float], doc_date: str) -> dict:
+    # ============================================================================
+    # ONE OUTCOME'S IMPLIED RETURNS. Returns the dict stored under outcome["implied"]:
+    #   name, ticker            the reference series ("KOSPI", "^KS11")
+    #   level_then / date_then  last close on or before the call date
+    #   level_now / date_now    the latest close
+    #   years                   horizon from the unit, or None
+    #   at_call / now           {low, mid, high} total % from each level to the target
+    #   at_call_pa / now_pa     the same per year (None without a horizon)
+    # Only the bounds the speaker gave are converted.
+    # ============================================================================
+    years = parse_years(outcome.get("unit", ""), doc_date)
+    out = {"name": ref.get("name", ref.get("ticker")), "ticker": ref["ticker"],
+           "date_then": then[0], "level_then": then[1], "date_now": now[0], "level_now": now[1],
+           "years": years, "at_call": {}, "now": {}, "at_call_pa": {}, "now_pa": {}}
+    for k in ("low", "mid", "high"):
+        v = outcome.get(k)
+        if v is None:
+            continue
+        out["at_call"][k] = _pct(v, then[1])
+        out["now"][k] = _pct(v, now[1])
+        out["at_call_pa"][k] = _per_year(out["at_call"][k], years)
+        out["now_pa"][k] = _per_year(out["now"][k], years)
+    return out
+
+
+def enrich(rows, references: list[dict], levels: dict[str, list[tuple[str, float]]]):
+    # ============================================================================
+    # ADD outcome["implied"] TO EVERY ROW WHOSE UNIT HAS A REFERENCE SERIES.
+    # Rows are returned as new objects (dataclasses.replace) so the caller's
+    # ledger rows are never mutated. A row whose series has no close on or
+    # before its call date is left as it is.
+    # ============================================================================
+    from dataclasses import replace
+    out = []
+    for r in rows:
+        o = r.outcome or {}
+        ref = match_reference(o.get("unit", ""), references) if o else None
+        series = levels.get(ref["ticker"]) if ref else None
+        then = level_on(series, r.doc_date) if series else None
+        if not then:
+            out.append(r)
+            continue
+        implied = convert(o, ref, then, series[-1], r.doc_date)
+        out.append(replace(r, outcome={**o, "implied": implied}))
+    return out
+
+
+def implied_text(implied: dict) -> str:
+    """'KOSPI 5,064 at call, 5,064 now: +97% (+97%) to target · 18.5% (18.5%) a year over 4y'."""
+    def n(x):
+        return f"{x:,.0f}" if abs(x) >= 1000 else f"{x:,.2f}".rstrip("0").rstrip(".")
+
+    def pct(x):
+        return f"{x:+.0f}%" if abs(x) >= 10 else f"{x:+.1f}%"
+
+    k = "mid" if "mid" in implied["now"] else next(iter(implied["now"]), None)
+    if k is None:
+        return ""
+    text = (f"{implied['name']} {n(implied['level_then'])} at call, {n(implied['level_now'])} now: "
+            f"{pct(implied['now'][k])} ({pct(implied['at_call'][k])}) to target")
+    if implied["now_pa"].get(k) is not None:
+        text += (f" · {pct(implied['now_pa'][k])} ({pct(implied['at_call_pa'][k])}) a year over "
+                 f"{round(implied['years'], 1):g}y")
+    return text

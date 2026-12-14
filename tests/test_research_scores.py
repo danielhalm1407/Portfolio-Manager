@@ -162,3 +162,38 @@ def test_playground_render_escapes_script_end_and_fills_marker():
     html = exp.render({"rows": [], "docs": {"d": {"passages": [{"text": "x </script> y"}]}}})
     assert "/*__PAYLOAD__*/" not in html
     assert "x </script> y" not in html and "x <\\/script> y" in html
+
+
+# ---- Level targets -> implied returns (portutils.research.targets) ----
+
+def test_target_return_from_call_level_and_from_now():
+    # User's example: target 1,200 said at 1,000 is +20%; with the index now at 800 it is +50%.
+    from portutils.research.targets import convert
+    imp = convert({"mid": 1200, "unit": "index level, 12m"}, {"ticker": "X", "name": "X"},
+                  ("2026-12-01", 1000.0), ("2026-12-14", 800.0), "2026-12-01")
+    assert abs(imp["at_call"]["mid"] - 20) < 1e-9 and abs(imp["now"]["mid"] - 50) < 1e-9
+    assert imp["years"] == 1.0 and abs(imp["now_pa"]["mid"] - 50) < 1e-9
+
+
+def test_parse_years_ranges_months_and_named_years():
+    from portutils.research.targets import parse_years
+    assert parse_years("KOSPI level (floor), 3-5 years", "2026-12-11") == 4.0
+    assert parse_years("% 12m return", "2026-12-01") == 1.0
+    assert 1.0 < parse_years("$/bbl, 2027", "2026-12-04") < 1.1
+    assert parse_years("% yield", "2026-12-04") is None
+
+
+def test_enrich_uses_last_close_on_or_before_call_and_feeds_anchors():
+    from portutils.research.imputation import anchors, impute
+    from portutils.research.targets import enrich
+    refs = [{"match": "KOSPI", "ticker": "^KS11", "name": "KOSPI"}]
+    levels = {"^KS11": [("2026-12-10", 5000.0), ("2026-12-11", 5064.0), ("2026-12-14", 4000.0)]}
+    k = _row(score=60, outcome={"mid": 10000, "unit": "KOSPI level (floor), 3-5 years"}, doc_date="2026-12-12")
+    r = _row(score=20, outcome={"low": 10, "high": 15, "unit": "% equity return, 2027"}, commentator="B")
+    out = enrich([k, r], refs, levels)
+    imp = out[0].outcome["implied"]
+    assert imp["level_then"] == 5064.0 and imp["level_now"] == 4000.0   # Friday's close for a Saturday call
+    assert "implied" not in (k.outcome or {})                            # the ledger row is untouched
+    a = anchors(out)
+    assert a is not None and a["bull"] == imp["now_pa"]["mid"]         # 4y per-year return from 4,000
+    assert impute(out[0], a)[3] == "target"

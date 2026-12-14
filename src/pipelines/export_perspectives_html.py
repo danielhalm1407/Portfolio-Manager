@@ -52,7 +52,9 @@ def build_payload() -> dict:
     # ============================================================================
     rows = data.load_theme_scores()
     cells = latest_scores(rows)
-    scored = [r.to_json() for r in cells.values()]
+    # Level targets carry their implied returns (from the call-date level and from today's),
+    # computed here from the cached reference closes so the page needs no price data of its own.
+    scored = [r.to_json() for r in data.with_implied_returns(list(cells.values()))]
 
     # One entry per scored document: its metadata plus every passage in order, so the
     # call view can show the whole transcript with the quoted passage highlighted.

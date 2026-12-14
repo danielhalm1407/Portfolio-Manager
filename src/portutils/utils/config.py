@@ -90,6 +90,16 @@ if _commentators_path.exists():
 else:
     COMMENTATORS = {}
 
+# --- Reference series for level targets (from config/outcome_references.yaml) ---
+# Unit text -> Yahoo ticker, so a stated index or commodity target can be converted into the
+# return it implies from the call date and from today (portutils.research.targets).
+_outcome_refs_path = PROJECT_ROOT / "config" / "outcome_references.yaml"
+if _outcome_refs_path.exists():
+    with open(_outcome_refs_path, encoding="utf-8") as f:
+        OUTCOME_REFERENCES = (yaml.safe_load(f) or {}).get("references") or []
+else:
+    OUTCOME_REFERENCES = []
+
 # Machine-written overrides laid over THEMES["tickers"]. The console writes this file when a
 # ticker is re-themed from the page; themes.yaml itself is never rewritten, because a YAML
 # dump would strip its comments. Exposed as a path because the WRITER lives in app/ (side

@@ -68,7 +68,7 @@ Progress: [█████░░░░░] 50%
 | 14 | Regime labelling and scenario guardrails | TBD | Not started | - |
 | 15 | Conviction write-up — how much hedging is enough | TBD | Not started | - |
 | 16 | Strategy architecture consolidation | 7 | In progress (16-02, 16-03 complete 2026-09-20) | - |
-| 17 | Theme scoring console | 7 | In progress (17-01 to 17-04 complete 2026-12-14) | - |
+| 17 | Theme scoring console | 8 | In progress (17-01 to 17-04 complete 2026-12-14) | - |
 | 18 | Views to weights | 3 | Not started (design written 2026-12-14) | - |
 | 19 | Macro state | TBD | Pinned (user, 2026-12-14) | - |
 
@@ -249,9 +249,14 @@ the user.
   onto bear / base / bull anchors (a542324)
 - [x] 17-04: Offline playground — the page exported as one self-contained HTML file with local
   edits and an edits export (`pipelines/export_perspectives_html.py`)
-- [ ] 17-05: AI score proposals — Claude API pipeline (structured output, Batch API, cached
-  rubric), quotes verified against passages, price targets converted to implied returns;
-  status `proposed` until approved
+- [x] 17-08: Score distribution build-out (centre, confidence-weighted centre, spread, stacked
+  approved / proposed bars, rug, over-time view); implied returns folded beneath it; level
+  targets converted to returns from the call-date level and from today's
+  (`research/targets.py`, `fetch_reference_levels.py`, `config/outcome_references.yaml`)
+- [ ] 17-05: AI score proposals as a Claude Code SKILL run on the user's subscription (rubric,
+  output schema and quote verifier as the skill's parts; `claude -p` for headless runs).
+  The direct Claude API pipeline (structured outputs, Batch API, cached rubric) is PINNED
+  (user, 2026-12-14) until a separate API account is worth it. Status `proposed` until approved
 - [ ] 17-06: Score the backlog (20 Surveillance episodes 24 Nov – 8 Dec) and name hosts
 - [ ] 17-07: Queue and filters — new documents queue up; accepting all clears them
 

@@ -147,12 +147,17 @@ The frequency charts are the first step. The next is a posterior distribution of
 | 2026-12-14 | Bayesian updating | planned | Turn the implied-return intervals into a posterior distribution of best-estimate returns per question; see "Planned: Bayesian best estimates" below |
 | 2026-12-14 | PAUL | done | Plan moved into PAUL as Phase 17; steps map to plans 17-01 … 17-07 in the roadmap |
 | 2026-12-14 | Offline playground (17-04) | done | `export_perspectives_html.py` bakes ledger, taxonomy and passages into one self-contained HTML file (`data/processed/commentary/`, gitignored): grid, case rows, sidebar with charts, re-score / approve / flag / edit sources, call view, calls list; edits stay in the browser and export as ledger rows |
+| 2026-12-14 | Score distribution (17-08) | done | Few experts give returns, so the score distribution is the main read: mean, weighted mean, median, spread (consensus / split / polarised), bull-neutral-bear shares, stacked approved / hatched proposed bars with KDE and rug, scores over time. Implied returns folded beneath |
+| 2026-12-14 | Level targets → returns (17-08) | done | `portutils.research.targets` + `fetch_reference_levels.py` (Yahoo: ^KS11, BZ=F); KOSPI 10,000 from 5,064 = +97% (+19% a year over 4y); Brent $75 from $91.63 at call, $85.34 now = −12% now (−18% at call) |
 | 2026-12-14 | Backfill | done | 20 more Surveillance episodes (24 Nov – 8 Dec) ingested; not yet scored |
 
 ## Decisions
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-14 | Level targets are priced from BOTH the call-date level and today's; per-year from today feeds the anchors | User: "1,200 from 1,000 at the call, 800 now: 50% (20%)". The at-call figure is the forecast to score later; the from-now figure is what the view implies for a position today |
+| 2026-12-14 | Yields and growth rates are not converted | A yield target is a rates view, not a price target; a bond return needs duration |
+| 2026-12-14 | AI proposals run as a Claude Code skill on the subscription; the API pipeline is pinned | User: no separate API spend for now |
 | 2026-12-14 | Score −100 to +100 per source × theme, with anchored levels | Most commentary is qualitative; anchors keep scores comparable over time |
 | 2026-12-14 | The tracked ledger stores passage ids, not quote text | Public repo; transcripts are third-party copyright |
 | 2026-12-14 | The model proposes, the user decides; quotes must verify against stored passages | Evidence must be the user's, and quotes cannot be invented |

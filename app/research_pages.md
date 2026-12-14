@@ -120,6 +120,12 @@ One call, full page, navy like the call view.
 
 **Opened from:** a call title or ↗ on the Calls page, an expert's ↗ (adds `who=`), **View call ↗** in the sidebar (adds `who=`), and **View call ↗** in the call view (adds `who=` and `p=`).
 
+## Score distribution and level targets (2026-12-14)
+
+Most experts give no return number, so the Summary tab leads with the score distribution: mean, confidence-weighted mean, median, spread (sd under 25 reads "consensus", under 50 "split", else "polarised"), the bull / neutral / bear shares (±20 neutral band), a histogram with approved answers solid and proposed ones hatched, a KDE and a rug tick per answer, then scores over time with a running mean. Implied returns sit below, folded.
+
+A stated LEVEL target (KOSPI 10,000, Brent $75) is converted against a reference series named in `config/outcome_references.yaml`, using closes cached by `src/pipelines/fetch_reference_levels.py`: the return to target from the close on the call date and from the latest close, each also per year over the horizon in the unit text. The page shows "now (at call)". The per-year figure from today joins the stated returns as an anchor for implied returns. The ledger is never changed: conversion happens on display copies (`console_data.with_implied_returns`).
+
 ## Offline playground (one HTML file)
 
 `python src/pipelines/export_perspectives_html.py` writes `data/processed/commentary/perspectives_playground.html`, which opens in any browser with nothing running. The template is [export/perspectives_playground.html](export/perspectives_playground.html); the pipeline fills it with the latest ledger rows, the taxonomy, the commentators and every passage of each scored call.
