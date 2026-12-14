@@ -120,6 +120,12 @@ One call, full page, navy like the call view.
 
 **Opened from:** a call title or ↗ on the Calls page, an expert's ↗ (adds `who=`), **View call ↗** in the sidebar (adds `who=`), and **View call ↗** in the call view (adds `who=` and `p=`).
 
+## Offline playground (one HTML file)
+
+`python src/pipelines/export_perspectives_html.py` writes `data/processed/commentary/perspectives_playground.html`, which opens in any browser with nothing running. The template is [export/perspectives_playground.html](export/perspectives_playground.html); the pipeline fills it with the latest ledger rows, the taxonomy, the commentators and every passage of each scored call.
+
+It mirrors the Themes page (grid, Bear / Base / Bull rows, filter, sidebar with both charts, picker, call view) and a Calls list. Its edits (re-score with a slider, confidence, approve, approve all, flag, drop or add sources) stay in that browser. "Export edits" gives them as ledger rows to append to `scores.jsonl`; the page never writes the ledger. The output embeds transcript text, so it lives in a gitignored folder and is never committed.
+
 ## Rules that hold across pages
 
 - **Different speakers are different opinions,** even within one firm: columns and the consensus are never merged by house.

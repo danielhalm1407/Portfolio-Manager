@@ -68,7 +68,7 @@ Progress: [█████░░░░░] 50%
 | 14 | Regime labelling and scenario guardrails | TBD | Not started | - |
 | 15 | Conviction write-up — how much hedging is enough | TBD | Not started | - |
 | 16 | Strategy architecture consolidation | 7 | In progress (16-02, 16-03 complete 2026-09-20) | - |
-| 17 | Theme scoring console | 7 | In progress (17-01 to 17-03 complete 2026-12-14; 17-04 applying) | - |
+| 17 | Theme scoring console | 7 | In progress (17-01 to 17-04 complete 2026-12-14) | - |
 | 18 | Views to weights | 3 | Not started (design written 2026-12-14) | - |
 | 19 | Macro state | TBD | Pinned (user, 2026-12-14) | - |
 
@@ -247,7 +247,7 @@ the user.
   (ed646eb, e9d7a3b, 46d808b)
 - [x] 17-03: Frequency charts — score histogram + KDE; implied returns mapped quantile-wise
   onto bear / base / bull anchors (a542324)
-- [~] 17-04: Offline playground — the page exported as one self-contained HTML file with local
+- [x] 17-04: Offline playground — the page exported as one self-contained HTML file with local
   edits and an edits export (`pipelines/export_perspectives_html.py`)
 - [ ] 17-05: AI score proposals — Claude API pipeline (structured output, Batch API, cached
   rubric), quotes verified against passages, price targets converted to implied returns;

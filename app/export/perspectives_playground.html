@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<!--
+  THEME PERSPECTIVES — OFFLINE PLAYGROUND (PAUL plan 17-04)
+  Template for src/pipelines/export_perspectives_html.py, which replaces the payload marker
+  below with the ledger, taxonomy, commentators and passages as JSON. The page then needs
+  nothing running behind it: every view below is drawn by this file's own JavaScript.
+
+  It mirrors app/pages/themes.py (grid, case rows, sidebar, charts, call view) and
+  app/pages/calls.py (calls list). Edits live in this browser only (localStorage, or memory
+  when storage is blocked) and can be exported as ledger rows; nothing here writes the ledger.
+
+  The filled-in file embeds transcript text: it must never be committed (public repo).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Theme perspectives — playground</title>
+<style>
+  :root {
+    --navy: #0f2241; --navy-2: #16305a; --navy-3: #1f3d6e; --ink: #1f2328; --muted: #6b7280;
+    --line: #c9ced6; --line-soft: #e5e8ed; --blue: #2f6fde; --side-w: 440px; --drawer-w: 520px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--ink); background: #fff; font-size: 13px; }
+  button { font: inherit; cursor: pointer; }
+
+  /* ---- Top nav: the only navy band over the grid (user spec) ---- */
+  .nav { position: sticky; top: 0; z-index: 30; height: 46px; background: var(--navy); color: #fff;
+         display: flex; align-items: center; gap: 18px; padding: 0 16px; }
+  .nav .brand { font-weight: 700; letter-spacing: .2px; }
+  .nav .tab { color: #c7d3ea; padding: 6px 10px; border-radius: 6px; background: none; border: 0; }
+  .nav .tab.on { color: #fff; background: var(--navy-3); }
+  .nav .spacer { flex: 1; }
+  .nav .edits { color: #c7d3ea; font-size: 12px; }
+  .nav .nbtn { background: var(--navy-3); color: #fff; border: 1px solid #36578f; border-radius: 6px; padding: 4px 10px; font-size: 12px; }
+
+  /* ---- Toolbar ---- */
+  .toolbar { display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-bottom: 1px solid var(--line-soft); flex-wrap: wrap; }
+  .tb { border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 4px 10px; }
+  .tb.on { background: #eef3fd; border-color: var(--blue); color: var(--blue); }
+  .chip-filter { background: #eef3fd; color: var(--blue); border-radius: 12px; padding: 3px 10px; }
+  .legend { display: flex; align-items: center; gap: 6px; margin-left: auto; color: var(--muted); font-size: 11px; }
+  .legend .ramp { width: 160px; height: 10px; border-radius: 5px; border: 1px solid var(--line);
+                  background: linear-gradient(90deg, #7f1d1d, #e8837a 25%, #fff 50%, #9ed4a4 75%, #14532d); }
+  .stats { color: var(--muted); font-size: 12px; }
+
+  /* ---- Grid: full-bleed, white, mid-light grey lines ---- */
+  .wrap { overflow: auto; height: calc(100vh - 46px - 45px); }
+  body.side-open .wrap { margin-right: var(--side-w); }
+  table.grid { border-collapse: separate; border-spacing: 0; min-width: 100%; }
+  .grid th, .grid td { border-right: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft); padding: 0; }
+  .grid thead th { position: sticky; background: #fff; z-index: 5; font-weight: 600; }
+  .grid thead tr.g th { top: 0; height: 26px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; text-align: left; padding: 0 10px; }
+  .grid thead tr.h th { top: 26px; height: 64px; vertical-align: bottom; text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  .grid .rowhead { position: sticky; left: 0; z-index: 4; background: #fff; min-width: 270px; max-width: 270px; text-align: left; padding: 6px 10px; font-weight: 500; }
+  .grid thead .rowhead { z-index: 6; }
+  .grid .sumcell { position: sticky; left: 270px; z-index: 3; background: #fbfcfe; min-width: 150px; max-width: 150px; padding: 6px 8px; border-right: 1px solid var(--line); }
+  .grid thead .sumcell { z-index: 6; }
+  .colhead { width: 118px; min-width: 118px; max-width: 118px; }
+  .colhead .who { font-weight: 600; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .colhead .meta { font-weight: 400; color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .colhead.sel { background: #eef3fd; }
+  tr.theme .rowhead { font-weight: 700; background: #f7f8fa; }
+  tr.theme td { background: #f7f8fa; }
+  tr.sub .rowhead { padding-left: 30px; }
+  tr.case .rowhead { padding-left: 50px; color: var(--muted); font-weight: 400; }
+  tr.case td { background: #fcfcfd; }
+  .tog { display: inline-block; width: 16px; color: var(--muted); cursor: pointer; user-select: none; }
+  .rname { cursor: pointer; }
+  .rname:hover { color: var(--blue); }
+  .casebtn { margin-left: 6px; font-size: 10px; color: var(--muted); border: 1px solid var(--line); border-radius: 10px; padding: 0 6px; cursor: pointer; }
+  .casebtn.on { color: var(--blue); border-color: var(--blue); }
+  .filterbtn { float: right; font-size: 10px; color: var(--muted); cursor: pointer; visibility: hidden; }
+  tr:hover .filterbtn { visibility: visible; }
+  td.cell { text-align: center; height: 34px; }
+  body.compact td.cell { height: 26px; }
+  .chip { display: inline-block; min-width: 44px; padding: 3px 6px; border-radius: 6px; font-weight: 600; font-size: 12px;
+          border: 1px solid rgba(0,0,0,.08); cursor: pointer; position: relative; }
+  .chip.roll { opacity: .85; font-style: italic; cursor: default; }
+  .chip.proposed { border: 1px dashed #555; }
+  .chip.flag::after { content: ""; position: absolute; top: -3px; right: -3px; width: 7px; height: 7px; border-radius: 50%; background: #e0a100; border: 1px solid #fff; }
+  .chip.edited::before { content: ""; position: absolute; bottom: -3px; right: -3px; width: 6px; height: 6px; border-radius: 50%; background: var(--blue); border: 1px solid #fff; }
+  td.cell.sel { outline: 2px solid var(--blue); outline-offset: -2px; }
+  .casechip { display: inline-block; padding: 2px 6px; border-radius: 6px; background: #eaf1fd; color: #1d4ed8; font-size: 12px; font-weight: 600; }
+  .sum-top { display: flex; align-items: baseline; gap: 6px; }
+  .sum-avg { font-weight: 700; }
+  .sum-n, .sum-sub { color: var(--muted); font-size: 11px; }
+  .sum-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .range { position: relative; height: 6px; background: var(--line-soft); border-radius: 3px; margin: 4px 0; }
+  .range .fill { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+  .range .mean { position: absolute; top: -2px; width: 2px; height: 10px; background: var(--ink); }
+
+  /* ---- Hover card ---- */
+  .tip { position: fixed; z-index: 50; max-width: 360px; background: #fff; border: 1px solid var(--line); border-radius: 10px;
+         box-shadow: 0 8px 24px rgba(15,34,65,.18); padding: 10px 12px; pointer-events: none; display: none; }
+  .tip .t1 { font-weight: 700; } .tip .t2 { color: var(--muted); font-size: 11px; margin-bottom: 6px; }
+  .tip q { display: block; margin-top: 6px; padding-left: 8px; border-left: 3px solid var(--blue); color: #333; font-style: italic; }
+
+  /* ---- Sidebar (navy, right) ---- */
+  .side { position: fixed; top: 46px; right: 0; bottom: 0; width: var(--side-w); background: var(--navy-2); color: #e8eefb;
+          overflow-y: auto; z-index: 20; display: none; padding: 14px 16px 40px; }
+  body.side-open .side { display: block; }
+  .side .x { position: absolute; top: 10px; right: 12px; background: none; border: 0; color: #c7d3ea; font-size: 18px; }
+  .crumb { color: #9fb3d9; font-size: 11px; text-transform: uppercase; letter-spacing: .4px; }
+  .qtitle { font-size: 17px; font-weight: 700; margin: 2px 0 10px; }
+  .tabs { display: flex; gap: 6px; align-items: center; position: relative; margin-bottom: 12px; }
+  .pill { border: 1px solid #36578f; background: transparent; color: #dbe5f7; border-radius: 16px; padding: 5px 12px; }
+  .pill.on { background: #fff; color: var(--navy); border-color: #fff; }
+  .arrow { border: 1px solid #36578f; background: transparent; color: #dbe5f7; border-radius: 50%; width: 28px; height: 28px; }
+  .pop { position: absolute; top: 36px; left: 0; right: 0; background: #fff; color: var(--ink); border-radius: 14px;
+         box-shadow: 0 12px 32px rgba(0,0,0,.3); padding: 8px; z-index: 25; display: none; max-height: 340px; overflow-y: auto; }
+  .pop.open { display: block; }
+  .pop input { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; margin-bottom: 6px; }
+  .pop .it { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; cursor: pointer; }
+  .pop .it:hover { background: #f1f4fa; }
+  .pop .it .nm { flex: 1; } .pop .it .sm { color: var(--muted); font-size: 11px; }
+  .card { background: #fff; color: var(--ink); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+  .card h4 { margin: 0 0 8px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; display: flex; align-items: center; gap: 8px; }
+  .card h4 .r { margin-left: auto; text-transform: none; letter-spacing: 0; }
+  .btn { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 4px 10px; font-size: 12px; }
+  .btn.primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+  .btn.ok { background: #e7f6ec; color: #166534; border-color: #9ed4a4; }
+  .btn.warn { background: #fff7e0; color: #8a6100; border-color: #e0c060; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: 12px; }
+  .kv span:nth-child(odd) { color: var(--muted); }
+  .ans { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; border-top: 1px solid var(--line-soft); cursor: pointer; }
+  .ans:first-of-type { border-top: 0; }
+  .ans .nm { font-weight: 600; font-size: 12px; } .ans .sm { color: #444; font-size: 12px; }
+  .src { border: 1px solid var(--line-soft); border-radius: 10px; padding: 8px 10px; margin-top: 8px; }
+  .src .hd { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  .src .hd .eye { margin-left: auto; border: 0; background: #eef3fd; color: var(--blue); border-radius: 6px; padding: 2px 8px; }
+  .src .tx { font-size: 12px; line-height: 1.45; max-height: 150px; overflow: auto; }
+  mark { background: #fff1a8; padding: 0 1px; }
+  .slider { width: 100%; }
+  .chart svg { width: 100%; height: auto; display: block; }
+  .implist { font-size: 12px; margin-top: 6px; }
+  .implist div { display: flex; justify-content: space-between; border-top: 1px solid var(--line-soft); padding: 3px 0; }
+  .tag { font-size: 10px; border-radius: 8px; padding: 0 6px; margin-left: 6px; }
+  .tag.stated { background: #eaf1fd; color: #1d4ed8; } .tag.imputed { background: #f3f4f6; color: #555; }
+  .muted { color: var(--muted); }
+
+  /* ---- Call-view drawer: far right, the sidebar shifts left of it (Junior) ---- */
+  .drawer { position: fixed; top: 46px; right: 0; bottom: 0; width: var(--drawer-w); background: #fff; border-left: 1px solid var(--line);
+            z-index: 22; display: none; flex-direction: column; box-shadow: -8px 0 24px rgba(15,34,65,.12); }
+  body.drawer-open .drawer { display: flex; }
+  body.drawer-open .side { right: var(--drawer-w); }
+  body.drawer-open.side-open .wrap { margin-right: calc(var(--side-w) + var(--drawer-w)); }
+  body.drawer-open:not(.side-open) .wrap { margin-right: var(--drawer-w); }
+  .drawer .dh { padding: 12px 16px; border-bottom: 1px solid var(--line-soft); }
+  .drawer .dh .t { font-weight: 700; font-size: 14px; } .drawer .dh .m { color: var(--muted); font-size: 12px; }
+  .drawer .dh .row { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+  .drawer .db { overflow-y: auto; padding: 8px 16px 40px; flex: 1; }
+  .para { padding: 6px 8px; border-radius: 8px; margin: 2px 0; line-height: 1.5; }
+  .para .sp { font-size: 11px; font-weight: 700; color: var(--navy-3); }
+  .para.used { background: #f3f7ff; }
+  .para.target { background: #fffbe6; outline: 2px solid #f0c400; }
+  .para .add { float: right; font-size: 11px; border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 0 6px; }
+
+  /* ---- Calls tab ---- */
+  .calls { padding: 12px 16px; }
+  .calls table { border-collapse: collapse; width: 100%; }
+  .calls th, .calls td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+  .calls th { color: var(--muted); font-size: 11px; text-transform: uppercase; }
+  .calls .who { display: inline-block; margin: 0 6px 4px 0; padding: 2px 8px; background: #eef3fd; color: var(--blue); border-radius: 10px; cursor: pointer; }
+  .calls .open { color: var(--blue); cursor: pointer; }
+
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 60; display: none; align-items: center; justify-content: center; }
+  .modal.open { display: flex; }
+  .modal .box { background: #fff; border-radius: 12px; width: min(760px, 92vw); padding: 14px; }
+  .modal textarea { width: 100%; height: 50vh; font: 11px ui-monospace, Menlo, monospace; }
+</style>
+</head>
+<body>
+<div class="nav">
+  <span class="brand">Perspectives</span>
+  <button class="tab on" data-view="themes">Themes</button>
+  <button class="tab" data-view="calls">Calls</button>
+  <span class="spacer"></span>
+  <span class="edits" id="editCount"></span>
+  <button class="nbtn" id="exportBtn">Export edits</button>
+  <button class="nbtn" id="resetBtn">Reset</button>
+</div>
+
+<div id="themesView">
+  <div class="toolbar">
+    <button class="tb" id="expandAll">Expand all</button>
+    <button class="tb" id="collapseAll">Collapse all</button>
+    <button class="tb" id="casesAll">Bear / Base / Bull</button>
+    <button class="tb" id="density">Compact</button>
+    <button class="tb" id="approvedOnly">Approved only</button>
+    <span class="chip-filter" id="filterChip" style="display:none"></span>
+    <span class="stats" id="stats"></span>
+    <span class="legend">−100 <span class="ramp"></span> +100 · dashed = proposed · <span style="color:#e0a100">●</span> flagged · <span style="color:#2f6fde">●</span> edited here</span>
+  </div>
+  <div class="wrap"><table class="grid" id="grid"></table></div>
+</div>
+<div id="callsView" class="calls" style="display:none"></div>
+
+<aside class="side" id="side"></aside>
+<aside class="drawer" id="drawer"></aside>
+<div class="tip" id="tip"></div>
+<div class="modal" id="modal"><div class="box">
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+    <b>Edits as ledger rows (JSONL)</b><span class="muted">Append to data/processed/theme_scores/scores.jsonl to keep them.</span>
+    <span style="flex:1"></span><button class="btn" id="dlBtn">Download</button><button class="btn" id="closeModal">Close</button>
+  </div>
+  <textarea id="jsonl" readonly></textarea>
+</div></div>
+
+<script type="application/json" id="payload">/*__PAYLOAD__*/</script>
+<script>
+// ============================================================================
+// DATA. The pipeline baked the latest ledger row per cell, the taxonomy, the
+// commentators and every passage of every scored call into #payload.
+// ============================================================================
+const P = JSON.parse(document.getElementById("payload").textContent);
+const SUBS = {}, THEME_OF = {};
+P.themes.forEach(t => t.sub_themes.forEach(s => { SUBS[s.id] = s; THEME_OF[s.id] = t; }));
+// passage id -> {text, speaker, doc} for quotes, source cards and the call view.
+const PASS = {};
+Object.values(P.docs).forEach(d => d.passages.forEach((p, i) => { PASS[p.id] = { ...p, doc: d.doc_id, i }; }));
+
+// ============================================================================
+// LOCAL EDITS. Keyed by cell (commentator|doc|sub). Each edit is a partial row
+// layered over the baked one, exactly like ledger supersession: newest wins.
+// localStorage when the browser allows it (a file preview may sandbox it away),
+// otherwise memory for this visit only.
+// ============================================================================
+const STORE_KEY = "persp-playground-edits-v1";
+let store = null;
+try { localStorage.setItem("__t", "1"); localStorage.removeItem("__t"); store = localStorage; } catch (e) { store = null; }
+let EDITS = {};
+try { EDITS = JSON.parse((store && store.getItem(STORE_KEY)) || "{}"); } catch (e) { EDITS = {}; }
+function saveEdits() { if (store) store.setItem(STORE_KEY, JSON.stringify(EDITS)); renderEditCount(); }
+const cellKey = r => `${r.commentator}|${r.doc_id}|${r.sub_theme_id}`;
+const colKey = r => `${r.commentator}|${r.doc_id}`;
+function edit(row, patch) {
+  // Every edit is a new judgement: stamp it and record that a person made it.
+  const k = cellKey(row);
+  EDITS[k] = { ...(EDITS[k] || {}), ...patch, author: "user", created: new Date().toISOString().slice(0, 19) + "+00:00" };
+  saveEdits(); renderAll();
+}
+function cells() {
+  // The page's current state: baked rows with edits on top; rejected cells drop out.
+  const out = {};
+  P.rows.forEach(r => { const k = cellKey(r); const e = EDITS[k]; const row = e ? { ...r, ...e } : r; if (row.status !== "rejected") out[k] = row; });
+  return out;
+}
+const approved = r => r.status === "accepted" || r.status === "edited";
+
+// ============================================================================
+// COLOUR RAMP — port of portutils.research.scores.score_colour.
+// ============================================================================
+const RAMP = [[-100, "#7f1d1d"], [-50, "#e8837a"], [0, "#ffffff"], [50, "#9ed4a4"], [100, "#14532d"]];
+function hex2rgb(h) { return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); }
+function scoreColour(score) {
+  const s = Math.max(-100, Math.min(100, +score));
+  for (let i = 0; i < RAMP.length - 1; i++) {
+    const [s0, c0] = RAMP[i], [s1, c1] = RAMP[i + 1];
+    if (s >= s0 && s <= s1) {
+      const t = (s - s0) / (s1 - s0), a = hex2rgb(c0), b = hex2rgb(c1);
+      const rgb = a.map((x, j) => Math.round(x + (b[j] - x) * t));
+      const lum = (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255;
+      return [`rgb(${rgb.join(",")})`, lum < 0.55 ? "#fff" : "#1f2328"];
+    }
+  }
+  return ["#fff", "#1f2328"];
+}
+
+// ============================================================================
+// IMPUTATION — port of portutils.research.imputation (same constants, same
+// split-normal quantile mapping: -100 -> 10th pct = bear, 0 -> base, +100 -> 90th = bull).
+// ============================================================================
+function invNorm(p) {
+  // Acklam's rational approximation of the normal quantile (|error| < 1.2e-9).
+  const a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239];
+  const b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155211965];
+  const c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783];
+  const d = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416];
+  const pl = 0.02425;
+  if (p < pl) { const q = Math.sqrt(-2 * Math.log(p)); return (((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) / ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1); }
+  if (p > 1 - pl) { const q = Math.sqrt(-2 * Math.log(1 - p)); return -(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) / ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1); }
+  const q = p - 0.5, r = q * q;
+  return (((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q / (((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);
+}
+const Z90 = invNorm(0.9), HALF = { high: 5, medium: 12, low: 25 }, KDE_W = { high: 1, medium: 0.7, low: 0.4 };
+const isReturnUnit = u => /return|% a year/i.test(u || "");
+function median(xs) { const s = [...xs].sort((a, b) => a - b), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; }
+function anchors(answers) {
+  const lows = [], mids = [], highs = [];
+  answers.forEach(r => { const o = r.outcome || {}; if (!isReturnUnit(o.unit)) return;
+    if (o.low != null) lows.push(o.low); if (o.mid != null) mids.push(o.mid); if (o.high != null) highs.push(o.high); });
+  const pool = [...lows, ...mids, ...highs];
+  if (new Set(pool).size < 2) return null;
+  const bear = Math.min(...lows, ...mids), bull = Math.max(...highs, ...mids);
+  let base = mids.length ? median(mids) : (bear + bull) / 2;
+  base = Math.min(Math.max(base, bear), bull);
+  return { bear, base, bull, n: pool.length };
+}
+const toQ = s => 0.5 + 0.4 * Math.max(-100, Math.min(100, s)) / 100;
+function qToRet(q, a) { const z = invNorm(Math.min(Math.max(q, 1e-6), 1 - 1e-6));
+  const sig = z < 0 ? (a.base - a.bear) / Z90 : (a.bull - a.base) / Z90; return a.base + sig * z; }
+function impute(r, a) {
+  const o = r.outcome || {};
+  const vals = ["low", "mid", "high"].map(k => o[k]).filter(v => v != null);
+  if (isReturnUnit(o.unit) && vals.length) { const mid = o.mid != null ? o.mid : vals.reduce((x, y) => x + y, 0) / vals.length;
+    return [Math.min(...vals), mid, Math.max(...vals), "stated"]; }
+  const w = HALF[r.confidence] || 12;
+  return [qToRet(toQ(r.score - w), a), qToRet(toQ(r.score), a), qToRet(toQ(r.score + w), a), "imputed"];
+}
+function kde(points, grid, weights, bw) {
+  // Gaussian KDE scaled to integrate to n, so it overlays a count histogram.
+  const n = points.length; if (!n) return grid.map(() => 0);
+  const w = weights || points.map(() => 1), tw = w.reduce((x, y) => x + y, 0) || 1;
+  if (bw == null) { const m = points.reduce((x, y) => x + y, 0) / n;
+    const sd = n > 1 ? Math.sqrt(points.reduce((x, p) => x + (p - m) ** 2, 0) / (n - 1)) : 0;
+    bw = Math.max(1.06 * sd * n ** -0.2, (grid[grid.length - 1] - grid[0]) / 25); }
+  const norm = 1 / (bw * Math.sqrt(2 * Math.PI));
+  return grid.map(x => points.reduce((acc, p, i) => acc + w[i] * norm * Math.exp(-0.5 * ((x - p) / bw) ** 2), 0) / tw * n);
+}
+
+// ============================================================================
+// HELPERS
+// ============================================================================
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const num = x => Math.abs(x) >= 1000 ? Math.round(x).toLocaleString() : (+x.toFixed(2)).toString();
+const fmtDate = iso => { const d = new Date(iso + "T12:00:00Z"); return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }); };
+function chipHTML(r, extra) {
+  const [bg, fg] = scoreColour(r.score);
+  const cls = ["chip", r.status === "proposed" ? "proposed" : "", r.flagged ? "flag" : "", EDITS[cellKey(r)] ? "edited" : "", extra || ""].join(" ");
+  return `<span class="${cls}" style="background:${bg};color:${fg}">${r.score > 0 ? "+" : ""}${Math.round(r.score)}</span>`;
+}
+function quoteHTML(pid, span) {
+  // The passage with the quoted words marked, using the ledger's character offsets.
+  const p = PASS[pid]; if (!p) return '<span class="muted">Passage not in this export.</span>';
+  const t = p.text; if (!span) return esc(t);
+  return esc(t.slice(0, span[0])) + "<mark>" + esc(t.slice(span[0], span[1])) + "</mark>" + esc(t.slice(span[1]));
+}
+function quoteOnly(r) {
+  const pid = r.best_passage_id || (r.passage_ids || [])[0]; const p = PASS[pid]; if (!p) return "";
+  const sp = (r.quote_spans || {})[pid]; return sp ? p.text.slice(sp[0], sp[1]) : p.text.slice(0, 220) + (p.text.length > 220 ? "…" : "");
+}
+function info(name) { return P.commentators[name] || {}; }
+
+// ============================================================================
+// UI STATE
+// ============================================================================
+const S = { expanded: new Set(P.themes.map(t => t.id)), cases: new Set(), filter: null, compact: false, approvedOnly: false,
+            sel: null, drawer: null, editSources: null, pickOpen: false, pickQ: "" };
+
+// ============================================================================
+// GRID
+// ============================================================================
+function answersFor(C, subId) { return Object.values(C).filter(r => r.sub_theme_id === subId && (!S.approvedOnly || approved(r))); }
+function columns(C) {
+  // One column per commentator per call, newest call first; a row filter keeps only those who answered it.
+  const rows = Object.values(C).filter(r => !S.approvedOnly || approved(r));
+  const cols = {};
+  rows.forEach(r => { const k = colKey(r); cols[k] = cols[k] || { key: k, name: r.commentator, house: r.house, doc: r.doc_id, date: r.doc_date, source: r.source_label, title: r.doc_title }; });
+  let list = Object.values(cols).sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name));
+  if (S.filter) {
+    const subs = SUBS[S.filter] ? [S.filter] : (P.themes.find(t => t.id === S.filter) || { sub_themes: [] }).sub_themes.map(s => s.id);
+    list = list.filter(c => subs.some(s => C[`${c.key}|${s}`]));
+  }
+  return list;
+}
+function summaryCell(vals) {
+  if (!vals.length) return '<td class="sumcell"><span class="sum-sub">—</span></td>';
+  const avg = vals.reduce((x, y) => x + y, 0) / vals.length, lo = Math.min(...vals), hi = Math.max(...vals);
+  const [bg] = scoreColour(avg);
+  const L = v => (v + 100) / 2;
+  return `<td class="sumcell"><div class="sum-top"><span class="chip roll" style="background:${bg};color:${scoreColour(avg)[1]}">${avg > 0 ? "+" : ""}${Math.round(avg)}</span><span class="sum-n">n=${vals.length}</span></div>
+    <div class="range"><div class="fill" style="left:${L(lo)}%;width:${Math.max(L(hi) - L(lo), 1)}%;background:linear-gradient(90deg,${scoreColour(lo)[0]},${scoreColour(hi)[0]})"></div><div class="mean" style="left:${L(avg)}%"></div></div></td>`;
+}
+function caseSummary(ans, bound) {
+  const vals = ans.map(r => [r, (r.outcome || {})[bound]]).filter(([, v]) => v != null);
+  if (!vals.length) return '<td class="sumcell"><span class="sum-sub">—</span></td>';
+  const units = new Set(vals.map(([r]) => r.outcome.unit || "")), nums = vals.map(([, v]) => v);
+  if (units.size === 1) {
+    const lo = Math.min(...nums), hi = Math.max(...nums), avg = nums.reduce((x, y) => x + y, 0) / nums.length, span = (hi - lo) || 1;
+    const u = [...units][0];
+    return `<td class="sumcell"><div class="sum-top"><span class="sum-avg">Avg ${num(avg)}</span><span class="sum-n">n=${nums.length}</span></div>
+      <div class="range"><div class="fill" style="left:0;width:100%;background:#bcd3fb"></div><div class="mean" style="left:${100 * (avg - lo) / span}%"></div></div>
+      <div class="sum-sub" title="${esc(u)}">${num(lo)}–${num(hi)} · ${esc(u)}</div></td>`;
+  }
+  return `<td class="sumcell"><div class="sum-avg">n=${nums.length} stated</div><div class="sum-sub" title="${esc([...units].join(" | "))}">mixed units</div></td>`;
+}
+function renderGrid() {
+  const C = cells(), cols = columns(C);
+  const sel = S.sel || {};
+  let h = `<thead><tr class="g"><th class="rowhead"></th><th class="sumcell">Summary</th><th colspan="${cols.length || 1}">Commentators</th></tr>
+    <tr class="h"><th class="rowhead">Question</th><th class="sumcell">Overall</th>`;
+  cols.forEach(c => { const i = info(c.name);
+    h += `<th class="colhead ${sel.key === c.key ? "sel" : ""}" title="${esc(c.title)}"><div class="who">${esc(c.name)}</div><div class="meta">${esc(i.role || c.house || "")}</div><div class="meta">${fmtDate(c.date)} · ${esc(c.source)}</div></th>`; });
+  h += "</tr></thead><tbody>";
+  P.themes.forEach(t => {
+    const subIds = t.sub_themes.map(s => s.id);
+    const open = S.expanded.has(t.id);
+    // Theme row: each commentator's rollup is the mean of the sub-themes they answered.
+    const rolls = cols.map(c => { const v = subIds.map(s => C[`${c.key}|${s}`]).filter(r => r && (!S.approvedOnly || approved(r))).map(r => r.score); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : null; });
+    const allVals = subIds.flatMap(s => answersFor(C, s).map(r => r.score));
+    h += `<tr class="theme"><th class="rowhead"><span class="tog" data-tog="${t.id}">${open ? "▾" : "▸"}</span><span class="rname" data-q="${t.id}">${esc(t.name)}</span><span class="filterbtn" data-filter="${t.id}">filter</span></th>${summaryCell(allVals)}`;
+    rolls.forEach(v => { h += `<td class="cell">${v == null ? "" : chipHTML({ score: v }, "roll")}</td>`; });
+    h += "</tr>";
+    if (!open) return;
+    t.sub_themes.forEach(s => {
+      const ans = answersFor(C, s.id), caseOpen = S.cases.has(s.id);
+      h += `<tr class="sub"><th class="rowhead"><span class="rname" data-q="${s.id}">${esc(s.name)}</span><span class="casebtn ${caseOpen ? "on" : ""}" data-case="${s.id}">B/B/B ${caseOpen ? "▴" : "▾"}</span><span class="filterbtn" data-filter="${s.id}">filter</span></th>${summaryCell(ans.map(r => r.score))}`;
+      cols.forEach(c => { const r = C[`${c.key}|${s.id}`]; const show = r && (!S.approvedOnly || approved(r));
+        h += `<td class="cell ${sel.row === s.id && sel.key === c.key ? "sel" : ""}" ${show ? `data-cell="${esc(cellKey(r))}"` : ""}>${show ? chipHTML(r) : ""}</td>`; });
+      h += "</tr>";
+      if (!caseOpen) return;
+      [["Bear case", "low"], ["Base case", "mid"], ["Bull case", "high"]].forEach(([label, bound]) => {
+        h += `<tr class="case"><th class="rowhead">${label}</th>${caseSummary(ans, bound)}`;
+        cols.forEach(c => { const r = C[`${c.key}|${s.id}`]; const v = r && (r.outcome || {})[bound];
+          h += `<td class="cell">${v != null ? `<span class="casechip" title="${esc(r.outcome.unit || "")}">${num(v)}${(r.outcome.unit || "").startsWith("%") ? "%" : ""}</span>` : ""}</td>`; });
+        h += "</tr>";
+      });
+    });
+  });
+  h += "</tbody>";
+  document.getElementById("grid").innerHTML = h;
+  const docs = new Set(Object.values(C).map(r => r.doc_id)), dates = Object.values(C).map(r => r.doc_date).sort();
+  document.getElementById("stats").textContent = dates.length ? `${Object.keys(C).length} answers · ${cols.length} commentator-calls · ${docs.size} calls · ${fmtDate(dates[0])} – ${fmtDate(dates[dates.length - 1])}` : "No scores";
+  const fc = document.getElementById("filterChip");
+  if (S.filter) { fc.style.display = ""; fc.innerHTML = `Filter: ${esc((SUBS[S.filter] || P.themes.find(t => t.id === S.filter)).name)} ✕`; } else fc.style.display = "none";
+}
+
+// ============================================================================
+// CHARTS — hand-drawn SVG so the file works with no network.
+// ============================================================================
+function histSVG({ bins, kdeX, kdeY, xmin, xmax, xlabel, colours, vlines }) {
+  const W = 400, H = 170, L = 30, R = 10, T = vlines ? 20 : 8, B = 28;
+  const ymax = Math.max(1, ...bins.map(b => b.n), ...(kdeY || []).map(y => y)) * 1.1;
+  const X = x => L + (x - xmin) / (xmax - xmin) * (W - L - R), Y = y => H - B - y / ymax * (H - T - B);
+  let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-size="10" font-family="inherit">`;
+  for (let k = 0; k <= Math.floor(ymax); k += Math.max(1, Math.ceil(ymax / 4))) s += `<line x1="${L}" x2="${W - R}" y1="${Y(k)}" y2="${Y(k)}" stroke="#eef0f3"/><text x="${L - 4}" y="${Y(k) + 3}" text-anchor="end" fill="#888">${k}</text>`;
+  bins.forEach((b, i) => { if (!b.n) return; s += `<rect x="${X(b.x0) + 1}" y="${Y(b.n)}" width="${Math.max(X(b.x1) - X(b.x0) - 2, 1)}" height="${Y(0) - Y(b.n)}" rx="2" fill="${colours ? colours(b) : "#bcd3fb"}" stroke="#9aa3b2" stroke-width=".6"/>`; });
+  if (kdeY) s += `<polyline fill="none" stroke="#0f2241" stroke-width="1.8" points="${kdeX.map((x, i) => `${X(x).toFixed(1)},${Y(kdeY[i]).toFixed(1)}`).join(" ")}"/>`;
+  (vlines || []).forEach(v => { s += `<line x1="${X(v.x)}" x2="${X(v.x)}" y1="${T - 4}" y2="${H - B}" stroke="${v.c}" stroke-dasharray="4 3"/><text x="${X(v.x)}" y="${T - 7}" text-anchor="middle" fill="${v.c}" font-weight="600">${v.label}</text>`; });
+  s += `<line x1="${L}" x2="${W - R}" y1="${Y(0)}" y2="${Y(0)}" stroke="#9aa3b2"/>`;
+  const ticks = 5; for (let k = 0; k <= ticks; k++) { const x = xmin + (xmax - xmin) * k / ticks; s += `<text x="${X(x)}" y="${H - B + 13}" text-anchor="middle" fill="#666">${num(x)}</text>`; }
+  s += `<text x="${(L + W - R) / 2}" y="${H - 3}" text-anchor="middle" fill="#666">${esc(xlabel)}</text></svg>`;
+  return s;
+}
+function scoreChart(ans) {
+  const bins = []; for (let x = -100; x < 100; x += 20) bins.push({ x0: x, x1: x + 20, n: ans.filter(r => r.score >= x && (r.score < x + 20 || (x === 80 && r.score === 100))).length });
+  const gx = Array.from({ length: 101 }, (_, i) => -100 + 2 * i);
+  const gy = kde(ans.map(r => r.score), gx, ans.map(r => KDE_W[r.confidence] || .7), 15).map(y => y * 20);
+  return histSVG({ bins, kdeX: gx, kdeY: gy, xmin: -100, xmax: 100, xlabel: "Score", colours: b => scoreColour((b.x0 + b.x1) / 2)[0] });
+}
+function returnChart(ans, a) {
+  const imp = ans.map(r => ({ r, v: impute(r, a) }));
+  const mids = imp.map(o => o.v[1]);
+  let lo = Math.min(a.bear, ...imp.map(o => o.v[0])), hi = Math.max(a.bull, ...imp.map(o => o.v[2]));
+  const pad = (hi - lo) * .12 || 1; lo -= pad; hi += pad;
+  const nb = 10, w = (hi - lo) / nb, bins = [];
+  for (let i = 0; i < nb; i++) bins.push({ x0: lo + i * w, x1: lo + (i + 1) * w, n: mids.filter(m => m >= lo + i * w && (m < lo + (i + 1) * w || i === nb - 1)).length });
+  const gx = Array.from({ length: 121 }, (_, i) => lo + (hi - lo) * i / 120);
+  const gy = kde(mids, gx, imp.map(o => KDE_W[o.r.confidence] || .7)).map(y => y * w);
+  const svg = histSVG({ bins, kdeX: gx, kdeY: gy, xmin: lo, xmax: hi, xlabel: "Implied return, %",
+    vlines: [{ x: a.bear, label: "Bear", c: "#991b1b" }, { x: a.base, label: "Base", c: "#374151" }, { x: a.bull, label: "Bull", c: "#166534" }] });
+  const list = imp.sort((x, y) => y.v[1] - x.v[1]).map(o => `<div><span>${esc(o.r.commentator)} <span class="tag ${o.v[3]}">${o.v[3]}</span></span><span>${num(o.v[0])}–${num(o.v[2])}%</span></div>`).join("");
+  return svg + `<div class="implist">${list}</div>`;
+}
+
+// ============================================================================
+// SIDEBAR
+// ============================================================================
+function qName(id) { return SUBS[id] ? [THEME_OF[id].name, SUBS[id].name] : ["Theme", (P.themes.find(t => t.id === id) || {}).name]; }
+function rowAnswers(C, id) {
+  const subs = SUBS[id] ? [id] : (P.themes.find(t => t.id === id) || { sub_themes: [] }).sub_themes.map(s => s.id);
+  return subs.flatMap(s => answersFor(C, s)).sort((a, b) => b.doc_date.localeCompare(a.doc_date) || a.commentator.localeCompare(b.commentator));
+}
+function renderSide() {
+  const side = document.getElementById("side");
+  if (!S.sel) { document.body.classList.remove("side-open"); side.innerHTML = ""; return; }
+  document.body.classList.add("side-open");
+  const C = cells(), ans = rowAnswers(C, S.sel.row), [crumb, q] = qName(S.sel.row);
+  let cur = S.sel.key ? ans.find(r => colKey(r) === S.sel.key && (SUBS[S.sel.row] ? r.sub_theme_id === S.sel.row : true)) : null;
+  if (S.sel.tab === "who" && !cur) cur = ans[0];
+  let h = `<button class="x" id="closeSide">✕</button><div class="crumb">${esc(crumb)}</div><div class="qtitle">${esc(q)}</div>`;
+  // Tabs: Summary pill, the interviewee picker (curvy card, searchable), and up/down through the answers.
+  h += `<div class="tabs"><button class="pill ${S.sel.tab === "summary" ? "on" : ""}" data-tab="summary">Summary</button>
+        <button class="pill ${S.sel.tab === "who" ? "on" : ""}" id="whoPill">${cur && S.sel.tab === "who" ? esc(cur.commentator) : "Interviewee"} ▾</button>
+        <span style="flex:1"></span><button class="arrow" data-step="-1">↑</button><button class="arrow" data-step="1">↓</button>
+        <div class="pop ${S.pickOpen ? "open" : ""}" id="pop"><input id="popQ" placeholder="Search interviewees" value="${esc(S.pickQ)}">${
+          ans.filter(r => !S.pickQ || (r.commentator + " " + r.house).toLowerCase().includes(S.pickQ.toLowerCase())).map(r =>
+            `<div class="it" data-pick="${esc(cellKey(r))}">${chipHTML(r)}<span class="nm">${esc(r.commentator)}<div class="sm">${esc(SUBS[r.sub_theme_id].name)} · ${fmtDate(r.doc_date)} · ${esc(r.source_label)}</div></span></div>`).join("") || '<div class="muted" style="padding:8px">No answers</div>'}</div></div>`;
+  if (S.sel.tab === "summary" || !cur) h += summaryTab(ans); else h += whoTab(cur);
+  side.innerHTML = h;
+}
+function summaryTab(ans) {
+  if (!ans.length) return '<div class="card">No answers on this question yet.</div>';
+  const n = ans.length, avg = ans.reduce((x, r) => x + r.score, 0) / n, nApp = ans.filter(approved).length;
+  let h = `<div class="card"><h4>Summary<span class="r"><button class="btn ok" id="approveAll">Approve all (${n - nApp})</button></span></h4>
+    <div class="kv"><span>Average</span><span>${chipHTML({ score: avg }, "roll")}</span><span>Answers</span><span>${n} · ${nApp} approved · ${ans.filter(r => r.flagged).length} flagged</span>
+    <span>Range</span><span>${Math.min(...ans.map(r => r.score))} to ${Math.max(...ans.map(r => r.score))}</span></div></div>`;
+  h += `<div class="card chart"><h4>Distribution of scores</h4>${scoreChart(ans)}<div class="muted" style="font-size:11px">Bars: count per 20 points. Line: KDE, weighted by confidence (high 1, medium 0.7, low 0.4).</div></div>`;
+  if (SUBS[S.sel.row]) {
+    const a = anchors(ans);
+    if (a) h += `<div class="card chart"><h4>Implied returns</h4>${returnChart(ans, a)}<div class="muted" style="font-size:11px;margin-top:6px">Bear ${num(a.bear)}% · Base ${num(a.base)}% · Bull ${num(a.bull)}% from stated numbers. Other answers mapped quantile-wise: −100 → 10th pct (bear), 0 → base, +100 → 90th pct (bull), width by confidence.</div></div>`;
+    else h += `<div class="card"><h4>Implied returns</h4><span class="muted">Needs at least two distinct stated return numbers on this question.</span></div>`;
+  }
+  const stated = ans.filter(r => r.outcome && Object.keys(r.outcome).some(k => k !== "unit"));
+  if (stated.length) h += `<div class="card"><h4>Stated numbers</h4>${stated.map(r => { const o = r.outcome;
+    return `<div class="ans" data-pick="${esc(cellKey(r))}"><span class="nm" style="min-width:120px">${esc(r.commentator)}</span><span class="sm">${["low", "mid", "high"].filter(k => o[k] != null).map(k => `${k} ${num(o[k])}`).join(" · ")} <span class="muted">${esc(o.unit || "")}</span></span></div>`; }).join("")}</div>`;
+  h += `<div class="card"><h4>Answers</h4>${ans.map(r => `<div class="ans" data-pick="${esc(cellKey(r))}">${chipHTML(r)}<div><div class="nm">${esc(r.commentator)} <span class="muted" style="font-weight:400">· ${fmtDate(r.doc_date)}</span></div><div class="sm">${esc(r.summary)}</div></div></div>`).join("")}</div>`;
+  return h;
+}
+function whoTab(r) {
+  const i = info(r.commentator), k = cellKey(r), editing = S.editSources === k;
+  let h = `<div class="card"><h4>Interviewee</h4><div style="font-weight:700;font-size:14px">${esc(r.commentator)}</div>
+    <div class="muted">${esc(i.role || "")}${i.role ? " · " : ""}${esc(i.company || r.house)}</div>
+    <div class="muted" style="margin-top:4px">${esc(r.doc_title)} · ${fmtDate(r.doc_date)} · ${esc(r.source_label)}</div></div>`;
+  h += `<div class="card"><h4>Response<span class="r">
+      <button class="btn ${r.flagged ? "warn" : ""}" id="flagBtn">${r.flagged ? "⚑ Flagged" : "⚐ Flag"}</button>
+      <button class="btn ${approved(r) ? "ok" : "primary"}" id="approveBtn">${approved(r) ? "✓ Approved" : "Approve"}</button></span></h4>
+    <div style="display:flex;align-items:center;gap:10px">${chipHTML(r)}<span class="muted">${esc(r.status)} · ${esc(r.confidence)} confidence · ${esc(r.horizon)}</span></div>
+    <input type="range" class="slider" id="scoreSlider" min="-100" max="100" step="5" value="${r.score}">
+    <div style="display:flex;gap:8px;align-items:center"><span class="muted">Confidence</span>
+      <select id="confSel">${["low", "medium", "high"].map(c => `<option ${c === r.confidence ? "selected" : ""}>${c}</option>`).join("")}</select>
+      ${EDITS[k] ? '<button class="btn" id="undoBtn" style="margin-left:auto">Undo my edits</button>' : ""}</div></div>`;
+  h += `<div class="card"><h4>Justification</h4><div>${esc(r.summary)}</div></div>`;
+  const pids = r.passage_ids || [];
+  h += `<div class="card"><h4>Used ${pids.length} source${pids.length === 1 ? "" : "s"}<span class="r"><button class="btn" id="gearBtn">${editing ? "Done" : "⚙ Edit sources"}</button></span></h4>
+    ${editing ? '<div class="muted" style="font-size:11px">Untick to drop a source. Open the call (eye) and use “+ Add” on any passage to add it.</div>' : ""}
+    ${pids.map(pid => { const p = PASS[pid] || {};
+      return `<div class="src"><div class="hd">${editing ? `<input type="checkbox" checked data-drop="${esc(pid)}">` : ""}<b>${esc(speakerMap(r.doc_id, cells())[p.speaker] || p.speaker || r.commentator)}</b>${pid === r.best_passage_id ? " · best quote" : ""}
+        <button class="eye" data-view="${esc(pid)}">👁 View source</button></div><div class="tx">${quoteHTML(pid, (r.quote_spans || {})[pid])}</div></div>`; }).join("")}</div>`;
+  return h;
+}
+
+// ============================================================================
+// CALL VIEW DRAWER — the whole call, scrolled to the cited passage.
+// ============================================================================
+function speakerMap(docId, C) {
+  // Omny labels speakers by number; a scored quote ties a label to the commentator who said it.
+  const m = {}; Object.values(C).filter(r => r.doc_id === docId).forEach(r => (r.passage_ids || []).forEach(pid => { const p = PASS[pid]; if (p && p.speaker) m[p.speaker] = m[p.speaker] || r.commentator; }));
+  return m;
+}
+function renderDrawer() {
+  const dr = document.getElementById("drawer");
+  if (!S.drawer) { document.body.classList.remove("drawer-open"); dr.innerHTML = ""; return; }
+  document.body.classList.add("drawer-open");
+  const C = cells(), d = P.docs[S.drawer.doc], names = speakerMap(d.doc_id, C);
+  const used = new Set(Object.values(C).filter(r => r.doc_id === d.doc_id).flatMap(r => r.passage_ids || []));
+  const editRow = S.editSources ? C[S.editSources] : null;
+  const cur = S.drawer.target ? Object.values(C).find(r => (r.passage_ids || []).includes(S.drawer.target)) : null;
+  const who = S.drawer.who;
+  let h = `<div class="dh"><button class="x" id="closeDrawer" style="position:absolute;right:12px;top:10px;border:0;background:none;font-size:18px">✕</button>
+    <div class="t">${esc(d.title)}</div><div class="m">${esc(d.source)} · ${fmtDate(d.date)} · ${d.passages.length} passages</div>
+    <div class="row">${who ? `<label><input type="checkbox" id="onlyWho" ${S.drawer.only ? "checked" : ""}> Only ${esc(who)}’s sections</label>` : ""}
+    ${S.drawer.target ? '<button class="btn" id="toTarget">Jump to quote</button>' : ""}</div></div><div class="db">`;
+  d.passages.forEach(p => {
+    const label = names[p.speaker] || p.speaker || "";
+    if (S.drawer.only && who && label !== who) return;
+    const isT = p.id === S.drawer.target, span = isT && cur ? (cur.quote_spans || {})[p.id] : null;
+    const canAdd = editRow && editRow.doc_id === d.doc_id && !(editRow.passage_ids || []).includes(p.id);
+    h += `<div class="para ${used.has(p.id) ? "used" : ""} ${isT ? "target" : ""}" id="para-${p.i}">${canAdd ? `<button class="add" data-add="${esc(p.id)}">+ Add</button>` : ""}<div class="sp">${esc(label)}</div>${isT ? quoteHTML(p.id, span) : esc(p.text)}</div>`;
+  });
+  dr.innerHTML = h + "</div>";
+  const t = dr.querySelector(".para.target"); if (t) t.scrollIntoView({ block: "center" });
+}
+
+// ============================================================================
+// CALLS VIEW — one row per call, its scored speakers as chips.
+// ============================================================================
+function renderCalls() {
+  const C = cells(), docs = Object.values(P.docs).sort((a, b) => b.date.localeCompare(a.date));
+  let h = `<table><thead><tr><th>Date</th><th>Source</th><th>Call</th><th>Speakers scored</th><th>Answers</th></tr></thead><tbody>`;
+  docs.forEach(d => { const rs = Object.values(C).filter(r => r.doc_id === d.doc_id), who = {};
+    rs.forEach(r => who[r.commentator] = (who[r.commentator] || 0) + 1);
+    h += `<tr><td>${fmtDate(d.date)}</td><td>${esc(d.source)}</td><td><span class="open" data-open="${esc(d.doc_id)}">${esc(d.title)} ↗</span></td>
+      <td>${Object.entries(who).map(([n, c]) => `<span class="who" data-open="${esc(d.doc_id)}" data-who="${esc(n)}">${esc(n)} · ${c}</span>`).join("")}</td><td>${rs.length}</td></tr>`; });
+  document.getElementById("callsView").innerHTML = h + "</tbody></table>";
+}
+
+function renderEditCount() { const n = Object.keys(EDITS).length; document.getElementById("editCount").textContent = n ? `${n} local edit${n > 1 ? "s" : ""}${store ? "" : " (not saved: storage blocked)"}` : (store ? "Edits stay in this browser" : "Edits last this visit"); }
+function renderAll() { renderGrid(); renderSide(); renderDrawer(); if (document.getElementById("callsView").style.display !== "none") renderCalls(); renderEditCount(); }
+
+// ============================================================================
+// EVENTS — one delegated listener per surface.
+// ============================================================================
+const C_ = () => cells();
+document.getElementById("grid").addEventListener("click", e => {
+  const t = e.target.closest("[data-tog],[data-case],[data-filter],[data-q],[data-cell]"); if (!t) return;
+  if (t.dataset.tog) { S.expanded.has(t.dataset.tog) ? S.expanded.delete(t.dataset.tog) : S.expanded.add(t.dataset.tog); }
+  else if (t.dataset.case) { S.cases.has(t.dataset.case) ? S.cases.delete(t.dataset.case) : S.cases.add(t.dataset.case); }
+  else if (t.dataset.filter) { S.filter = S.filter === t.dataset.filter ? null : t.dataset.filter; }
+  else if (t.dataset.q) { S.sel = { row: t.dataset.q, tab: "summary" }; S.pickOpen = false; }
+  else if (t.dataset.cell) { const r = C_()[t.dataset.cell]; S.sel = { row: r.sub_theme_id, key: colKey(r), tab: "who" }; S.pickOpen = false; }
+  renderAll();
+});
+const tip = document.getElementById("tip");
+document.getElementById("grid").addEventListener("mousemove", e => {
+  const td = e.target.closest("[data-cell]"); if (!td) { tip.style.display = "none"; return; }
+  const r = C_()[td.dataset.cell]; if (!r) return;
+  tip.innerHTML = `<div class="t1">${esc(r.commentator)} · ${r.score > 0 ? "+" : ""}${r.score}</div><div class="t2">${esc(SUBS[r.sub_theme_id].name)} · ${fmtDate(r.doc_date)} · ${esc(r.status)}</div>${esc(r.summary)}<q>${esc(quoteOnly(r))}</q>`;
+  tip.style.display = "block";
+  const x = Math.min(e.clientX + 14, innerWidth - 380), y = Math.min(e.clientY + 14, innerHeight - tip.offsetHeight - 10);
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+});
+document.getElementById("grid").addEventListener("mouseleave", () => tip.style.display = "none");
+
+document.getElementById("side").addEventListener("click", e => {
+  const C = C_(), t = e.target;
+  const ans = S.sel ? rowAnswers(C, S.sel.row) : [];
+  const cur = () => ans.find(r => colKey(r) === S.sel.key && (SUBS[S.sel.row] ? r.sub_theme_id === S.sel.row : true)) || ans[0];
+  if (t.id === "closeSide") { S.sel = null; S.editSources = null; }
+  else if (t.dataset.tab) { S.sel.tab = t.dataset.tab; S.pickOpen = false; }
+  else if (t.closest("#whoPill")) { S.pickOpen = !S.pickOpen; renderSide(); const q = document.getElementById("popQ"); if (q && S.pickOpen) q.focus(); return; }
+  else if (t.closest("[data-pick]")) { const r = C[t.closest("[data-pick]").dataset.pick]; S.sel = { ...S.sel, key: colKey(r), tab: "who", row: SUBS[S.sel.row] ? S.sel.row : S.sel.row }; S.sel.pick = cellKey(r); S.pickOpen = false; S.pickQ = ""; }
+  else if (t.dataset.step) { if (!ans.length) return; const i = Math.max(0, ans.indexOf(cur())); const r = ans[(i + +t.dataset.step + ans.length) % ans.length]; S.sel = { ...S.sel, key: colKey(r), tab: "who" }; }
+  else if (t.id === "approveAll") { ans.filter(r => !approved(r)).forEach(r => { const k = cellKey(r); EDITS[k] = { ...(EDITS[k] || {}), status: "accepted", author: "user", created: new Date().toISOString().slice(0, 19) + "+00:00" }; }); saveEdits(); }
+  else if (t.id === "approveBtn") { const r = cur(); if (!approved(r)) edit(r, { status: "accepted" }); return; }
+  else if (t.id === "flagBtn") { const r = cur(); edit(r, { flagged: !r.flagged }); return; }
+  else if (t.id === "undoBtn") { delete EDITS[cellKey(cur())]; saveEdits(); }
+  else if (t.id === "gearBtn") { const k = cellKey(cur()); S.editSources = S.editSources === k ? null : k; }
+  else if (t.dataset.drop) { const r = cur(); edit(r, { passage_ids: r.passage_ids.filter(p => p !== t.dataset.drop), status: "edited" }); return; }
+  else if (t.dataset.view) { const p = PASS[t.dataset.view], r = cur(); S.drawer = { doc: p.doc, target: t.dataset.view, who: r ? r.commentator : null, only: false }; }
+  else return;
+  renderAll();
+});
+// Picker filter: typing narrows the list without closing the card.
+document.getElementById("side").addEventListener("input", e => {
+  if (e.target.id === "popQ") { S.pickQ = e.target.value; renderSide(); const q = document.getElementById("popQ"); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+  if (e.target.id === "scoreSlider") { const chip = e.target.parentElement.querySelector(".chip"); const v = +e.target.value; const [bg, fg] = scoreColour(v); chip.style.background = bg; chip.style.color = fg; chip.textContent = (v > 0 ? "+" : "") + v; }
+});
+document.getElementById("side").addEventListener("change", e => {
+  const C = C_(), ans = rowAnswers(C, S.sel.row), r = ans.find(x => colKey(x) === S.sel.key && (SUBS[S.sel.row] ? x.sub_theme_id === S.sel.row : true)) || ans[0];
+  if (e.target.id === "scoreSlider") edit(r, { score: +e.target.value, status: "edited" });
+  if (e.target.id === "confSel") edit(r, { confidence: e.target.value, status: "edited" });
+});
+document.getElementById("drawer").addEventListener("click", e => {
+  const t = e.target;
+  if (t.id === "closeDrawer") S.drawer = null;
+  else if (t.id === "toTarget") { const el = document.querySelector(".para.target"); if (el) el.scrollIntoView({ block: "center" }); return; }
+  else if (t.dataset.add) { const r = C_()[S.editSources]; edit(r, { passage_ids: [...(r.passage_ids || []), t.dataset.add], status: "edited" }); return; }
+  else return;
+  renderAll();
+});
+document.getElementById("drawer").addEventListener("change", e => { if (e.target.id === "onlyWho") { S.drawer.only = e.target.checked; renderDrawer(); } });
+document.getElementById("callsView").addEventListener("click", e => {
+  const t = e.target.closest("[data-open]"); if (!t) return;
+  S.drawer = { doc: t.dataset.open, target: null, who: t.dataset.who || null, only: !!t.dataset.who }; renderDrawer();
+});
+document.querySelectorAll(".nav .tab").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".nav .tab").forEach(x => x.classList.toggle("on", x === b));
+  const v = b.dataset.view; document.getElementById("themesView").style.display = v === "themes" ? "" : "none";
+  document.getElementById("callsView").style.display = v === "calls" ? "" : "none";
+  if (v === "calls") { S.sel = null; renderCalls(); } renderSide();
+}));
+document.getElementById("expandAll").onclick = () => { P.themes.forEach(t => S.expanded.add(t.id)); renderGrid(); };
+document.getElementById("collapseAll").onclick = () => { S.expanded.clear(); S.cases.clear(); renderGrid(); };
+document.getElementById("casesAll").onclick = e => { const any = S.cases.size; S.cases.clear(); if (!any) Object.keys(SUBS).forEach(s => S.cases.add(s)); e.target.classList.toggle("on", !any); renderGrid(); };
+document.getElementById("density").onclick = e => { S.compact = !S.compact; document.body.classList.toggle("compact", S.compact); e.target.classList.toggle("on", S.compact); };
+document.getElementById("approvedOnly").onclick = e => { S.approvedOnly = !S.approvedOnly; e.target.classList.toggle("on", S.approvedOnly); renderAll(); };
+document.getElementById("filterChip").onclick = () => { S.filter = null; renderGrid(); };
+document.getElementById("resetBtn").onclick = () => { if (confirm("Drop every local edit?")) { EDITS = {}; saveEdits(); renderAll(); } };
+// Export: full ledger rows for every edited cell, ready to append (supersession keeps history).
+function exportRows() { const C = cells(); return Object.keys(EDITS).map(k => { const base = P.rows.find(r => cellKey(r) === k); return JSON.stringify({ ...base, ...EDITS[k] }); }).join("\n"); }
+document.getElementById("exportBtn").onclick = () => { document.getElementById("jsonl").value = exportRows() || "(no edits yet)"; document.getElementById("modal").classList.add("open"); };
+document.getElementById("closeModal").onclick = () => document.getElementById("modal").classList.remove("open");
+document.getElementById("dlBtn").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([exportRows() + "\n"], { type: "application/json" })); a.download = "perspectives_edits.jsonl"; a.click(); };
+document.addEventListener("keydown", e => { if (e.key === "Escape") { S.pickOpen = false; document.getElementById("modal").classList.remove("open"); renderSide(); } });
+
+renderAll();
+</script>
+</body>
+</html>

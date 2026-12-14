@@ -147,3 +147,18 @@ def test_kde_integrates_to_count():
     dens = kde([0, 1, 2], grid)
     area = sum(dens) * 0.1
     assert abs(area - 3) < 0.05
+
+
+# ---- Offline playground export (PAUL plan 17-04) ----
+
+def test_playground_render_escapes_script_end_and_fills_marker():
+    # The payload sits inside a <script> block; a transcript containing "</script>" must not
+    # be able to close it early, and the template's marker must be replaced exactly once.
+    import importlib.util, pathlib
+    root = pathlib.Path(__file__).resolve().parents[1]
+    spec = importlib.util.spec_from_file_location("exp", root / "src/pipelines/export_perspectives_html.py")
+    exp = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(exp)
+    html = exp.render({"rows": [], "docs": {"d": {"passages": [{"text": "x </script> y"}]}}})
+    assert "/*__PAYLOAD__*/" not in html
+    assert "x </script> y" not in html and "x <\\/script> y" in html

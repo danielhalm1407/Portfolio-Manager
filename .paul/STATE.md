@@ -158,7 +158,7 @@ comparison (70.6% agreement within 5 bars) landing as a side effect of the fix. 
 constant (`GITHUB_BRANCH`, still the feature branch after this session pushed straight to
 `master`) fixed the same pass. 13-02's plan updated with the corroborated runtime constant, an
 explicit `monetise_multiple`-out-of-scope note, and a confirmed incremental build order.
-Last activity: 2026-12-14 — v0.3 research half restructured into PAUL Phases 9, 17, 18, 19 (research plans moved out of `.claude/plans/`); 17-04 offline playground in progress.
+Last activity: 2026-12-14 — v0.3 research half restructured into PAUL Phases 9, 17, 18, 19 (research plans moved out of `.claude/plans/`); 17-04 offline playground built (`src/pipelines/export_perspectives_html.py`).
 Prior, 2026-09-26 — UNIFY on 13-01.
 Prior, 2026-09-20 — UNIFY on 13-01.1. `NarrowLedger` (a constant-width `StateLedger`
 SUBCLASS, handed in through the `ledger=` argument `PortfolioSimulator` already accepts, so nothing

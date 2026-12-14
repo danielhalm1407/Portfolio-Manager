@@ -146,7 +146,7 @@ The frequency charts are the first step. The next is a posterior distribution of
 | 2026-12-14 | Frequency charts | done | Summary tab: score histogram with a confidence-weighted KDE; implied-return histogram + KDE where experts stated return numbers |
 | 2026-12-14 | Bayesian updating | planned | Turn the implied-return intervals into a posterior distribution of best-estimate returns per question; see "Planned: Bayesian best estimates" below |
 | 2026-12-14 | PAUL | done | Plan moved into PAUL as Phase 17; steps map to plans 17-01 … 17-07 in the roadmap |
-| 2026-12-14 | Offline playground (17-04) | in progress | `export_perspectives_html.py` bakes ledger, taxonomy and passages into one HTML file (gitignored output) |
+| 2026-12-14 | Offline playground (17-04) | done | `export_perspectives_html.py` bakes ledger, taxonomy and passages into one self-contained HTML file (`data/processed/commentary/`, gitignored): grid, case rows, sidebar with charts, re-score / approve / flag / edit sources, call view, calls list; edits stay in the browser and export as ledger rows |
 | 2026-12-14 | Backfill | done | 20 more Surveillance episodes (24 Nov – 8 Dec) ingested; not yet scored |
 
 ## Decisions
