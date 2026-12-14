@@ -7,15 +7,17 @@ An interview-tracker grid (modelled on Junior.ai), transposed: the QUESTIONS are
 INTERVIEWEES are columns.
 
   rows        themes from config/research_themes.yaml, each expandable (▸) into sub-themes.
-  summary     four columns before the commentators: Overall (mean, n, range), Bear / Base /
-              Bull (the most negative, median and most positive view; stated numbers shown).
+  summary     an Overall column before the commentators: mean score, n, and a range bar.
+  cases       each sub-theme drops down (second ▸) into Bear / Base / Bull case rows: every
+              number an expert stated for that question, by bound, with Avg · range when the
+              units agree (as an interview tracker's numeric sub-questions).
   columns     one commentator in one call. Chips run dark red (-100) through white to deep
               green (+100); a theme row shows the commentator's mean over their sub-themes.
   hover       summary and exact quote, with "View source →".
   sidebar     right-docked. Tabs: Summary (computed summary, confidence, approvals, distribution,
-              stated numbers, quote bank) and Interviewee (searchable dropdown, ↑ ↓, response
-              with Approve and flag, justification, sources with the question in bold, Edit
-              sources).
+              stated numbers, quote bank) and the interviewee pill ("✓ Name ⌄", a searchable
+              picker card), ↑ ↓, then response with Approve and flag, justification, sources
+              with the question in bold, Edit sources.
   call view   "View source" opens the whole call at the far right, scrolled to the quote; the
               sidebar moves to its left so both stay visible.
 
@@ -134,6 +136,26 @@ def _outcome_text(o: dict) -> str:
     return f"{core} {unit}".strip()
 
 
+_CASES = [("bear", "Bear case", "low"), ("base", "Base case", "mid"), ("bull", "Bull case", "high")]
+
+
+def _num(x) -> str:
+    return f"{x:,.0f}" if abs(x) >= 1000 else f"{x:g}"
+
+
+def _case_value(o: dict, bound: str):
+    """The stated number for one bound ('low' / 'mid' / 'high'), or None."""
+    return (o or {}).get(bound)
+
+
+def _case_label(o: dict, bound: str) -> str:
+    """Cell text: '12.5%' for percentage units, else the bare number ('75', '10,000')."""
+    v = _case_value(o, bound)
+    if v is None:
+        return ""
+    return f"{_num(v)}%" if o.get("unit", "").startswith("%") else _num(v)
+
+
 def _taxonomy():
     themes = data.research_themes()
     sub_name = {s["id"]: s["name"] for t in themes for s in t["sub_themes"]}
@@ -227,12 +249,13 @@ def _real_click() -> bool:
     Output("persp-expanded", "data"),
     Output("persp-density", "data"),
     Input({"type": "ptoggle", "theme": ALL}, "n_clicks"),
+    Input({"type": "pcase", "sub": ALL}, "n_clicks"),
     Input({"type": "ptool", "name": ALL}, "n_clicks"),
     State("persp-expanded", "data"),
     State("persp-density", "data"),
     prevent_initial_call=True,
 )
-def toolbar(_toggles, _tools, expanded, density):
+def toolbar(_toggles, _cases, _tools, expanded, density):
     # Row expansion (one theme, or all / none from the toolbar) and the density switch.
     if not _real_click():
         return no_update, no_update
@@ -243,9 +266,10 @@ def toolbar(_toggles, _tools, expanded, density):
         if trig["name"] == "collapse":
             return [], no_update
         return no_update, ("compact" if density == "comfortable" else "comfortable")
-    theme = trig["theme"]
+    # A theme toggle opens its sub-themes; a case toggle ("cases:<sub>") opens Bear / Base / Bull.
+    key = trig["theme"] if trig["type"] == "ptoggle" else f"cases:{trig['sub']}"
     expanded = list(expanded or [])
-    expanded.remove(theme) if theme in expanded else expanded.append(theme)
+    expanded.remove(key) if key in expanded else expanded.append(key)
     return expanded, no_update
 
 
@@ -271,7 +295,7 @@ def set_filter(_clicks, _tools, current):
     Input({"type": "pcell", "key": ALL}, "n_clicks"),
     Input({"type": "psum", "row": ALL, "case": ALL}, "n_clicks"),
     Input({"type": "pqb", "key": ALL}, "n_clicks"),
-    Input({"type": "pwho", "i": ALL}, "value"),
+    Input({"type": "pwho", "key": ALL}, "n_clicks"),
     Input({"type": "pbtn", "name": ALL}, "n_clicks"),
     Input("persp-source-req", "data"),
     State("persp-selected", "data"),
@@ -295,11 +319,6 @@ def select(_cells, _sums, _qb, _who, _btns, source_req, current):
             return no_update
         sub = source_req["key"].rsplit("|", 1)[1]
         return {"row": sub, "key": source_req["key"], "tab": "who"}
-    if trig.get("type") == "pwho":
-        key = ctx.triggered[0]["value"]
-        if not key or not current or key == current.get("key"):
-            return no_update
-        return {**current, "key": key, "tab": "who"}
     if not _real_click():
         return no_update
     t = trig["type"]
@@ -319,19 +338,22 @@ def select(_cells, _sums, _qb, _who, _btns, source_req, current):
             i = (i + (1 if name == "next" else -1)) % len(answers)
             return {**current, "key": answers[i], "tab": "who"}
         return no_update
-    if t == "pqb":
+    if t in ("pqb", "pwho"):
+        # A quote-bank entry or a picker row: the same question, that interviewee.
         return {**current, "key": trig["key"], "tab": "who"}
     if t == "psum":
+        # The Overall cell of a question (or of one of its case rows): its Summary tab.
         answers = _answers(cells, trig["row"])
         if not answers:
             return no_update
-        if trig["case"] == "overall":
-            return {"row": trig["row"], "key": answers[0].cell_key, "tab": "summary"}
-        pick = {"bear": min(answers, key=lambda r: r.score), "bull": max(answers, key=lambda r: r.score),
-                "base": sorted(answers, key=lambda r: r.score)[(len(answers) - 1) // 2]}[trig["case"]]
-        return {"row": trig["row"], "key": pick.cell_key, "tab": "who"}
-    # pcell: a commentator chip.
-    col, last = trig["key"].rsplit("|", 1)
+        return {"row": trig["row"], "key": answers[0].cell_key, "tab": "summary"}
+    # pcell: a commentator chip. A case-row value's key is its score cell's key plus "|bound".
+    key = trig["key"]
+    if key.rsplit("|", 1)[1] in ("low", "mid", "high"):
+        key = key.rsplit("|", 1)[0]
+        col, sub = key.rsplit("|", 1)
+        return {"row": sub, "key": key, "tab": "who"}
+    col, last = key.rsplit("|", 1)
     if last.startswith("theme:"):
         theme = theme_of[last[6:]]
         sub = next(s for s in subs_of[theme["id"]] if f"{col}|{s}" in cells)
@@ -465,12 +487,11 @@ def render_table(expanded, filter_row, selected, _version, density):
 
     group = html.Tr(className="persp-group-row", children=[
         html.Th("", className="persp-corner persp-group"),
-        html.Th("Summary", colSpan=4, className="persp-group persp-sumgroup"),
+        html.Th("Summary", colSpan=1, className="persp-group persp-sumgroup"),
         html.Th(f"Commentators ({len(columns)})", colSpan=max(len(columns), 1), className="persp-group"),
     ])
     header = html.Tr([html.Th("Question", className="persp-corner")]
-                     + [html.Th(h, className="persp-sumhead" + (" persp-sumhead-first" if h == "Overall" else ""))
-                        for h in ("Overall", "Bear", "Base", "Bull")]
+                     + [html.Th("Overall", className="persp-sumhead persp-sumhead-first")]
                      + [html.Th(className="persp-colhead", title=c["title"], children=[
                          html.Div(c["commentator"], className="persp-who"),
                          html.Div(c["house"], className="persp-house"),
@@ -480,7 +501,7 @@ def render_table(expanded, filter_row, selected, _version, density):
     def summary_cells(row_id):
         answers = _answers(cells, row_id)
         if not answers:
-            return [html.Td(className="persp-sumcell" + (" persp-sumcell-first" if i == 0 else "")) for i in range(4)]
+            return [html.Td(className="persp-sumcell persp-sumcell-first")]
         scores = [r.score for r in answers]
         mean = sum(scores) / len(scores)
         lo, hi = min(scores), max(scores)
@@ -496,19 +517,44 @@ def render_table(expanded, filter_row, selected, _version, density):
                 ]),
                 html.Div(f"{_fmt(lo)} to {_fmt(hi)}", className="persp-sum-sub"),
             ]))
-        ordered = sorted(answers, key=lambda r: r.score)
-        picks = {"bear": ordered[0], "base": ordered[(len(ordered) - 1) // 2], "bull": ordered[-1]}
-        out = [overall]
-        for case in ("bear", "base", "bull"):
-            r = picks[case]
-            stated = _outcome_text(r.outcome)
-            out.append(html.Td(className="persp-sumcell", children=html.Div(
-                id={"type": "psum", "row": row_id, "case": case}, n_clicks=0, className="persp-sum", children=[
-                    html.Div([_chip(r.score, "persp-chip-inline")], className="persp-sum-top"),
-                    html.Div(r.commentator, className="persp-sum-sub"),
-                    html.Div(stated, className="persp-sum-num") if stated else None,
-                ])))
-        return out
+        return [overall]
+
+    def case_summary(sub_id, bound):
+        # Numeric sub-question summary: Avg and a min..max bar when every stated number shares a
+        # unit (e.g. "% equity return"); otherwise just how many experts put a number on it.
+        vals = [(r, _case_value(r.outcome, bound)) for r in _answers(cells, sub_id)]
+        vals = [(r, v) for r, v in vals if v is not None]
+        if not vals:
+            return html.Td(html.Div("—", className="persp-sum-sub"), className="persp-sumcell persp-sumcell-first")
+        units = {r.outcome.get("unit", "") for r, _ in vals}
+        nums = [v for _, v in vals]
+        if len(units) == 1:
+            lo, hi, avg = min(nums), max(nums), sum(nums) / len(nums)
+            span = (hi - lo) or 1
+            unit = next(iter(units))
+            body = [
+                html.Div([html.Span(f"Avg {_num(avg)}", className="persp-case-avg"),
+                          html.Span(f"n={len(nums)}", className="persp-sum-n")], className="persp-sum-top"),
+                html.Div(className="persp-range", children=[
+                    html.Div(className="persp-range-fill persp-range-case", style={"left": "0%", "width": "100%"}),
+                    html.Div(className="persp-range-mean", style={"left": f"{100 * (avg - lo) / span}%"}),
+                ]),
+                html.Div(f"{_num(lo)}–{_num(hi)} · {unit}", className="persp-sum-sub", title=unit),
+            ]
+        else:
+            body = [html.Div(f"n={len(nums)} stated", className="persp-case-avg"),
+                    html.Div("mixed units", className="persp-sum-sub", title=" | ".join(sorted(units)))]
+        return html.Td(className="persp-sumcell persp-sumcell-first", children=html.Div(
+            body, id={"type": "psum", "row": sub_id, "case": bound}, n_clicks=0, className="persp-sum"))
+
+    def case_cell(col, sub_id, bound):
+        row = cells.get(f"{col['key']}|{sub_id}")
+        text = _case_label(row.outcome, bound) if row else ""
+        if not text:
+            return html.Td(className="persp-cell")
+        return html.Td(className="persp-cell", children=html.Div(
+            text, id={"type": "pcell", "key": f"{row.cell_key}|{bound}"}, n_clicks=0, className="persp-case-chip",
+            title=f"{row.commentator}: {_outcome_text(row.outcome)}"))
 
     def score_cell(col, sub_ids, is_theme):
         if is_theme:
@@ -557,13 +603,26 @@ def render_table(expanded, filter_row, selected, _version, density):
         ] + [score_cell(c, sub_ids, True) for c in columns]))
         if open_:
             for s in t["sub_themes"]:
+                cases_open = f"cases:{s['id']}" in expanded
+                n_stated = sum(1 for r in _answers(cells, s["id"]) if r.outcome)
                 body.append(html.Tr(className="persp-sub-row" + (" persp-row-selected" if sel_row == s["id"] else ""), children=[
                     html.Th(className="persp-rowhead persp-sub", children=[
+                        html.Button("▾" if cases_open else "▸", id={"type": "pcase", "sub": s["id"]}, n_clicks=0,
+                                    className="persp-toggle persp-case-toggle",
+                                    title="Bear / Base / Bull cases: the numbers experts stated"),
                         html.Span(s["name"], className="persp-label"),
+                        html.Span(f"# {n_stated}", className="persp-num-badge", title="Experts who stated a number")
+                        if n_stated else None,
                         filter_button(s["id"]),
                     ]),
                     *summary_cells(s["id"]),
                 ] + [score_cell(c, [s["id"]], False) for c in columns]))
+                if cases_open:
+                    for case, label, bound in _CASES:
+                        body.append(html.Tr(className="persp-case-row", children=[
+                            html.Th(html.Span(label, className="persp-label"), className="persp-rowhead persp-case"),
+                            case_summary(s["id"], bound),
+                        ] + [case_cell(c, s["id"], bound) for c in columns]))
 
     table = html.Table(className="persp-table", children=[html.Thead([group, header]), html.Tbody(body)])
     docs = {r.doc_id for r in cells.values()}
@@ -578,14 +637,53 @@ def render_table(expanded, filter_row, selected, _version, density):
     return table, f"persp-table-wrap density-{density}", stats, banner
 
 
-def _tabs(selected, n_answers):
-    # Summary | Interviewee ▾-style tab bar with ↑ ↓ to step through the answers, and the flag.
+def _tabs(selected, answers, cells):
+    # ============================================================================
+    # TAB BAR, as in an interview tracker: [Summary] [✓ Name ⌄] ... ↑ ↓.
+    # The pill opens a rounded picker card (search + every interviewee who answered
+    # this question, with confidence dots, house, date and score; a tick on the
+    # current one). assets/perspectives.js opens, closes and filters it in the
+    # browser; picking a row is a normal click that selects that answer.
+    # ============================================================================
+    sub_name = _taxonomy()[1]
     tab = selected.get("tab", "who")
+    current = cells.get(selected.get("key"))
+    many_subs = len({r.sub_theme_id for r in answers}) > 1
+    pill_text = (f"✓ {current.commentator}" if tab == "who" and current else "Interviewee")
+    items = []
+    for r in answers:
+        bg, ink = score_colour(r.score)
+        on = current is not None and r.cell_key == current.cell_key
+        items.append(html.Div(
+            id={"type": "pwho", "key": r.cell_key}, n_clicks=0,
+            className="qp-pop-item" + (" qp-pop-item-on" if on else ""),
+            **{"data-search": f"{r.commentator} {r.house} {r.doc_date} {sub_name[r.sub_theme_id]}".lower()},
+            children=[
+                html.Span("✓" if on else _CONF_DOTS.get(r.confidence, ""),
+                          className="qp-pop-mark" + ("" if on else f" qp-dots-{r.confidence}")),
+                html.Div([
+                    html.Div(r.commentator, className="qp-pop-name"),
+                    html.Div(f"{r.house} · {_short_date(r.doc_date)}"
+                             + (f" · {sub_name[r.sub_theme_id]}" if many_subs else ""), className="qp-pop-meta"),
+                ], className="qp-pop-text"),
+                html.Span(_fmt(r.score), className="qp-badge", style={"backgroundColor": bg, "color": ink}),
+            ]))
     return html.Div(className="qp-tabs", children=[
         html.Button("Summary", id={"type": "pbtn", "name": "tab-summary"}, n_clicks=0,
                     className="qp-tab" + (" qp-tab-on" if tab == "summary" else "")),
-        html.Button(f"Interviewee ({n_answers})", id={"type": "pbtn", "name": "tab-who"}, n_clicks=0,
-                    className="qp-tab" + (" qp-tab-on" if tab == "who" else "")),
+        html.Div(className="qp-pick", children=[
+            html.Button([html.Span(pill_text), html.Span("⌄", className="qp-caret")],
+                        className="qp-tab qp-who-pill" + (" qp-tab-on" if tab == "who" else "")),
+            html.Div(className="qp-pop", children=[
+                html.Div(className="qp-pop-search", children=[
+                    html.Span("⌕", className="qp-pop-icon"),
+                    dcc.Input(type="text", placeholder="Search name, company, date…", className="qp-pop-input",
+                              debounce=False, autoComplete="off"),
+                ]),
+                html.Div(f"{len(answers)} interviewee{'s' if len(answers) != 1 else ''} answered", className="qp-pop-count"),
+                html.Div(items, className="qp-pop-list"),
+            ]),
+        ]),
         html.Div(className="qp-tabs-right", children=[
             html.Button("↑", id={"type": "pbtn", "name": "prev"}, n_clicks=0, className="qp-arrow", title="Previous interviewee"),
             html.Button("↓", id={"type": "pbtn", "name": "next"}, n_clicks=0, className="qp-arrow", title="Next interviewee"),
@@ -678,10 +776,6 @@ def _who_tab(cells, selected, answers, edit):
     row = cells.get(selected.get("key"))
     if row is None:
         return [html.Div("This answer is no longer in the ledger.", className="qp-muted")]
-    many_subs = len({r.sub_theme_id for r in answers}) > 1
-    options = [{"label": f"{r.commentator} · {r.house} · {_short_date(r.doc_date)}"
-                         + (f" · {sub_name[r.sub_theme_id]}" if many_subs else "") + f"   ({_fmt(r.score)})",
-                "value": r.cell_key} for r in answers]
     info = data.commentator_info(row.commentator)
     bg, ink = score_colour(row.score)
     editing = bool(edit and edit.get("on"))
@@ -706,8 +800,6 @@ def _who_tab(cells, selected, answers, edit):
 
     approved = is_approved(row)
     return [
-        dcc.Dropdown(id={"type": "pwho", "i": 0}, options=options, value=row.cell_key, clearable=False,
-                     searchable=True, placeholder="Search name, company, title…", className="qp-dropdown"),
         html.Div(className="qp-person", children=[
             html.Div(row.commentator, className="qp-person-name"),
             html.Div(" · ".join(x for x in [info.get("role", ""), info.get("company") or row.house] if x)),
@@ -776,7 +868,7 @@ def render_panel(selected, edit, _version):
         return [head, html.Div("No answers to this question yet.", className="qp-muted")], "persp-panel persp-panel-open"
     body = (_summary_tab(cells, selected["row"], answers) if selected.get("tab") == "summary"
             else _who_tab(cells, selected, answers, edit))
-    return [head, _tabs(selected, len(answers)), *body], "persp-panel persp-panel-open"
+    return [head, _tabs(selected, answers, cells), *body], "persp-panel persp-panel-open"
 
 
 @dash.callback(

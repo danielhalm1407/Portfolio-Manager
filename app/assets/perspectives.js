@@ -88,6 +88,42 @@
         var box = tip(); if (box) box.style.display = "none"; currentKey = null;
     }, true);
 
+    // 3. INTERVIEWEE PICKER. The pill toggles its card; a click anywhere else closes it; typing
+    //    filters the rows by their data-search text. All in the browser: no server round trip.
+    //    Choosing a row is an ordinary Dash click (it selects that answer and redraws the sidebar).
+    document.addEventListener("click", function (ev) {
+        if (!ev.target.closest) return;
+        var pill = ev.target.closest(".qp-who-pill");
+        var insideCard = ev.target.closest(".qp-pop");
+        var pick = pill ? pill.closest(".qp-pick") : null;
+        // Close every open card except the one whose pill was just clicked (that one toggles).
+        document.querySelectorAll(".qp-pick.open").forEach(function (el) {
+            if (el !== pick && !(insideCard && el.contains(insideCard))) el.classList.remove("open");
+        });
+        if (pick) {
+            pick.classList.toggle("open");
+            var input = pick.querySelector(".qp-pop-search input");
+            if (pick.classList.contains("open") && input) setTimeout(function () { input.focus(); }, 30);
+        }
+        // Picking a row closes its card (the Dash click then redraws the sidebar).
+        if (ev.target.closest(".qp-pop-item")) {
+            var open = ev.target.closest(".qp-pick"); if (open) open.classList.remove("open");
+        }
+    });
+    document.addEventListener("input", function (ev) {
+        // dcc.Input wraps the real <input> in a container, so match on the search box around it.
+        if (!ev.target.closest || !ev.target.closest(".qp-pop-search")) return;
+        var q = ev.target.value.trim().toLowerCase();
+        var list = ev.target.closest(".qp-pop").querySelectorAll(".qp-pop-item");
+        list.forEach(function (it) {
+            var hay = it.getAttribute("data-search") || "";
+            it.classList.toggle("hidden", q !== "" && hay.indexOf(q) === -1);
+        });
+    });
+    document.addEventListener("keydown", function (ev) {
+        if (ev.key === "Escape") document.querySelectorAll(".qp-pick.open").forEach(function (el) { el.classList.remove("open"); });
+    });
+
     // Scroll a newly drawn source passage into view, once per drawing.
     new MutationObserver(function () {
         var el = document.querySelector(".src-target:not([data-scrolled])");

@@ -294,3 +294,56 @@
 .call-only input { margin-right: 6px; }
 .call-body { font-size: 13px; }
 .call-body .src-p { margin: 0; }
+
+/* ---------- interviewee picker (Junior-style pill + rounded card) ---------- */
+.qp-tab { border-radius: 999px; padding: 5px 14px; }
+.qp-pick { position: relative; }
+.qp-who-pill { display: inline-flex; align-items: center; gap: 8px; max-width: 230px; }
+.qp-who-pill > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qp-caret { font-size: 12px; opacity: 0.8; transform: translateY(-2px); }
+.qp-pop { display: none; position: absolute; top: calc(100% + 8px); left: 0; width: 340px; z-index: 60;
+          background: #ffffff; color: var(--t-ink); border: 1px solid #e3e6ea; border-radius: 14px;
+          box-shadow: 0 16px 40px rgba(15, 23, 42, 0.28); overflow: hidden; }
+.qp-pick.open .qp-pop { display: block; }
+.qp-pop-search { display: flex; align-items: center; gap: 8px; margin: 10px; padding: 7px 12px;
+                 border: 1px solid #e3e6ea; border-radius: 10px; background: #f8fafc; }
+.qp-pop-icon { color: #8a94a3; font-size: 14px; }
+.qp-pop-input { border: none; outline: none; background: transparent; width: 100%; font-size: 13px; color: var(--t-ink); }
+.qp-pop-count { padding: 0 14px 6px; color: #8a94a3; font-size: 11px; }
+.qp-pop-list { max-height: 340px; overflow: auto; padding: 0 6px 8px; }
+.qp-pop-item { display: flex; align-items: center; gap: 10px; padding: 8px 8px; border-radius: 10px; cursor: pointer; }
+.qp-pop-item:hover { background: #f1f5fb; }
+.qp-pop-item-on { background: #eef4ff; }
+.qp-pop-mark { width: 26px; text-align: center; font-size: 11px; letter-spacing: -1px; }
+.qp-pop-item-on .qp-pop-mark { color: #16a34a; font-size: 14px; letter-spacing: 0; }
+.qp-pop-text { flex: 1 1 auto; min-width: 0; }
+.qp-pop-name { font-weight: 600; font-size: 13px; }
+.qp-pop-item-on .qp-pop-name { color: #2563eb; }
+.qp-pop-meta { color: #6b7280; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qp-pop-item.hidden { display: none; }
+
+/* ---------- Bear / Base / Bull case rows ---------- */
+.persp-case-toggle { font-size: 10px; width: 16px; margin-left: 2px; }
+.persp-sub .persp-label { padding-left: 4px; }
+.persp-sub { padding-left: 22px !important; }
+.persp-num-badge { display: inline-block; padding: 0 6px; border-radius: 9px; background: #e6eefb; color: #23508f;
+                   font-size: 10.5px; margin-left: 2px; }
+.persp-case-row .persp-rowhead { height: 34px; background: #fbfcfe; }
+.persp-case .persp-label { padding-left: 50px; color: #4b5563; font-style: italic; }
+.persp-case-row .persp-sumcell { background: #f7f9fc; }
+.persp-case-avg { font-weight: 600; font-variant-numeric: tabular-nums; }
+.persp-range-case { background: #9fb3cc; }
+.persp-case-chip { display: flex; align-items: center; justify-content: center; height: 22px; border-radius: 11px;
+                   background: #eef3f9; color: #23508f; border: 1px solid #cfdcf3; font-weight: 600; font-size: 11.5px;
+                   font-variant-numeric: tabular-nums; cursor: pointer; }
+.persp-case-chip:hover { border-color: #23508f; }
+.qp-pop-input, .qp-pop-input input { border: none !important; outline: none; background: transparent !important;
+    box-shadow: none !important; width: 100%; font-size: 13px; color: var(--t-ink); padding: 0; height: auto; }
+/* The picker card spans the sidebar's width under the tab bar, so it never runs off the edge. */
+.qp-tabs { position: relative; }
+.qp-pick { position: static; }
+.qp-pop { left: 0; right: 0; width: auto; }
+/* Dash 4 styles its input wrapper; strip it so only the rounded search box shows. */
+.qp-pop-search .dash-input-container, .qp-pop-search input, .qp-pop-search input:focus {
+    border: none !important; outline: none !important; box-shadow: none !important; background: transparent !important; }
+.qp-pop-search:focus-within { border-color: #93b4ea; background: #ffffff; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12); }

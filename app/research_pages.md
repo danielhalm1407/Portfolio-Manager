@@ -37,13 +37,9 @@ The grid of questions against interviewees.
 
 **Columns, left to right:**
 
-1. **Question.** Theme rows with ▸ / ▾ to expand into sub-themes, an answer count badge, and a funnel (filter) on hover.
-2. **Summary block** (tinted blue header):
-   - **Overall:** mean score as a chip, `n=`, a range bar from the lowest to the highest answer with a tick at the mean, and "low to high".
-   - **Bear:** the most negative answer (chip, who, any stated number).
-   - **Base:** the median answer.
-   - **Bull:** the most positive answer.
-3. **Commentators:** one column per expert per call, oldest call first. The header shows name, house, show and date.
+1. **Question.** Theme rows with ▸ / ▾ to expand into sub-themes, an answer count badge, and a funnel (filter) on hover. Each sub-theme has its own ▸ that drops down three numeric sub-questions, **Bear case**, **Base case** and **Bull case**, and a `# n` badge when experts stated numbers for it.
+2. **Summary (Overall):** for a question row, the mean score as a chip, `n=`, a range bar from the lowest to the highest answer with a tick at the mean, and "low to high". For a case row, Junior-style numeric summary: **Avg**, `n=`, a range bar and "low–high · unit" when every stated number shares a unit, else "n stated · mixed units".
+3. **Commentators:** one column per expert per call, oldest call first. The header shows name, house, show and date. On case rows, a cell holds that expert's stated number for that bound (low / mid / high) as a rounded blue chip; hovering shows the full statement and unit.
 
 **Cells.** White, with mid-light grey grid lines. A scored cell holds a rounded chip coloured from dark red (−100) through white (0) to deep green (+100). An unscored cell is plain white. Theme rows show each expert's mean over the sub-themes they answered, in italics. Small marks: ⚑ (flagged) at top right, an amber dot (not yet approved) at bottom right.
 
@@ -56,7 +52,8 @@ The grid of questions against interviewees.
 | Hover a chip | Hover box: who, question, score, justification, the exact quoted words, and **View source →**. The box stays open while the pointer moves into it |
 | Click a chip | Opens the sidebar on that answer (Interviewee tab) |
 | Click Overall | Opens the sidebar on the question (Summary tab) |
-| Click Bear, Base or Bull | Opens the sidebar on that answer |
+| ▸ on a sub-theme | Drops down its Bear / Base / Bull case rows |
+| Click a case-row number | Opens the sidebar on that expert's answer to the sub-theme |
 | Density | Compact rows hide the range bar and second lines |
 
 ## The question sidebar (right, navy)
@@ -65,7 +62,9 @@ The grid of questions against interviewees.
 
 **Header:** the theme as a small crumb, the question (sub-theme) as the title, ×.
 
-**Tab bar:** **Summary** | **Interviewee (n)**, and ↑ / ↓ at the right to step to the previous or next interviewee who answered this question.
+**Tab bar:** **Summary** | the interviewee pill (**✓ Name ⌄**, or "Interviewee ⌄" on the Summary tab), and ↑ / ↓ at the right to step to the previous or next interviewee who answered this question.
+
+**Interviewee picker:** the pill opens a white rounded card under the tab bar: a rounded search box ("Search name, company, date…", filters as you type, in the browser), "n interviewees answered", then one row per answer: a tick on the current one (confidence dots on the others), name in bold, "house · date" (plus the sub-theme on a theme question), and the score badge. Picking a row selects that answer; clicking elsewhere or Escape closes the card.
 
 **Summary tab:**
 
@@ -77,11 +76,10 @@ The grid of questions against interviewees.
 
 **Interviewee tab:**
 
-1. **Dropdown**, searchable by name, company and date, listing every answer to this question with its score.
-2. **Person:** name, role and company, show and date, and **View call ↗** (opens the Call page centred on them).
-3. **Response:** the score chip, horizon, confidence dots and any stated number; **⚑** (flag) and **Approve / ✓ Approved**.
-4. **Justification.**
-5. **Used N sources** with **⚙ Edit sources**. Each source card shows, in bold, the question put to the expert (the other speaker's line just before the answer), then the answer with the quoted words highlighted, and an **eye** button that opens the call view at that passage.
+1. **Person:** name, role and company, show and date, and **View call ↗** (opens the Call page centred on them).
+2. **Response:** the score chip, horizon, confidence dots and any stated number; **⚑** (flag) and **Approve / ✓ Approved**.
+3. **Justification.**
+4. **Used N sources** with **⚙ Edit sources**. Each source card shows, in bold, the question put to the expert (the other speaker's line just before the answer), then the answer with the quoted words highlighted, and an **eye** button that opens the call view at that passage.
 
 **Edit sources (the gear):** each card gets a tick box (untick to drop the source); the call view, if open, shows **+ Add as source** on every passage. **Save sources** appends an `edited` row; **Cancel** discards the change. Selecting another answer also discards it.
 
