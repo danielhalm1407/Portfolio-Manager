@@ -4,6 +4,8 @@ Turn the theme briefs in [research/themes/](../../research/themes/current-view.m
 
 Status: **design, not started**. Two approaches are open (see Decisions); the user has not chosen.
 
+**Upstream:** [theme-scoring-console.md](theme-scoring-console.md) comes first. Most commentary is qualitative, so source × theme scores (−100 to +100, backed by quotes) are the evidence this plan calibrates into returns or scenario weights.
+
 ## The problem with promoters and detractors
 
 Counting arguments for and against gives every argument one vote. A specific, well-reasoned claim counts the same as a passing remark, and ten pieces from one firm count as ten voices. The replacement must:
@@ -53,6 +55,7 @@ In Obsidian, `![[views-to-weights-maths]]` on its own line would show the note i
 | Date | Step | Status | Note |
 |---|---|---|---|
 | 2026-12-14 | Plan and maths appendix | done | Design only; no code |
+| 2026-12-14 | Re-sequenced | done | Theme scoring console comes first; it feeds this plan's evidence rows |
 
 ## Decisions
 
