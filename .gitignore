@@ -82,3 +82,6 @@ archive/
 # copyrighted text, and this repo is public, so they stay on the machine that fetched them.
 # The pipeline, its config (config/sources.yaml) and the selection rules are tracked.
 data/raw/commentary/
+# Their passage splits carry the same text, so they stay local too (theme scoring console plan).
+# The score ledger that points at them (data/processed/theme_scores/) IS tracked: ids, not text.
+data/processed/commentary/

@@ -69,6 +69,17 @@ else:
 PODCAST_SOURCES = _sources.get("podcasts") or {}
 WHISPER_SETTINGS = _sources.get("whisper") or {}
 
+# --- Research taxonomy (from config/research_themes.yaml) ---
+# Themes and sub-themes for the theme perspectives page: a superset of the console's themes that
+# also covers research-only exposures (housing, neoclouds, the dollar). Kept apart from THEMES so
+# adding a research row can never move the watch list. Same tolerant load as above.
+_research_themes_path = PROJECT_ROOT / "config" / "research_themes.yaml"
+if _research_themes_path.exists():
+    with open(_research_themes_path, encoding="utf-8") as f:
+        RESEARCH_THEMES = (yaml.safe_load(f) or {}).get("themes") or []
+else:
+    RESEARCH_THEMES = []
+
 # Machine-written overrides laid over THEMES["tickers"]. The console writes this file when a
 # ticker is re-themed from the page; themes.yaml itself is never rewritten, because a YAML
 # dump would strip its comments. Exposed as a path because the WRITER lives in app/ (side

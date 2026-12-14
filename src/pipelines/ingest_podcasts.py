@@ -100,7 +100,8 @@ def _transcript_for(ep: pod.Episode, cfg: dict) -> tuple[str, str]:
     raise RuntimeError("no transcript method succeeded — " + "; ".join(errors or ["none configured"]))
 
 
-def run_source(key: str, dry_run: bool = False) -> list[pathlib.Path]:
+def run_source(key: str, dry_run: bool = False, days: int | None = None,
+               count: int | None = None) -> list[pathlib.Path]:
     # ============================================================================
     # ONE SOURCE: fetch feed -> select -> skip existing -> transcribe -> write.
     # Returns the paths written this run (empty on a dry run or nothing new).
@@ -108,7 +109,15 @@ def run_source(key: str, dry_run: bool = False) -> list[pathlib.Path]:
     cfg = PODCAST_SOURCES[key]
     print(f"\n== {cfg.get('name', key)} ==")
     episodes = pod.parse_feed(_get(cfg["feed_url"]), source=key)
-    chosen = pod.select_episodes(episodes, cfg.get("select") or {})
+    # A one-off backfill widens the window without editing config/sources.yaml: --days overrides
+    # a daily_pair rule's day count, --count a latest rule's episode count. Episodes already on
+    # disk are still skipped below, so a backfill only fetches what is missing.
+    rule = dict(cfg.get("select") or {})
+    if days is not None:
+        rule["days"] = days
+    if count is not None:
+        rule["count"] = count
+    chosen = pod.select_episodes(episodes, rule)
 
     out_dir = OUT_DIR / key
     written: list[pathlib.Path] = []
@@ -141,12 +150,16 @@ def main():
     parser = argparse.ArgumentParser(description="Ingest podcast transcripts.")
     parser.add_argument("--source", action="append", choices=sorted(PODCAST_SOURCES),
                         help="source key from config/sources.yaml; repeatable (default: all)")
+    parser.add_argument("--days", type=int,
+                        help="backfill: override a daily_pair source's number of days")
+    parser.add_argument("--count", type=int,
+                        help="backfill: override a latest source's number of episodes")
     parser.add_argument("--dry-run", action="store_true",
                         help="list the episodes that would be fetched, write nothing")
     args = parser.parse_args()
 
     for key in args.source or list(PODCAST_SOURCES):
-        run_source(key, dry_run=args.dry_run)
+        run_source(key, dry_run=args.dry_run, days=args.days, count=args.count)
 
 
 if __name__ == "__main__":

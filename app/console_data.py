@@ -472,3 +472,50 @@ def load_gbpusd() -> pd.Series | None:
         return None
     df = pd.read_csv(caches[-1], index_col="Date", parse_dates=True)
     return df["Close"].astype(float)
+
+
+# ---- Theme perspectives page (plan: .claude/plans/theme-scoring-console.md) ----
+# The score ledger is tracked in git and holds passage IDS; the passages themselves (and the
+# transcripts they come from) are local only, because the repo is public and the text is
+# third-party copyright. On a machine without them, quotes degrade to "(quote not available
+# on this machine)" and the page still shows every score and summary.
+
+THEME_SCORES = ROOT / "data" / "processed" / "theme_scores" / "scores.jsonl"
+PASSAGES_DIR = ROOT / "data" / "processed" / "commentary" / "passages"
+
+
+def load_theme_scores():
+    """Every ledger row as a ScoreRow, in file order. Empty list when there is no ledger yet."""
+    import json
+    from portutils.research.scores import ScoreRow
+    if not THEME_SCORES.exists():
+        return []
+    with THEME_SCORES.open(encoding="utf-8") as f:
+        return [ScoreRow.from_json(json.loads(line)) for line in f if line.strip()]
+
+
+_PASSAGE_CACHE: dict[str, dict[str, str]] = {}
+
+
+def load_passage_texts(doc_id: str) -> dict[str, str]:
+    """passage_id -> text for one document; {} if its passage file is not on this machine.
+
+    Cached per document: a hover or a click reads a handful of passages from one transcript,
+    and re-reading a 300-passage JSONL for each would be wasteful.
+    """
+    import json
+    if doc_id not in _PASSAGE_CACHE:
+        path = PASSAGES_DIR / (doc_id + ".jsonl")
+        texts = {}
+        if path.exists():
+            with path.open(encoding="utf-8") as f:
+                for line in f:
+                    p = json.loads(line)
+                    texts[p["passage_id"]] = p["text"]
+        _PASSAGE_CACHE[doc_id] = texts
+    return _PASSAGE_CACHE[doc_id]
+
+
+def research_themes() -> list[dict]:
+    """The perspectives page's rows: themes with their sub-themes (config/research_themes.yaml)."""
+    return config.RESEARCH_THEMES

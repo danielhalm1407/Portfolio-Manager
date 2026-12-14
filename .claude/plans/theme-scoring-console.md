@@ -4,7 +4,9 @@ A page in the portfolio console where each source's stance on each theme is scor
 
 This is the step before [views-to-weights.md](views-to-weights.md). Most commentary is qualitative and rarely gives a return forecast, so the scores, not return numbers, are the first quantitative layer. Calibrating scores into returns or scenario weights is the later plan's job.
 
-Status: **design, not started**.
+Status: **steps 1–3 done, step 4 read-only** (2026-12-14). The page is live at `/themes` in the console.
+
+Scripted Gmail ingestion has its own plan: [gmail-newsletter-ingestion.md](gmail-newsletter-ingestion.md).
 
 ## Why an interview, not a fully automatic scan
 
@@ -44,13 +46,13 @@ Three layers, split by whether they may be public. The repo is public; transcrip
 
 The tracked ledger holds **passage ids, not quote text**. The page rebuilds quotes from the local passages, so the public repo never carries transcript text. The ledger is append-only: an edit writes a new row that supersedes the old one, so the history of each judgement survives.
 
-**Sources** are people, with their house attached ("Mike Wilson, Morgan Stanley"), because the views-to-weights merge works at house level while track records work at person level. Bloomberg transcripts label speakers only by number, so the page has a speaker-naming step: the model proposes "Speaker 3 = Rick Rieder" from the show notes and introductions, and the user confirms.
+**Sources** are people, with their house attached ("Mike Wilson, Morgan Stanley"). Different speakers are different opinions even within one firm (user, 2026-12-14), so columns and consensus work at person level, never merged by house. Bloomberg transcripts label speakers only by number, so the page has a speaker-naming step: the model proposes "Speaker 3 = Rick Rieder" from the show notes and introductions, and the user confirms.
 
 **Themes** come from [config/themes.yaml](../../config/themes.yaml), plus sub-themes. A score can attach to a theme or a sub-theme. Scores also need to reach themes the book does not hold (neoclouds, housing), so the plan needs a decision on adding a `research_only` flag to themes.yaml.
 
 ## The page
 
-A new Dash page, `app/pages/scores.py`, at `/scores`. It reads and writes only through `app/console_data.py`, per the console's rule. Its layout:
+A Dash page, `app/pages/themes.py`, at `/themes` (it replaced the placeholder Themes tab). It reads and writes only through `app/console_data.py`, per the console's rule. Its layout:
 
 - **Grid.** Rows are themes; columns are sources, grouped by house; each cell is a coloured chip (diverging scale, −100 red to +100 green) showing the score. The column on the right is the theme's consensus (see below), with a dispersion bar.
 - **Hover.** The summary and the best supporting quote.
@@ -62,7 +64,7 @@ A new Dash page, `app/pages/scores.py`, at `/scores`. It reads and writes only t
 - **Queue.** A tab listing documents with unreviewed proposals, newest first. It is the interview's to-do list.
 - **Filters.** Date window, house, horizon.
 
-**Consensus per theme:** average within each house first, then a weighted mean across houses. The weights start equal and later come from track records. The page shows the number of houses behind each consensus, so ten Morgan Stanley pieces are visibly one voice.
+**Consensus per theme:** a weighted mean across commentators, one weight per person. The weights start equal and later come from each person's track record. Repeat appearances by the same person (Wilson on 30 Nov and 7 Dec) are separate columns; the consensus uses each person's latest view.
 
 ## The proposal step
 
@@ -81,8 +83,10 @@ The API key goes in `.env` and is read through `portutils.utils.config`. Without
 | `src/portutils/research/scores.py` | Pure: ledger rows, supersession, latest score per cell, consensus and dispersion |
 | `src/pipelines/build_passages.py` | Writes passages for new documents |
 | `src/pipelines/propose_scores.py` | Model proposals, quote verification, appends `proposed` rows |
+| `src/pipelines/ingest_podcasts.py` | `--days` / `--count` backfill overrides (24 Nov – 8 Dec Surveillance backfilled 2026-12-14) |
 | `config/score_rubric.yaml` | Scale anchors, horizons, consensus weights |
-| `app/pages/scores.py` | The page |
+| `app/pages/themes.py`, `app/assets/perspectives.css`, `app/assets/perspectives.js` | The page, its styles, and the hover box |
+| `config/research_themes.yaml` | Rows: themes and sub-themes, including research-only ones (housing, neoclouds, the dollar) |
 | `app/console_data.py` | Readers and writers for passages and the ledger |
 | `tests/test_scores.py` | Supersession, consensus, house merging, quote verification |
 
@@ -102,7 +106,6 @@ The API key goes in `.env` and is read through `portutils.utils.config`. Without
 ## Open questions
 
 - "Just like junior does it": the user referred to an existing tool or pattern to follow. It needs identifying before the page design is fixed.
-- Whether research-only themes go into `config/themes.yaml` with a flag or into a separate file.
 - Whether one passage can support several themes. It probably should, but that is to be confirmed.
 
 ## Progress Log
@@ -110,6 +113,11 @@ The API key goes in `.env` and is read through `portutils.utils.config`. Without
 | Date | Step | Status | Note |
 |---|---|---|---|
 | 2026-12-14 | Plan | done | User asked for an interview-style scoring page before return forecasts |
+| 2026-12-14 | 1. Passages | done | `build_passages.py`: 40 documents, 4,051 passages |
+| 2026-12-14 | 2. Ledger | done | `portutils.research.scores`; tests in `tests/test_research_scores.py` |
+| 2026-12-14 | 3. Seed | done | 72 hand-scored rows from 20 documents (30 Nov – 14 Dec); every quote verified, stored as passage ids plus character offsets |
+| 2026-12-14 | 4. Page | read-only | Grid, expandable themes, per-row filter, hover quote, side panel with the quote highlighted. Editing from the panel still to do |
+| 2026-12-14 | Backfill | done | 20 more Surveillance episodes (24 Nov – 8 Dec) ingested; not yet scored |
 
 ## Decisions
 
@@ -119,3 +127,7 @@ The API key goes in `.env` and is read through `portutils.utils.config`. Without
 | 2026-12-14 | The tracked ledger stores passage ids, not quote text | Public repo; transcripts are third-party copyright |
 | 2026-12-14 | The model proposes, the user decides; quotes must verify against stored passages | Evidence must be the user's, and quotes cannot be invented |
 | 2026-12-14 | Append-only ledger with supersession | Every edit keeps its history; past judgements can be scored later |
+| 2026-12-14 | Columns are commentator × document; never merged by house | User: different speakers are different opinions even within one firm |
+| 2026-12-14 | Research rows live in `config/research_themes.yaml`, not `themes.yaml` | A research row can never move the console's watch list; `book_theme` links them later |
+| 2026-12-14 | Ledger stores quote character offsets as well as passage ids | Hover shows the exact sentence and the panel highlights it, with no text in the public repo |
+| 2026-12-14 | Light table inside the dark console | User spec: mid-light grey lines, very light grey empty boxes, dark red → white → deep green chips |

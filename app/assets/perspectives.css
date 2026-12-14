@@ -1,0 +1,129 @@
+/* Theme perspectives page (app/pages/themes.py).
+   A light, print-like table inside the dark console: user spec 2026-12-14 — mid-light grey grid
+   lines, very light grey empty boxes, dark red -> white -> deep green score chips. Everything is
+   scoped under .persp-page so none of it leaks into the console's dark panels. */
+
+.persp-page {
+    --p-bg: #ffffff;
+    --p-surface: #fafbfc;
+    --p-line: #c3c8cf;        /* mid-light grey: row and column lines */
+    --p-empty: #f1f3f5;       /* very light grey: boxes with no score */
+    --p-ink: #1f2328;
+    --p-muted: #656d76;
+    --p-accent: #0969da;
+    background: var(--p-bg);
+    color: var(--p-ink);
+    min-height: calc(100vh - 40px);
+    padding: 14px 18px 18px;
+    font-size: 12px;
+}
+
+.persp-head { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 10px; }
+.persp-head h2 { margin: 0 0 2px; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+.persp-stats { color: var(--p-muted); }
+
+.persp-legend { display: flex; align-items: center; gap: 6px; color: var(--p-muted); }
+.persp-legend-bar {
+    width: 220px; height: 10px; border: 1px solid var(--p-line); border-radius: 2px;
+    background: linear-gradient(90deg, #7f1d1d 0%, #e8837a 25%, #ffffff 50%, #9ed4a4 75%, #14532d 100%);
+}
+
+.persp-banner {
+    display: flex; align-items: center; gap: 12px; margin-bottom: 8px; padding: 6px 10px;
+    background: #eef4fb; border: 1px solid #c9daf0; border-radius: 4px; color: var(--p-ink);
+}
+.persp-clear { background: #fff; border: 1px solid var(--p-line); border-radius: 4px; padding: 2px 10px;
+               cursor: pointer; color: var(--p-ink); font-size: 12px; }
+.persp-clear:hover { border-color: var(--p-accent); }
+
+.persp-body { display: flex; gap: 14px; align-items: flex-start; }
+
+.persp-table-wrap {
+    /* Shrinks to its columns (a filtered table is narrow), grows up to the free width. */
+    flex: 0 1 auto; min-width: 0; overflow: auto; max-height: calc(100vh - 150px);
+    border: 1px solid var(--p-line); border-radius: 4px; background: var(--p-bg);
+}
+
+.persp-table { border-collapse: separate; border-spacing: 0; }
+.persp-table th, .persp-table td {
+    border-right: 1px solid var(--p-line); border-bottom: 1px solid var(--p-line);
+}
+
+/* Sticky header row and first column, so names and themes stay in view while scrolling. */
+.persp-table thead th { position: sticky; top: 0; z-index: 2; background: var(--p-surface); }
+.persp-table .persp-rowhead { position: sticky; left: 0; z-index: 1; background: var(--p-surface); }
+.persp-table .persp-corner { left: 0; z-index: 3; min-width: 250px; text-align: left; padding: 8px 10px;
+                             font-weight: 600; color: var(--p-muted); vertical-align: bottom; }
+
+.persp-colhead { width: 84px; min-width: 84px; max-width: 84px; padding: 6px 5px; vertical-align: bottom;
+                 text-align: left; font-weight: normal; }
+.persp-who { font-weight: 600; line-height: 1.2; }
+.persp-house { color: var(--p-muted); line-height: 1.2; margin-top: 1px; }
+.persp-when { color: var(--p-muted); font-size: 10.5px; margin-top: 3px; }
+
+.persp-rowhead { text-align: left; white-space: nowrap; padding: 0 6px 0 8px; height: 30px; font-weight: normal; }
+.persp-theme { font-weight: 600; }
+.persp-theme-row .persp-rowhead { background: #f3f5f7; }
+.persp-sub .persp-label { padding-left: 22px; color: #33393f; }
+.persp-label { display: inline-block; min-width: 180px; }
+
+.persp-toggle, .persp-filter {
+    border: none; background: transparent; cursor: pointer; color: var(--p-muted); font-size: 12px;
+    padding: 0 4px;
+}
+.persp-toggle { width: 18px; }
+/* A funnel drawn as an inline SVG mask, so it takes the button's text colour. */
+.persp-filter { float: right; margin-top: 8px; width: 14px; height: 14px; opacity: 0.35;
+                background-color: currentColor;
+                -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1 2h14l-5.5 6.5V14l-3-1.5V8.5z'/%3E%3C/svg%3E") center / contain no-repeat;
+                mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1 2h14l-5.5 6.5V14l-3-1.5V8.5z'/%3E%3C/svg%3E") center / contain no-repeat; }
+.persp-rowhead:hover .persp-filter { opacity: 1; }
+.persp-filter-on { opacity: 1; color: var(--p-accent); }
+.persp-mark { background: #fff3b0; color: inherit; padding: 0 1px; border-radius: 2px; }
+
+.persp-cell { padding: 3px; height: 30px; text-align: center; vertical-align: middle; background: var(--p-bg); }
+.persp-empty { background: var(--p-empty); }
+.persp-chip {
+    display: flex; align-items: center; justify-content: center; height: 22px; border-radius: 3px;
+    font-variant-numeric: tabular-nums; font-weight: 600; cursor: pointer;
+    box-shadow: inset 0 0 0 1px rgba(31, 35, 40, 0.10);
+}
+.persp-chip:hover { box-shadow: inset 0 0 0 2px rgba(31, 35, 40, 0.45); }
+.persp-rollup { font-style: italic; font-weight: 500; }
+.persp-chip-selected { box-shadow: inset 0 0 0 2px var(--p-accent); }
+
+/* Side panel: hidden until a score is clicked. */
+.persp-panel { flex: 0 0 0; width: 0; overflow: hidden; }
+.persp-panel-open {
+    flex: 0 0 360px; width: 360px; overflow: auto; max-height: calc(100vh - 150px);
+    border: 1px solid var(--p-line); border-radius: 4px; padding: 12px 14px; background: var(--p-surface);
+}
+.persp-panel-empty { color: var(--p-muted); }
+.persp-panel-who { font-size: 14px; font-weight: 600; }
+.persp-panel-src { color: var(--p-muted); margin: 2px 0 10px; }
+.persp-panel-score { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; }
+.persp-panel-sub { font-weight: 600; }
+.persp-panel-meta { color: var(--p-muted); }
+.persp-panel h3 { margin: 6px 0 8px; font-size: 13px; }
+.persp-panel h4 { margin: 12px 0 4px; font-size: 12px; color: var(--p-muted); font-weight: 600;
+                  text-transform: uppercase; letter-spacing: 0.04em; }
+.persp-panel p { margin: 0 0 6px; line-height: 1.45; }
+.persp-panel-item { border-top: 1px solid #e3e6ea; padding-top: 8px; margin-top: 8px; }
+.persp-badge { display: inline-block; min-width: 36px; text-align: center; padding: 2px 6px; border-radius: 3px;
+               font-weight: 600; font-variant-numeric: tabular-nums; margin-right: 6px;
+               box-shadow: inset 0 0 0 1px rgba(31, 35, 40, 0.12); }
+.persp-badge-lg { font-size: 16px; padding: 6px 10px; }
+.persp-quote { margin: 6px 0; padding: 6px 10px; border-left: 3px solid var(--p-line); background: #fff;
+               line-height: 1.45; color: #33393f; }
+.persp-quote-best { border-left-color: var(--p-accent); }
+.persp-panel-doc { margin-top: 12px; color: var(--p-muted); font-size: 10.5px; word-break: break-all; }
+
+/* Hover box: fixed-position, filled and moved by assets/perspectives.js. */
+.persp-tip {
+    position: fixed; z-index: 50; display: none; max-width: 360px; padding: 8px 10px;
+    background: #ffffff; color: var(--p-ink); border: 1px solid var(--p-line); border-radius: 4px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); pointer-events: none; line-height: 1.4;
+}
+.persp-tip-head { font-weight: 600; margin-bottom: 4px; }
+.persp-tip-quote { margin-top: 6px; padding-left: 8px; border-left: 3px solid var(--p-accent); color: #33393f;
+                   font-style: italic; }
