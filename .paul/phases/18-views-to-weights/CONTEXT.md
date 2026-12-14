@@ -1,10 +1,18 @@
+---
+description: "Phase 18 scoping doc — views to weights"
+phase: 18-views-to-weights
+type: Context
+about: "Portfolio-Manager"
+---
+
 # Views to weights
 
-Turn the theme briefs in [research/themes/](../../research/themes/current-view.md) into target weights. Each argument from the commentary becomes a quantified change in expected return or in scenario probability, and an optimiser turns the result into tilts around the strategic weights in [config/target_books.yaml](../../config/target_books.yaml).
+PAUL phase 18, milestone v0.3 (see [ROADMAP](../../ROADMAP.md)). Moved here from `.claude/plans/` on 2026-12-14; this copy is canonical.
+Turn the theme briefs in [research/themes/](../../../research/themes/current-view.md) into target weights. Each argument from the commentary becomes a quantified change in expected return or in scenario probability, and an optimiser turns the result into tilts around the strategic weights in [config/target_books.yaml](../../../config/target_books.yaml).
 
 Status: **design, not started**. Two approaches are open (see Decisions); the user has not chosen.
 
-**Upstream:** [theme-scoring-console.md](theme-scoring-console.md) comes first. Most commentary is qualitative, so source × theme scores (−100 to +100, backed by quotes) are the evidence this plan calibrates into returns or scenario weights.
+**Upstream:** [theme-scoring-console.md](../17-theme-scoring-console/CONTEXT.md) comes first. Most commentary is qualitative, so source × theme scores (−100 to +100, backed by quotes) are the evidence this plan calibrates into returns or scenario weights.
 
 ## The problem with promoters and detractors
 
@@ -46,7 +54,7 @@ Calibration: every view is logged with what it predicts. Forecasts of observable
 
 ## Maths appendix
 
-The full derivation of the Bayesian update is in [views-to-weights-maths.md](views-to-weights-maths.md). It covers Bayes' rule, where π comes from, τ, completing the square, the normalising constant and what p(q) is, the sequential update, and the matrix form. It is worked with one asset and two views.
+The full derivation of the Bayesian update is in [views-to-weights-maths.md](MATHS.md). It covers Bayes' rule, where π comes from, τ, completing the square, the normalising constant and what p(q) is, the sequential update, and the matrix form. It is worked with one asset and two views.
 
 In Obsidian, `![[views-to-weights-maths]]` on its own line would show the note inline here. The standard link above is used instead because VS Code's preview has no transclusion.
 

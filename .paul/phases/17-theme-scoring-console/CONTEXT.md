@@ -1,14 +1,22 @@
+---
+description: "Phase 17 scoping doc — theme scoring console, with its progress log and decisions"
+phase: 17-theme-scoring-console
+type: Context
+about: "Portfolio-Manager"
+---
+
 # Theme scoring console: source × theme scores with supporting quotes
 
+PAUL phase 17, milestone v0.3 (see [ROADMAP](../../ROADMAP.md)). Moved here from `.claude/plans/` on 2026-12-14; this copy is canonical.
 A page in the portfolio console where each source's stance on each theme is scored from −100 to +100. Every score is backed by quotes the user picked from the transcript or article. Clicking a score opens the evidence; hovering shows the summary and the best quote.
 
-This is the step before [views-to-weights.md](views-to-weights.md). Most commentary is qualitative and rarely gives a return forecast, so the scores, not return numbers, are the first quantitative layer. Calibrating scores into returns or scenario weights is the later plan's job.
+This is the step before [views-to-weights.md](../18-views-to-weights/CONTEXT.md). Most commentary is qualitative and rarely gives a return forecast, so the scores, not return numbers, are the first quantitative layer. Calibrating scores into returns or scenario weights is the later plan's job.
 
 Status: **steps 1–3 done, step 4 read-only** (2026-12-14). The page is live at `/themes` in the console.
 
-Scripted Gmail ingestion has its own plan: [gmail-newsletter-ingestion.md](gmail-newsletter-ingestion.md).
+Scripted Gmail ingestion has its own plan: [gmail-newsletter-ingestion.md](../09-commentary-ingestion/09-03-gmail-design.md).
 
-The page specification (what each page stores, how it looks, when each sidebar appears) is [app/research_pages.md](../../app/research_pages.md).
+The page specification (what each page stores, how it looks, when each sidebar appears) is [app/research_pages.md](../../../app/research_pages.md).
 
 ## Why an interview, not a fully automatic scan
 
@@ -50,7 +58,7 @@ The tracked ledger holds **passage ids, not quote text**. The page rebuilds quot
 
 **Sources** are people, with their house attached ("Mike Wilson, Morgan Stanley"). Different speakers are different opinions even within one firm (user, 2026-12-14), so columns and consensus work at person level, never merged by house. Bloomberg transcripts label speakers only by number, so the page has a speaker-naming step: the model proposes "Speaker 3 = Rick Rieder" from the show notes and introductions, and the user confirms.
 
-**Themes** come from [config/themes.yaml](../../config/themes.yaml), plus sub-themes. A score can attach to a theme or a sub-theme. Scores also need to reach themes the book does not hold (neoclouds, housing), so the plan needs a decision on adding a `research_only` flag to themes.yaml.
+**Themes** come from [config/themes.yaml](../../../config/themes.yaml), plus sub-themes. A score can attach to a theme or a sub-theme. Scores also need to reach themes the book does not hold (neoclouds, housing), so the plan needs a decision on adding a `research_only` flag to themes.yaml.
 
 ## The page
 
@@ -113,7 +121,7 @@ The API key goes in `.env` and is read through `portutils.utils.config`. Without
 
 ## Planned: Bayesian best estimates
 
-The frequency charts are the first step. The next is a posterior distribution of the best-estimate future return for each question, built from the answers rather than just plotted from them. Maths and options: [views-to-weights-maths.md](views-to-weights-maths.md) (closed form) and [views-to-weights-macro-state.md](views-to-weights-macro-state.md) (scenarios).
+The frequency charts are the first step. The next is a posterior distribution of the best-estimate future return for each question, built from the answers rather than just plotted from them. Maths and options: [views-to-weights-maths.md](../18-views-to-weights/MATHS.md) (closed form) and [views-to-weights-macro-state.md](../19-macro-state/CONTEXT.md) (scenarios).
 
 - **Closed form first.** Treat each answer's implied interval as a normal view on the question's expected return: the interval mid as q, its half-width (from extraction confidence) plus a per-commentator noise as ω. Prior: the market-implied or long-run return for the exposure. Posterior: precision-weighted, exactly as in the maths note.
 - **Non-closed form where the answers are bimodal or skewed.** A mixture prior over the bear / base / bull scenarios with weights updated by each view's likelihood (still closed form per component), or a sampled posterior (MCMC) when per-commentator reliabilities are learned jointly.
@@ -137,6 +145,8 @@ The frequency charts are the first step. The next is a posterior distribution of
 | 2026-12-14 | Spec | done | `app/research_pages.md` |
 | 2026-12-14 | Frequency charts | done | Summary tab: score histogram with a confidence-weighted KDE; implied-return histogram + KDE where experts stated return numbers |
 | 2026-12-14 | Bayesian updating | planned | Turn the implied-return intervals into a posterior distribution of best-estimate returns per question; see "Planned: Bayesian best estimates" below |
+| 2026-12-14 | PAUL | done | Plan moved into PAUL as Phase 17; steps map to plans 17-01 … 17-07 in the roadmap |
+| 2026-12-14 | Offline playground (17-04) | in progress | `export_perspectives_html.py` bakes ledger, taxonomy and passages into one HTML file (gitignored output) |
 | 2026-12-14 | Backfill | done | 20 more Surveillance episodes (24 Nov – 8 Dec) ingested; not yet scored |
 
 ## Decisions

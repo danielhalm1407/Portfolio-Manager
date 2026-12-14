@@ -158,7 +158,8 @@ comparison (70.6% agreement within 5 bars) landing as a side effect of the fix. 
 constant (`GITHUB_BRANCH`, still the feature branch after this session pushed straight to
 `master`) fixed the same pass. 13-02's plan updated with the corroborated runtime constant, an
 explicit `monetise_multiple`-out-of-scope note, and a confirmed incremental build order.
-Last activity: 2026-09-26 — UNIFY on 13-01.
+Last activity: 2026-12-14 — v0.3 research half restructured into PAUL Phases 9, 17, 18, 19 (research plans moved out of `.claude/plans/`); 17-04 offline playground in progress.
+Prior, 2026-09-26 — UNIFY on 13-01.
 Prior, 2026-09-20 — UNIFY on 13-01.1. `NarrowLedger` (a constant-width `StateLedger`
 SUBCLASS, handed in through the `ledger=` argument `PortfolioSimulator` already accepts, so nothing
 on 13-01's DO NOT CHANGE list moved) takes one full-history run from ~6.5 min to **6.30 s / 5,201
@@ -278,6 +279,7 @@ shipped, not as evidence the loop was followed.
 | 2026-07-26 | Order classification believes the status over the code | A code list fails silently as IB adds warnings |
 | 2026-07-26 | Cancellation lives in its own pipeline behind `--cancel` | The recovery tool must not be reachable by accident from the tool being recovered from |
 | 2026-08-01 | Adopt PAUL; `.claude/plans/` becomes a read-only archive | See CARL decisions tooling-001 … tooling-006 |
+| 2026-12-14 | Research half split into Phases 9 (ingestion), 17 (scoring console), 18 (views to weights), 19 (macro state, pinned) | User: every research plan is a PAUL phase. Plans written into `.claude/plans/` in error were moved into the phase folders |
 | 2026-08-02 | `ExecutionFilter.time` uses UTC dash notation `yyyymmdd-HH:MM:SS`, no suffix | Settled by live TWS, after two wrong answers taken from documentation. Error 10314 gives the spec: space form takes an explicit timezone (`20031126 15:59:00 US/Eastern`), dash form IS UTC and must carry no suffix. The old space-without-timezone form is a deprecated third case that draws error 2174 — "implied time zone functionality will be removed in the next API release" |
 | 2026-08-02 | On IB questions, the running TWS outranks every written source | The ExecutionFilter field reference, ib_insync and the ibapi method docstring each gave a different, incomplete answer on the time format. One probe against a live session produced the actual spec from TWS's own error text. Probe before citing |
 | 2026-08-02 | `get_executions_data` returning nothing is not a bug to fix in code | Proven, not inferred: an empty `ExecutionFilter()` — no time, no clientId — returns 0 fills with `execDetailsEnd` received, while the TWS Trade Log shows a week of them. IB serves executions since MIDNIGHT TODAY; `ExecutionFilter.time` only narrows an already-capped set, so `days_back` is a floor, not a reach |

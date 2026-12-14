@@ -1,4 +1,4 @@
-# Research taxonomy for the theme perspectives page (plan: .claude/plans/theme-scoring-console.md).
+# Research taxonomy for the theme perspectives page (PAUL phase 17: .paul/phases/17-theme-scoring-console/CONTEXT.md).
 #
 # WHY A SEPARATE FILE FROM themes.yaml
 # ------------------------------------
@@ -9,7 +9,7 @@
 # can never move a number on the console's watch list.
 #
 # Where a theme or sub-theme matches one in themes.yaml, `book_theme` names it, so scores can be
-# joined to holdings later (plan views-to-weights.md).
+# joined to holdings later (PAUL phase 18: .paul/phases/18-views-to-weights/CONTEXT.md).
 #
 # SIGN CONVENTION
 # ---------------

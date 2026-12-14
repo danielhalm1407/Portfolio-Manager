@@ -1,7 +1,7 @@
 """Theme perspectives (path "/themes"): each commentator's view on each theme, scored -100..+100.
 
 ============================================================================
-LAYOUT AND STATE — spec: app/research_pages.md · plan: .claude/plans/theme-scoring-console.md
+LAYOUT AND STATE — spec: app/research_pages.md · PAUL phase 17: .paul/phases/17-theme-scoring-console/CONTEXT.md
 ============================================================================
 An interview-tracker grid (modelled on Junior.ai), transposed: the QUESTIONS are rows and the
 INTERVIEWEES are columns.

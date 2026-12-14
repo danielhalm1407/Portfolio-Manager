@@ -1,8 +1,16 @@
+---
+description: "Phase 18 maths appendix — the Bayesian update step by step"
+phase: 18-views-to-weights
+type: Design
+about: "Portfolio-Manager"
+---
+
 # Views to weights: the Bayesian update, step by step
 
-Maths appendix to [views-to-weights.md](views-to-weights.md). One asset, two views, every number worked. The multi-asset version replaces each scalar with a vector or matrix but follows the same steps.
+PAUL phase 18, milestone v0.3 (see [ROADMAP](../../ROADMAP.md)). Moved here from `.claude/plans/` on 2026-12-14; this copy is canonical.
+Maths appendix to [views-to-weights.md](CONTEXT.md). One asset, two views, every number worked. The multi-asset version replaces each scalar with a vector or matrix but follows the same steps.
 
-Pinned extension: [views-to-weights-macro-state.md](views-to-weights-macro-state.md) updates a macro state (Fed path, AI-capex regime) instead of returns directly, and says what each kind of quant data is for.
+Pinned extension: [views-to-weights-macro-state.md](../19-macro-state/CONTEXT.md) updates a macro state (Fed path, AI-capex regime) instead of returns directly, and says what each kind of quant data is for.
 
 ## 1. Bayes' rule, with the right symbols in it
 

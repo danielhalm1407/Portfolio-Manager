@@ -474,7 +474,7 @@ def load_gbpusd() -> pd.Series | None:
     return df["Close"].astype(float)
 
 
-# ---- Theme perspectives page (plan: .claude/plans/theme-scoring-console.md) ----
+# ---- Theme perspectives page (PAUL phase 17: .paul/phases/17-theme-scoring-console/CONTEXT.md) ----
 # The score ledger is tracked in git and holds passage IDS; the passages themselves (and the
 # transcripts they come from) are local only, because the repo is public and the text is
 # third-party copyright. On a machine without them, quotes degrade to "(quote not available
@@ -521,7 +521,7 @@ def research_themes() -> list[dict]:
     return config.RESEARCH_THEMES
 
 
-# ---- Calls tracker and transcript views (plan: theme-scoring-console.md) ----
+# ---- Calls tracker and transcript views (PAUL phase 17) ----
 RAW_COMMENTARY = ROOT / "data" / "raw" / "commentary"
 
 _PASSAGE_LIST_CACHE: dict[str, list[dict]] = {}

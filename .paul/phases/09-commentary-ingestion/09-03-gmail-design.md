@@ -1,6 +1,14 @@
+---
+description: "Plan 09-03 design — scripted Gmail newsletter ingestion"
+phase: 09-commentary-ingestion
+type: Design
+about: "Portfolio-Manager"
+---
+
 # Gmail newsletter ingestion, scripted
 
-**Use this when the user says "let's do the Gmail thing, scripted".** Until then, newsletters are pulled by hand through the Gmail connector in a Claude session and saved to `data/raw/commentary/newsletters/` (as on 2026-12-14). Linked from [theme-scoring-console.md](theme-scoring-console.md).
+PAUL phase 9, milestone v0.3 (see [ROADMAP](../../ROADMAP.md)). Moved here from `.claude/plans/` on 2026-12-14; this copy is canonical.
+**Use this when the user says "let's do the Gmail thing, scripted".** Until then, newsletters are pulled by hand through the Gmail connector in a Claude session and saved to `data/raw/commentary/newsletters/` (as on 2026-12-14). Linked from [theme-scoring-console.md](../17-theme-scoring-console/CONTEXT.md).
 
 Status: **design, not started**.
 

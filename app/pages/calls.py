@@ -1,7 +1,7 @@
 """Calls tracker (path "/calls"): every call, and every speaker in it, with their metadata.
 
 ============================================================================
-LAYOUT — plan .claude/plans/theme-scoring-console.md
+LAYOUT — PAUL phase 17: .paul/phases/17-theme-scoring-console/CONTEXT.md
 ============================================================================
 Modelled on an interview tracker: one row per call (podcast episode or newsletter), expandable
 into one row per expert (as Junior.ai's All Calls lists one row per interview). By default every

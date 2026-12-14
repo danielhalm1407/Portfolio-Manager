@@ -29,7 +29,7 @@ history has not yet produced.
 |---------|------|--------|--------|-----------|
 | v0.1 | Accounting & attribution engine | 1-3 | ✅ Shipped | 2026-07-26 |
 | v0.2 | Live execution against IBKR | 4-8, 10 | 🚧 In Progress | - |
-| v0.3 | Research half | 9 | 📋 Planned | - |
+| v0.3 | Research half — themes to tilts | 9, 17-19 | 🚧 In Progress | - |
 | v0.4 | Does hedging actually work? | 11-15 | 📋 Planned | - |
 | v0.5 | Strategy architecture consolidation | 16 | 📋 Planned | - |
 
@@ -60,7 +60,7 @@ Progress: [█████░░░░░] 50%
 | 6 | Order verification & recovery | 2 | Complete | 2026-07-26 |
 | 7 | Staged live verification runbook | 2 | In progress | - |
 | 8 | Documentation hub | 1 | Complete | 2026-08-01 |
-| 9 | Research half — themes to tilts | TBD | Not started | - |
+| 9 | Commentary ingestion & theme briefs | 3 | In progress (09-01, 09-02 complete 2026-12-14) | - |
 | 10 | Deployment — web app | 4 | In progress (Track A done 2026-09-20; Track B: 10-02 Planning 2026-12-06; 10-07 planned 2026-12-07) | - |
 | 11 | Long-history data foundation | 2 | In progress (1 of 2) | 11-01 complete 2026-09-20 |
 | 12 | Option overlay engine | 2 (12-01 superseded into 16-02/16-03; 12-02 real IBKR option contracts) | In progress (12-02 complete 2026-12-06) | - |
@@ -68,6 +68,9 @@ Progress: [█████░░░░░] 50%
 | 14 | Regime labelling and scenario guardrails | TBD | Not started | - |
 | 15 | Conviction write-up — how much hedging is enough | TBD | Not started | - |
 | 16 | Strategy architecture consolidation | 7 | In progress (16-02, 16-03 complete 2026-09-20) | - |
+| 17 | Theme scoring console | 7 | In progress (17-01 to 17-03 complete 2026-12-14; 17-04 applying) | - |
+| 18 | Views to weights | 3 | Not started (design written 2026-12-14) | - |
+| 19 | Macro state | TBD | Pinned (user, 2026-12-14) | - |
 
 ## Phase Details
 
@@ -201,21 +204,81 @@ submission without reaching for the tool that caused it.
 **Plans:**
 - [x] 08-01: A README that is a hub, and one doc per area beneath it
 
-### Phase 9: Research half — themes to tilts
+### Phase 9: Commentary ingestion & theme briefs
 
-**Goal:** Turn market commentary into scored theme tilts and conviction briefs that feed the
-allocator.
-**Depends on:** Phase 2 (the allocator consumes weights)
-**Research:** Likely (scoring methodology, source selection)
-**Research topics:** theme scoring rubric, confidence and horizon calibration, commodity sleeve depth
+**Milestone:** v0.3 Research half — themes to tilts. Restructured 2026-12-14 (user: every research
+plan becomes a PAUL phase): the old single Phase 9 "Research half — themes to tilts" is split into
+Phases 9, 17, 18 and 19. Phase 9 keeps its number and now covers getting commentary IN; scoring,
+weights and the macro state are 17, 18 and 19. Like v0.2's (4-8, 10), the range is non-contiguous by
+choice: 10-16 were already claimed.
+**Goal:** Market commentary arrives systematically (RSS and API, never browser scraping), cleaned
+into dated Markdown under `data/raw/commentary/` (gitignored: third-party text, public repo), and is
+summarised into theme briefs.
+**Depends on:** Nothing
 
 **Scope:**
-- Theme briefs in `research/themes/` — source, narrative, scored tilt, confidence, horizon
-- Conviction write-ups in `research/conviction/`
-- Wire scored tilts into the allocator
+- Podcast RSS + transcripts: Bloomberg Surveillance (feed transcripts, `daily_pair` selection),
+  Morgan Stanley Thoughts on the Market (show-notes transcripts), Goldman Sachs The Markets
+  (faster-whisper via ffmpeg decode)
+- Newsletters (Reuters Morning Bid, Daily Briefing): by hand through the Gmail connector until
+  09-03 scripts it
+- Theme briefs and the current-view hub in `research/themes/`
 
 **Plans:**
-- [ ] 09-01: To be defined during `/paul:plan`
+- [x] 09-01: Podcast transcript pipeline — `ingestion/podcasts.py`, `ingestion/transcribe.py`,
+  `pipelines/ingest_podcasts.py`, `config/sources.yaml` (87adeb8, ee5e429; 20-episode Surveillance backfill 2026-12-14)
+- [x] 09-02: Current-view hub and six theme briefs (576699a)
+- [ ] 09-03: Scripted Gmail ingestion — design: `phases/09-commentary-ingestion/09-03-gmail-design.md`
+
+### Phase 17: Theme scoring console
+
+**Milestone:** v0.3
+**Goal:** An interview-style page (Junior.ai's tracker, transposed): questions (themes, sub-themes)
+as rows, commentator x call as columns, −100..+100 scores backed by verified quotes, approved by
+the user.
+**Depends on:** Phase 9 (the commentary it scores)
+**Scoping doc:** `.paul/phases/17-theme-scoring-console/CONTEXT.md` (moved from `.claude/plans/`
+2026-12-14, with its Progress Log and Decisions); page spec `app/research_pages.md`
+
+**Plans:**
+- [x] 17-01: Passages, append-only score ledger, hand-seeded scores, `/themes` grid with hover
+  quotes (4fdd4b8)
+- [x] 17-02: Junior-style sidebar, View source drawer, `/calls` tracker and `/call` page
+  (ed646eb, e9d7a3b, 46d808b)
+- [x] 17-03: Frequency charts — score histogram + KDE; implied returns mapped quantile-wise
+  onto bear / base / bull anchors (a542324)
+- [~] 17-04: Offline playground — the page exported as one self-contained HTML file with local
+  edits and an edits export (`pipelines/export_perspectives_html.py`)
+- [ ] 17-05: AI score proposals — Claude API pipeline (structured output, Batch API, cached
+  rubric), quotes verified against passages, price targets converted to implied returns;
+  status `proposed` until approved
+- [ ] 17-06: Score the backlog (20 Surveillance episodes 24 Nov – 8 Dec) and name hosts
+- [ ] 17-07: Queue and filters — new documents queue up; accepting all clears them
+
+### Phase 18: Views to weights
+
+**Milestone:** v0.3
+**Goal:** Approved scores and stated numbers become posterior return distributions per exposure,
+then tilts the allocator consumes.
+**Depends on:** Phase 17 (the ledger as evidence rows); Phase 2 (the allocator consumes weights)
+**Scoping doc:** `.paul/phases/18-views-to-weights/CONTEXT.md`; maths `MATHS.md` beside it
+
+**Plans:**
+- [ ] 18-01: Bayesian best estimates — closed-form posterior of each question's expected return
+  from the imputed intervals; mixture / sampled posterior where answers are bimodal
+- [ ] 18-02: Black–Litterman and scenario-weight tilts from those posteriors
+- [ ] 18-03: Wire tilts into the allocator; conviction write-ups in `research/conviction/`
+
+### Phase 19: Macro state
+
+**Milestone:** v0.3
+**Status:** Pinned by the user 2026-12-14 — design only until unpinned.
+**Goal:** Quant macro and price data (realised returns, fundamentals, regime state) as a prior the
+commentary views update.
+**Scoping doc:** `.paul/phases/19-macro-state/CONTEXT.md`
+
+**Plans:**
+- [ ] 19-01: To be defined during `/paul:plan`, once unpinned
 
 ### Phase 10: Deployment — web app
 
@@ -905,7 +968,8 @@ Track B migrates working code and is separately gated and individually skippable
 
 ---
 *Roadmap created: 2026-08-01 — migrated from 12 pre-existing plans in `.claude/plans/`*
-*Last updated: 2026-12-06 — 12-02 complete (listed IBKR options: contract fields, chain, resolve, greeks; paper put orders placed), prerequisite for 10-03/10-04*
+*Last updated: 2026-12-14 — v0.3 research half restructured into Phases 9, 17, 18, 19; the research plans moved from `.claude/plans/` into their phase folders*
+*Previously updated: 2026-12-06 — 12-02 complete (listed IBKR options: contract fields, chain, resolve, greeks; paper put orders placed), prerequisite for 10-03/10-04*
 *Previously updated: 2026-12-05 — Phase 10 Track B re-scoped into 10-02 (console shell, live read-only state), 10-03 (forward view of rebalancing and hedging) and 10-04 (gated order control); local Dash console recommended; top-level `models/` removed in favour of `src/portutils/analysis/`*
 *Previously updated: 2026-09-26 — 13-01 COMPLETE: published as a two-section site, the
 full-history batch run to completion for the first time (missing `ledger=NarrowLedger()` found and

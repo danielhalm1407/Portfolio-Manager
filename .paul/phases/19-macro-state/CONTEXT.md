@@ -1,6 +1,14 @@
+---
+description: "Phase 19 scoping doc — macro-state updating (pinned)"
+phase: 19-macro-state
+type: Context
+about: "Portfolio-Manager"
+---
+
 # Views to weights: macro-state updating (pinned)
 
-**Status: pinned, 2026-12-14.** The user may step back from a fully Bayesian framework. What this note keeps is the useful part: distributions of outcomes, and updating only when a new piece of evidence genuinely moves conviction. Linked from [views-to-weights-maths.md](views-to-weights-maths.md); part of [views-to-weights.md](views-to-weights.md).
+PAUL phase 19, milestone v0.3 (see [ROADMAP](../../ROADMAP.md)). Moved here from `.claude/plans/` on 2026-12-14; this copy is canonical.
+**Status: pinned, 2026-12-14.** The user may step back from a fully Bayesian framework. What this note keeps is the useful part: distributions of outcomes, and updating only when a new piece of evidence genuinely moves conviction. Linked from [views-to-weights-maths.md](../18-views-to-weights/MATHS.md); part of [views-to-weights.md](../18-views-to-weights/CONTEXT.md).
 
 ## The structure
 
@@ -17,7 +25,7 @@ latent state S (e.g. Fed path, AI-capex regime) ──► future returns r
 1. Update the state: p(S | observed) ∝ p(observed | S) · p(S).
 2. Push it through to returns: p(r) = Σ_S p(r | S) · p(S | observed).
 
-The states are the scenarios of Approach B in [views-to-weights.md](views-to-weights.md): commentary, data and prices all feed the same scenario weights, each through its own likelihood.
+The states are the scenarios of Approach B in [views-to-weights.md](../18-views-to-weights/CONTEXT.md): commentary, data and prices all feed the same scenario weights, each through its own likelihood.
 
 ## The rate-hike example
 

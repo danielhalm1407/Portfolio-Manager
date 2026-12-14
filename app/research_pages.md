@@ -2,7 +2,7 @@
 
 The specification for the console's research pages: what each page is for, what it stores and reads, how it looks, and when each sidebar appears. The layout follows interview trackers such as Junior.ai, transposed: in Junior the interviewees are rows and the questions are columns; here the **questions (themes) are rows** and the **interviewees (commentators in a call) are columns**.
 
-Plan and progress log: [theme-scoring-console.md](../.claude/plans/theme-scoring-console.md). Code: [pages/themes.py](pages/themes.py), [pages/calls.py](pages/calls.py), [pages/call.py](pages/call.py), [components/transcript.py](components/transcript.py), [assets/perspectives.css](assets/perspectives.css), [assets/perspectives.js](assets/perspectives.js).
+Plan and progress log: [PAUL phase 17](../.paul/phases/17-theme-scoring-console/CONTEXT.md). Code: [pages/themes.py](pages/themes.py), [pages/calls.py](pages/calls.py), [pages/call.py](pages/call.py), [components/transcript.py](components/transcript.py), [assets/perspectives.css](assets/perspectives.css), [assets/perspectives.js](assets/perspectives.js).
 
 ## Vocabulary
 
@@ -19,7 +19,7 @@ Plan and progress log: [theme-scoring-console.md](../.claude/plans/theme-scoring
 
 | Data | File | In git | Written by |
 |---|---|---|---|
-| Transcripts and newsletters | `data/raw/commentary/` | No (third-party text, public repo) | `src/pipelines/ingest_podcasts.py`; newsletters by hand via the Gmail connector until [gmail-newsletter-ingestion.md](../.claude/plans/gmail-newsletter-ingestion.md) is built |
+| Transcripts and newsletters | `data/raw/commentary/` | No (third-party text, public repo) | `src/pipelines/ingest_podcasts.py`; newsletters by hand via the Gmail connector until [plan 09-03](../.paul/phases/09-commentary-ingestion/09-03-gmail-design.md) is built |
 | Passages (each call split into numbered, quotable units) | `data/processed/commentary/passages/` | No | `src/pipelines/build_passages.py` |
 | Answers (the score ledger) | `data/processed/theme_scores/scores.jsonl` | Yes | The pages (append-only) and the seed script |
 | Questions | `config/research_themes.yaml` | Yes | By hand |
