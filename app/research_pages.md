@@ -70,9 +70,10 @@ The grid of questions against interviewees.
 
 1. **Confidence:** counts of high, medium and low extraction confidence, **✓ Approve all**, and "x/y approved".
 2. **Summary:** computed from the scores (not model-written): how many views, how many firms, the balance, and the most bullish and most bearish views with their justifications.
-3. **Distribution:** bars for strong bull, bull, neutral, bear and strong bear.
-4. **Stated numbers:** every number an expert put on this question, with who and when.
-5. **Quote bank (n):** one best quote per answer, with score, who, date and sub-theme. Clicking one opens that answer in the Interviewee tab.
+3. **Distribution of scores:** a count histogram of the answers in 20-point bins, each bar in the score colour, with a confidence-weighted Gaussian KDE over it; then bars for strong bull, bull, neutral, bear and strong bear.
+4. **Implied returns** (sub-theme questions where experts stated return numbers): bear, base and bull anchors from the stated numbers; every other answer's score mapped to a return interval quantile-wise (−100 → bear at the 10th percentile, 0 → base, +100 → bull at the 90th percentile, through a split-normal, with the interval width set by extraction confidence); a histogram of the interval mid-points with a KDE and the anchors as dashed lines; and one line per answer ("Rick Rieder 10.0–15.0% · stated", "Mike Wilson 13.7–14.5% · imputed"). Code: `src/portutils/research/imputation.py`.
+5. **Stated numbers:** every number an expert put on this question, with who and when.
+6. **Quote bank (n):** one best quote per answer, with score, who, date and sub-theme. Clicking one opens that answer in the Interviewee tab.
 
 **Interviewee tab:**
 

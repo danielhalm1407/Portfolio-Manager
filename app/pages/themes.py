@@ -46,7 +46,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import console_data as data  # noqa: E402
 from components.transcript import question_before, render_transcript  # noqa: E402
+from portutils.research.imputation import anchors, impute, kde  # noqa: E402
 from portutils.research.scores import is_approved, latest_scores, score_colour, theme_rollup  # noqa: E402
+import plotly.graph_objects as go  # noqa: E402
 
 dash.register_page(__name__, path="/themes", name="Themes", title="Theme perspectives")
 
@@ -691,6 +693,85 @@ def _tabs(selected, answers, cells):
     ])
 
 
+# KDE weights by extraction confidence: an answer we are less sure we read correctly counts less.
+_CONF_WEIGHT = {"high": 1.0, "medium": 0.7, "low": 0.4}
+
+
+def _chart_layout(fig, x_title, top=6):
+    # Navy, frameless and small: a sidebar chart, styled like the rest of the panel.
+    fig.update_layout(
+        height=190 + top, margin=dict(l=8, r=8, t=top, b=30), paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(color="#c7d2df", size=10.5), showlegend=False, bargap=0.08,
+        xaxis=dict(title=dict(text=x_title, font=dict(size=10.5)), gridcolor="#243246", zeroline=False),
+        yaxis=dict(title=None, gridcolor="#243246", zeroline=False, rangemode="tozero", dtick=1),
+    )
+    return dcc.Graph(figure=fig, config={"displayModeBar": False}, className="qp-chart")
+
+
+def _score_chart(answers):
+    # ============================================================================
+    # SCORES: a count histogram in 20-point bins across -100..+100, each bar coloured
+    # by the score scale, with a confidence-weighted Gaussian KDE laid over it.
+    # ============================================================================
+    scores = [r.score for r in answers]
+    edges = list(range(-100, 101, 20))
+    centres = [(a + b) / 2 for a, b in zip(edges, edges[1:])]
+    counts = [sum(1 for v in scores if a <= v < b or (b == 100 and v == 100)) for a, b in zip(edges, edges[1:])]
+    fig = go.Figure(go.Bar(x=centres, y=counts, width=[19] * len(centres),
+                           marker=dict(color=[score_colour(c)[0] for c in centres], line=dict(color="#0e1621", width=1)),
+                           hovertemplate="%{x:+.0f} ± 10: %{y}<extra></extra>"))
+    grid = [x / 2 for x in range(-220, 221)]
+    dens = kde(scores, grid, weights=[_CONF_WEIGHT.get(r.confidence, 0.7) for r in answers], bandwidth=15)
+    fig.add_trace(go.Scatter(x=grid, y=[d * 20 for d in dens], mode="lines", line=dict(color="#7eb8f7", width=2),
+                             hoverinfo="skip"))
+    fig.update_xaxes(range=[-105, 105], tickvals=[-100, -50, 0, 50, 100])
+    return _chart_layout(fig, "Score")
+
+
+def _return_chart(answers, a):
+    # ============================================================================
+    # IMPLIED RETURNS: every answer mapped to a return interval (stated numbers as
+    # given; scores imputed quantile-wise through the bear / base / bull split-normal),
+    # shown as a histogram of the interval mid-points with a KDE over them, the
+    # anchors as dashed lines, and one line per answer underneath.
+    # ============================================================================
+    rows = [(r, *impute(r, a)) for r in answers]
+    mids = [m for _, _, m, _, _ in rows]
+    lo_x = min([a["bear"]] + [lo for _, lo, _, _, _ in rows])
+    hi_x = max([a["bull"]] + [hi for _, _, _, hi, _ in rows])
+    pad = (hi_x - lo_x) * 0.15 or 1
+    lo_x, hi_x = lo_x - pad, hi_x + pad
+    nbins = 8
+    width = (hi_x - lo_x) / nbins
+    edges = [lo_x + i * width for i in range(nbins + 1)]
+    centres = [(x + y) / 2 for x, y in zip(edges, edges[1:])]
+    counts = [sum(1 for m in mids if x <= m < y) for x, y in zip(edges, edges[1:])]
+    fig = go.Figure(go.Bar(x=centres, y=counts, width=[width * 0.92] * nbins,
+                           marker=dict(color="#3b5f8a", line=dict(color="#0e1621", width=1)),
+                           hovertemplate="%{x:.1f}%: %{y}<extra></extra>"))
+    grid = [lo_x + (hi_x - lo_x) * i / 200 for i in range(201)]
+    dens = kde(mids, grid, weights=[_CONF_WEIGHT.get(r.confidence, 0.7) for r, *_ in rows])
+    fig.add_trace(go.Scatter(x=grid, y=[d * width for d in dens], mode="lines", line=dict(color="#7eb8f7", width=2),
+                             hoverinfo="skip"))
+    for name, colour in (("bear", "#e8837a"), ("base", "#dbe4ee"), ("bull", "#9ed4a4")):
+        fig.add_vline(x=a[name], line=dict(color=colour, width=1, dash="dash"),
+                      annotation=dict(text=name.title(), font=dict(size=9.5, color=colour), yanchor="bottom"),
+                      annotation_position="top")
+    lines = []
+    for r, lo, mid, hi, how in sorted(rows, key=lambda t: t[2]):
+        lines.append(html.Div(className="qp-imp-row", children=[
+            html.Span(r.commentator, className="qp-imp-who"),
+            html.Span(f"{lo:.1f}–{hi:.1f}%" if hi - lo > 0.05 else f"{mid:.1f}%", className="qp-imp-num"),
+            html.Span(how, className=f"qp-imp-how qp-imp-{how}"),
+        ]))
+    # Extra headroom so the Bear / Base / Bull labels above the plot are not clipped.
+    return [_chart_layout(fig, "Implied return, %", top=22),
+            html.Div(f"Anchors from stated numbers: bear {a['bear']:g}% · base {a['base']:g}% · bull {a['bull']:g}%. "
+                     "Scores map −100 → bear (10th pct), 0 → base, +100 → bull (90th pct), quantile-wise.",
+                     className="qp-muted qp-small"),
+            html.Div(lines, className="qp-imp-list")]
+
+
 def _summary_tab(cells, row_id, answers):
     # ============================================================================
     # THE QUESTION'S SUMMARY: confidence, approvals, a computed summary, the score
@@ -752,7 +833,11 @@ def _summary_tab(cells, row_id, answers):
             html.P(summary, className="qp-summary-text"),
             html.Div("Computed from the scores; not model-written.", className="qp-muted qp-small"),
         ]),
-        html.Div(className="qp-box", children=[html.Div("Distribution", className="qp-box-title"), *dist]),
+        html.Div(className="qp-box", children=[html.Div("Distribution of scores", className="qp-box-title"),
+                                                _score_chart(answers), *dist]),
+        *([html.Div(className="qp-box", children=[html.Div("Implied returns", className="qp-box-title"),
+                                                  *_return_chart(answers, anchors(answers))])]
+          if anchors(answers) else []),
         html.Div(className="qp-box", children=[
             html.Div("Stated numbers", className="qp-box-title"),
             *([html.Div(className="qp-stated", children=[

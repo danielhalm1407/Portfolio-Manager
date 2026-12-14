@@ -111,6 +111,15 @@ The API key goes in `.env` and is read through `portutils.utils.config`. Without
 - Speaker naming for hosts and unscored guests (Bloomberg "Speaker 2" stays unnamed until a score quotes them).
 - Whether one passage can support several themes. It probably should, but that is to be confirmed.
 
+## Planned: Bayesian best estimates
+
+The frequency charts are the first step. The next is a posterior distribution of the best-estimate future return for each question, built from the answers rather than just plotted from them. Maths and options: [views-to-weights-maths.md](views-to-weights-maths.md) (closed form) and [views-to-weights-macro-state.md](views-to-weights-macro-state.md) (scenarios).
+
+- **Closed form first.** Treat each answer's implied interval as a normal view on the question's expected return: the interval mid as q, its half-width (from extraction confidence) plus a per-commentator noise as ω. Prior: the market-implied or long-run return for the exposure. Posterior: precision-weighted, exactly as in the maths note.
+- **Non-closed form where the answers are bimodal or skewed.** A mixture prior over the bear / base / bull scenarios with weights updated by each view's likelihood (still closed form per component), or a sampled posterior (MCMC) when per-commentator reliabilities are learned jointly.
+- **Display:** the posterior density laid over the implied-return histogram in the sidebar, with its mean and 10th–90th percentile band as the question's "best estimate".
+- **Needs first:** price-target conversion (levels and yields into returns, using the price store on the call date), so most answers carry comparable return units.
+
 ## Progress Log
 
 | Date | Step | Status | Note |
@@ -126,6 +135,8 @@ The API key goes in `.env` and is read through `portutils.utils.config`. Without
 | 2026-12-14 | Restyle | done | Table white (empty boxes white, chips only where scored); navy-blue surround matching the console |
 | 2026-12-14 | Junior layout, transposed | done | Grid full-bleed under the nav; Summary block (Overall, Bear, Base, Bull, stated numbers); sidebar tabs Summary / Interviewee with ↑ ↓, searchable dropdown, Approve, Approve all, flag, quote bank, distribution; call view docked far right; Calls page with search and grouping; Call page with "only their sections" |
 | 2026-12-14 | Spec | done | `app/research_pages.md` |
+| 2026-12-14 | Frequency charts | done | Summary tab: score histogram with a confidence-weighted KDE; implied-return histogram + KDE where experts stated return numbers |
+| 2026-12-14 | Bayesian updating | planned | Turn the implied-return intervals into a posterior distribution of best-estimate returns per question; see "Planned: Bayesian best estimates" below |
 | 2026-12-14 | Backfill | done | 20 more Surveillance episodes (24 Nov – 8 Dec) ingested; not yet scored |
 
 ## Decisions

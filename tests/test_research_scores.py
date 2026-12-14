@@ -112,3 +112,38 @@ def test_speaker_names_majority_vote_and_surname_match():
     labels = {"d#p001": "Speaker 3", "d#p002": "Speaker 3"}
     assert speaker_names([a, b], labels) == {"Speaker 3": "Rick Rieder"}
     assert same_person("Bob Hormats", "Robert Hormats")
+
+
+# ---- imputed returns (portutils.research.imputation) ----
+from portutils.research.imputation import anchors, impute, kde, quantile_to_return, score_to_quantile  # noqa: E402
+
+
+def test_score_maps_quantile_wise_onto_anchors():
+    a = {"bear": -10.0, "base": 6.0, "bull": 20.0}
+    for score, q in ((-100, 0.10), (0, 0.5), (100, 0.90)):
+        assert abs(score_to_quantile(score) - q) < 1e-12
+    assert abs(quantile_to_return(0.10, a) - a["bear"]) < 1e-9
+    assert abs(quantile_to_return(0.50, a) - a["base"]) < 1e-9
+    assert abs(quantile_to_return(0.90, a) - a["bull"]) < 1e-9
+    # Quantile-wise, not linear: +50 lands less than half-way from base to bull.
+    r50 = quantile_to_return(score_to_quantile(50), a)
+    assert a["base"] < r50 < a["base"] + (a["bull"] - a["base"]) / 2
+
+
+def test_anchors_and_stated_numbers_win():
+    a_row = _row(score=35, outcome={"low": 10, "mid": 12.5, "high": 15, "unit": "% equity return"})
+    b_row = _row(score=90, confidence="high", commentator="X")
+    level = _row(score=50, commentator="Y", outcome={"mid": 10000, "unit": "KOSPI level"})
+    a = anchors([a_row, b_row, level])
+    assert a == {"bear": 10, "base": 12.5, "bull": 15, "n": 3}       # the level is not a return
+    assert impute(a_row, a)[3] == "stated"
+    lo, mid, hi, how = impute(b_row, a)
+    assert how == "imputed" and lo < mid < hi and 12.5 < mid < 15
+    assert anchors([b_row]) is None                                    # nothing stated, no anchors
+
+
+def test_kde_integrates_to_count():
+    grid = [x / 10 for x in range(-500, 501)]
+    dens = kde([0, 1, 2], grid)
+    area = sum(dens) * 0.1
+    assert abs(area - 3) < 0.05
