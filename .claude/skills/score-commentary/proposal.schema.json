@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Score proposals for one call (PAUL plan 17-05)",
+  "type": "object",
+  "required": ["doc_id", "proposals"],
+  "additionalProperties": false,
+  "properties": {
+    "doc_id": {"type": "string"},
+    "speaker_names": {
+      "type": "object",
+      "description": "Transcript speaker label -> person, where the call names them (e.g. {\"Speaker 3\": \"Rick Rieder\"})",
+      "additionalProperties": {"type": "string"}
+    },
+    "proposals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["commentator", "house", "sub_theme_id", "score", "horizon", "confidence", "summary", "quotes", "best_passage_id"],
+        "additionalProperties": false,
+        "properties": {
+          "commentator": {"type": "string"},
+          "house": {"type": "string"},
+          "sub_theme_id": {"type": "string"},
+          "score": {"type": "integer", "minimum": -100, "maximum": 100},
+          "horizon": {"enum": ["<=3m", "3-12m", "1-3y", "structural"]},
+          "confidence": {"enum": ["low", "medium", "high"]},
+          "summary": {"type": "string"},
+          "quotes": {
+            "type": "array", "minItems": 1, "maxItems": 3,
+            "items": {"type": "object", "required": ["passage_id", "text"], "additionalProperties": false,
+                      "properties": {"passage_id": {"type": "string"}, "text": {"type": "string"}}}
+          },
+          "best_passage_id": {"type": "string"},
+          "outcome": {
+            "type": "object", "additionalProperties": false,
+            "properties": {"low": {"type": "number"}, "mid": {"type": "number"}, "high": {"type": "number"}, "unit": {"type": "string"}}
+          },
+          "peer_note": {"type": "string"}
+        }
+      }
+    }
+  }
+}

@@ -68,7 +68,7 @@ Progress: [█████░░░░░] 50%
 | 14 | Regime labelling and scenario guardrails | TBD | Not started | - |
 | 15 | Conviction write-up — how much hedging is enough | TBD | Not started | - |
 | 16 | Strategy architecture consolidation | 7 | In progress (16-02, 16-03 complete 2026-09-20) | - |
-| 17 | Theme scoring console | 9 | In progress (17-01 to 17-04 complete 2026-12-14) | - |
+| 17 | Theme scoring console | 10 | In progress (17-01 to 17-04 complete 2026-12-14) | - |
 | 18 | Views to weights | 3 | Not started (design written 2026-12-14) | - |
 | 19 | Macro state | TBD | Pinned (user, 2026-12-14) | - |
 
@@ -262,6 +262,13 @@ the user.
   left to code, and one synthesis agent per changed question after the batch (`claude -p` for headless runs).
   The direct Claude API pipeline (structured outputs, Batch API, cached rubric) is PINNED
   (user, 2026-12-14) until a separate API account is worth it. Status `proposed` until approved
+- [ ] 17-10: Regenerate buttons on the Themes page (user, 2026-12-15, like Junior's refresh). Scopes:
+  one answer (optionally "re-score from these sources": the passages ticked with the gear),
+  one interviewee in a call, one question across calls, one theme, or "score new calls". The
+  local console starts `claude -p "/score-commentary ..."` as a background process on the
+  machine's Claude login (no API key), shows progress, and the result lands as `proposed`
+  rows. A regenerate the user asks for may supersede an approved answer (kept in history).
+  Disabled where no Claude Code login exists (e.g. the Render deployment)
 - [ ] 17-06: Score the backlog (20 Surveillance episodes 24 Nov – 8 Dec) and name hosts
 - [ ] 17-07: Queue and filters — new documents queue up; accepting all clears them
 

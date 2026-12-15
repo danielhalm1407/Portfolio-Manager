@@ -602,6 +602,21 @@ def list_documents() -> list[dict]:
     return sorted(docs.values(), key=lambda d: str(d.get("published", "")), reverse=True)
 
 
+def call_meta(doc_id: str) -> dict | None:
+    """{doc_id, doc_date, doc_title, source_label} for a call, as a ledger row records it.
+
+    The source label follows what the ledger already uses for that show (so new rows group with
+    old ones on the Calls page), falling back to the show name in the document's front matter.
+    """
+    doc = load_document(doc_id)
+    if doc is None:
+        return None
+    labels = {r.doc_id.split("/")[1]: r.source_label for r in load_theme_scores() if "/" in r.doc_id}
+    key = doc_id.split("/")[1] if "/" in doc_id else ""
+    return {"doc_id": doc_id, "doc_date": str(doc.get("market_date") or doc.get("published", ""))[:10],
+            "doc_title": doc.get("title", ""), "source_label": labels.get(key) or doc.get("show", key)}
+
+
 def append_score_row(row) -> None:
     """Append one ScoreRow to the ledger. Never rewrites: the newest row for a cell wins on read."""
     import json
