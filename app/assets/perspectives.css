@@ -509,3 +509,9 @@ body.persp-resizing { user-select: none; cursor: col-resize; }
    (each is z-index 1 and later rows paint over earlier ones), so the menu is never cut off
    where it crosses the question column (2026-12-18). */
 .persp-table .persp-rowhead:has(.persp-view.open) { z-index: 6; }
+/* Sidebar resize handle (plan 17-11): a thin strip on the panel's left edge. Sticky + float so it
+   stays put while the panel's own content scrolls; touch-action none so a finger drags it on the
+   iPad instead of scrolling the panel. */
+.persp-grip-panel { position: sticky; top: -16px; float: left; width: 7px; height: calc(100vh - var(--nav-h));
+    margin: -16px 0 0 -16px; cursor: ew-resize; touch-action: none; z-index: 3; }
+.persp-grip-panel:hover, .persp-grip-panel.dragging { background: rgba(126, 184, 247, .45); }

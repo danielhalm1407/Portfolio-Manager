@@ -161,8 +161,10 @@
         Object.keys(sizes).forEach(function (k) { document.documentElement.style.setProperty(k, sizes[k] + "px"); });
     }
     applySizes();
-    function grip(th, cls, prop, axis, min, max) {
+    function grip(th, cls, prop, axis, min, max, sign) {
         // One handle per header cell; dragging sets `prop` from the cell's starting size.
+        // sign -1 (the sidebar's LEFT edge, 17-11): dragging left makes it wider.
+        sign = sign || 1;
         if (!th || th.querySelector("." + cls)) return;
         var g = document.createElement("span");
         g.className = cls;
@@ -178,7 +180,7 @@
             var base = axis === "x" ? th.getBoundingClientRect().width : th.getBoundingClientRect().height;
             g.classList.add("dragging"); document.body.classList.add("persp-resizing");
             function move(e) {
-                var v = Math.max(min, Math.min(max, base + ((axis === "x" ? e.clientX : e.clientY) - start)));
+                var v = Math.max(min, Math.min(max, base + sign * ((axis === "x" ? e.clientX : e.clientY) - start)));
                 sizes[prop] = Math.round(v); document.documentElement.style.setProperty(prop, sizes[prop] + "px");
             }
             function up() {
@@ -195,7 +197,9 @@
             ev.stopPropagation(); delete sizes[prop]; document.documentElement.style.removeProperty(prop);
             try { localStorage.setItem(SIZE_KEY, JSON.stringify(sizes)); } catch (e) {}
         });
-        th.appendChild(g);
+        // The sidebar's handle goes FIRST, so its sticky float sits at the top-left of the panel
+        // and stays there while the panel scrolls; header cells take theirs at the end, as before.
+        if (sign === -1) { th.insertBefore(g, th.firstChild); } else { th.appendChild(g); }
     }
     function addGrips() {
         var head = document.querySelector(".persp-table .persp-group-row + tr");
@@ -203,6 +207,10 @@
         grip(head.querySelector(".persp-corner"), "persp-grip-x", "--persp-rowhead-w", "x", 120, 600);
         head.querySelectorAll(".persp-colhead").forEach(function (th) { grip(th, "persp-grip-x", "--persp-col-w", "x", 56, 260); });
         grip(head.querySelector(".persp-corner"), "persp-grip-y", "--persp-head-h", "y", 40, 220);
+        // The question sidebar's left edge (plan 17-11): drag to widen it up to 85% of the window.
+        // It sets --panel-w, which the grid's right margin already follows.
+        var panel = document.querySelector(".persp-panel-open");
+        if (panel) grip(panel, "persp-grip-panel", "--panel-w", "x", 320, Math.round(window.innerWidth * 0.85), -1);
     }
 
     // Scroll a newly drawn source passage into view, once per drawing.
