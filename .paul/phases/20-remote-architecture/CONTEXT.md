@@ -41,9 +41,50 @@ Vercel fits a JS front end calling a Python API hosted elsewhere, not the app it
 | **A small VM** (Hetzner, GCE e2-small, Lightsail) | An always-on Linux box you manage | IB Gateway, which must stay running and logged in | A few £/month; you patch it |
 | Vercel + a Python API | JS front end on Vercel, FastAPI on one of the above | Practice with the industry-standard split | A second codebase; only worth it as a learning goal |
 
-**Recommendation.**
+**Recommendation (superseded by §3b: the three-tier target).**
 - **Analysis app:** Cloud Run, with the console in a container, behind a login, its state in a managed database. It is the most transferable skill (containers, IAM, managed services) and matches the scale-to-zero model the user described. Render stays as the quick fallback.
 - **Broker:** separate, on whatever is always on (§5).
+
+## 3b. Target architecture: the three-tier pattern (user, 2026-12-18)
+
+The user asked whether the engine can take the shape of a remotely hosted client tool they have seen at work: an SQL database, Python in the middle doing the modelling, and a React front end. Yes. That pattern is ordinary three-tier web architecture, and it can be hosted at £0 to a few £ a month for one user. Python stays in the middle unchanged.
+
+```
+React front end (static files)         Vercel / Cloudflare Pages / GitHub Pages: free
+        │  HTTPS + login token
+        ▼
+FastAPI service (Python)               Cloud Run (scale to zero) or Render
+  imports portutils as it is today:    figures built by the SAME Plotly code, returned as
+  Book, attribution, strategies,       fig.to_json(); React draws them with react-plotly.js
+  imputation, scores ...
+        │  SQL
+        ▼
+Postgres                               Neon or Supabase free tier
+  ledger, syntheses, saved views,
+  private book data (never git)
+```
+
+**Why nothing is rewritten:**
+- The modelling stays in `portutils`.
+- A thin FastAPI layer turns today's Dash callbacks into endpoints: "attribution for book X, range Y" returns the Plotly figure as JSON.
+- React renders that figure with the same chart library Dash uses under the hood (Plotly.js), so the charts look and behave the same.
+- Dash keeps running locally throughout. The two front ends share the API's logic, so the migration can go page by page.
+
+**Free or low-cost tiers (checked 2026-12-18; re-check before relying on them):**
+- **Cloud Run:** about 2 million requests a month free, plus a monthly free allowance of vCPU- and memory-seconds, pooled per billing account. It scales to zero, so cold starts take seconds.
+- **Render free web service:** sleeps after 15 minutes without traffic. Waking takes about a minute, and local disk changes are lost on spin-down. Paid plans do not sleep.
+- **Neon free plan:** $0. 1 GB of storage per project and 100 CU-hours of compute per project a month. Compute scales to zero after 5 minutes idle.
+- **Vercel:** not JavaScript-only. It runs Python functions, FastAPI included, with a 500 MB bundle limit and up to 300 s per call on the free Hobby plan. That is enough for light endpoints. A pandas plus Plotly plus `portutils` service on Cloud Run is the safer home, with Vercel serving the React front end.
+
+**What still costs money:**
+- An always-on box for IB Gateway, if IBKR stays: a few £ a month (§5).
+- The Claude API, if the hosted refresh buttons are used (§6): pay per use.
+
+**What EY's version has that this needs in small form:**
+- A login: Supabase Auth, Google sign-in on Cloud Run, or a simple token.
+- Secrets in the host's secret store.
+- Backups: Neon keeps point-in-time history.
+- An audit trail: the ledger is already append-only.
 
 ## 4. State: the part hosting forces
 
@@ -103,13 +144,14 @@ Trader Workstation, which the user mentioned, is a desktop app. On a tablet the 
 - **Hosted:** refresh buttons call the Claude API (the pinned 17-05 API path), or queue a job for a Claude Code session to pick up.
 - **Locally:** they keep using `claude -p` (17-10).
 
-## 7. Proposed phases (milestone v0.6)
+## 7. Proposed phases (milestone v0.6), revised for the three-tier target
 
-1. **20-01 Containerise and host the analysis console.** Dockerfile, Cloud Run deploy, login, no broker, no private data. Done when it opens on the iPad behind a login.
-2. **20-02 State out of the container.** Database for app writes and private data; git stays the home of public derived data. Done when an approval made on the tablet survives a restart.
-3. **20-03 Broker interface and broker choice.** Interface in `portutils`, IBKR as implementation one, one REST broker evaluated on paper. Decision recorded.
-4. **20-04 Orders from any device.** Either IB Gateway with IBC on an always-on VM behind a private network, or the chosen REST broker. Every existing safety gate kept.
-5. **20-05 (optional learning) JS front end.** A Vercel front end over a FastAPI layer, if the Dash UI limits the tablet experience.
+1. **20-01 FastAPI service over `portutils`.** Endpoints for the analysis pages (portfolio paths, attribution, watch list, theme scores and syntheses) returning data and Plotly figure JSON. A Dockerfile, deployed to Cloud Run behind a login. Done when the API answers from the iPad.
+2. **20-02 Postgres.** The ledger, syntheses, saved views and private book data in Neon (or Supabase), with an export back to git for the public derived files. Done when an approval made on the tablet survives a restart.
+3. **20-03 React front end.** On Vercel or Cloudflare Pages: the Themes page first (it is the most interactive), then the portfolio views, all drawing the API's Plotly JSON. Dash stays as the local console meanwhile.
+4. **20-04 Broker interface and broker choice.** Interface in `portutils`, IBKR as implementation one, one REST broker evaluated on paper. Decision recorded.
+5. **20-05 Orders from any device.** IB Gateway with IBC on an always-on VM behind a private network, or the chosen REST broker. Every existing safety gate kept.
+6. **20-06 Hosted refresh.** The 17-10 buttons in the hosted version call the Claude API (the pinned 17-05 path) or queue a job for a Claude Code session.
 
 ## Open questions for the user
 

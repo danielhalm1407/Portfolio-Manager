@@ -911,11 +911,13 @@ and how far a simple sleeve gets you.
 **Scoping doc:** `.paul/phases/20-remote-architecture/CONTEXT.md` (hosting options, state, broker trade-offs, what to verify)
 
 **Plans:**
-- [ ] 20-01: Containerise and host the analysis console (Cloud Run recommended, Render fallback), behind a login, no broker, no private data
-- [ ] 20-02: State out of the container: a database for app writes and private data; git keeps public derived data
-- [ ] 20-03: Broker interface in `portutils` (IBKR as its first implementation) and one REST broker evaluated on paper; broker decision recorded
-- [ ] 20-04: Orders from any device: IB Gateway with IBC on an always-on VM, or the chosen REST broker; every safety gate kept
-- [ ] 20-05 (optional, learning): a JS front end on Vercel over a FastAPI layer
+Target shape (user, 2026-12-18): three tiers, like a hosted client tool: Postgres, Python (FastAPI over the existing `portutils`, figures as Plotly JSON) and a React front end. Free or low-cost tiers: Neon, Cloud Run, Vercel / Cloudflare Pages.
+- [ ] 20-01: FastAPI service over `portutils` (data and Plotly figure JSON), containerised on Cloud Run behind a login
+- [ ] 20-02: Postgres (Neon or Supabase) for the ledger, syntheses, views and private book data; export back to git for public derived files
+- [ ] 20-03: React front end (Vercel or Cloudflare Pages) drawing the API's Plotly JSON; Themes page first; Dash stays local meanwhile
+- [ ] 20-04: Broker interface in `portutils` (IBKR first) and one REST broker evaluated on paper; broker decision recorded
+- [ ] 20-05: Orders from any device: IB Gateway with IBC on an always-on VM, or the chosen REST broker; every safety gate kept
+- [ ] 20-06: Hosted refresh: the 17-10 buttons call the Claude API or queue a Claude Code job
 
 ## Milestone v0.5: Strategy architecture consolidation
 
