@@ -390,7 +390,10 @@ body.persp-resizing { user-select: none; cursor: col-resize; }
 /* ---- Per-row sort & filter menu (2026-12-14). The menu is position: fixed and placed by
    perspectives.js, because the sticky row header clips anything that overflows it. ---- */
 .persp-table .persp-rowhead { padding-right: 32px; }
-.persp-view { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); }
+/* Centred with a negative margin, NOT transform: a transformed parent turns the menu's
+   position: fixed into "relative to this wrapper", which opened it ~400px below the row,
+   off screen (bug found 2026-12-18). The button is 18px tall, hence -9px. */
+.persp-view { position: absolute; right: 6px; top: 50%; margin-top: -9px; }
 .persp-view-btn { width: 20px; height: 18px; border: 1px solid transparent; border-radius: 5px; cursor: pointer; padding: 0;
     background-color: transparent; position: relative; opacity: .45; }
 .persp-view-btn::after { content: ""; position: absolute; inset: 2px 3px; background-color: var(--t-muted);
@@ -477,11 +480,12 @@ body.persp-resizing { user-select: none; cursor: col-resize; }
     -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='1' width='6' height='6' rx='1.6'/%3E%3Crect x='9' y='1' width='6' height='6' rx='1.6'/%3E%3Crect x='1' y='9' width='6' height='6' rx='1.6'/%3E%3Crect x='9' y='9' width='6' height='6' rx='1.6' fill-opacity='.35'/%3E%3C/svg%3E") center / contain no-repeat;
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='1' width='6' height='6' rx='1.6'/%3E%3Crect x='9' y='1' width='6' height='6' rx='1.6'/%3E%3Crect x='1' y='9' width='6' height='6' rx='1.6'/%3E%3C/svg%3E") center / contain no-repeat; }
 .pick-card { display: none; }
-/* Absolute with no `top`: the card sits at its place in the flow, i.e. right under the toolbar
-   however tall the toolbar wraps, and floats over the grid instead of pushing it down. */
-.pick-card-open { display: block; position: absolute; z-index: 70; margin-top: 4px; left: 330px; width: 380px;
-    max-height: 70vh; overflow: hidden; background: #fff; border: 1px solid #d5dbe3; border-radius: 10px;
-    box-shadow: 0 10px 30px rgba(15, 23, 42, .18); font-size: 12.5px; }
+/* A zero-height anchor in the page's flex column, right after the toolbar; the box inside it is
+   absolute from there. (An absolute child of a flex container with no `top` jumps to the top of
+   the container, which put the first version over the toolbar.) */
+.pick-card-open { display: block; position: relative; height: 0; flex: 0 0 0; z-index: 70; }
+.pick-box { position: absolute; top: 4px; left: 330px; width: 380px; max-height: 70vh; overflow: hidden; background: #fff;
+    border: 1px solid #d5dbe3; border-radius: 10px; box-shadow: 0 10px 30px rgba(15, 23, 42, .18); font-size: 12.5px; }
 .pick-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-bottom: 1px solid #eef0f3; }
 .pick-title { font-weight: 600; }
 .pick-body { max-height: calc(70vh - 44px); overflow: auto; padding: 6px 4px 8px; }
@@ -501,3 +505,7 @@ body.persp-resizing { user-select: none; cursor: col-resize; }
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 6.3l2 2 4-4.6' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 .pick-some { border-color: #2f6fde; background-color: #2f6fde;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 6h6' fill='none' stroke='white' stroke-width='1.9' stroke-linecap='round'/%3E%3C/svg%3E"); }
+/* The row header holding an open sort/filter menu sits above the other rows' sticky headers
+   (each is z-index 1 and later rows paint over earlier ones), so the menu is never cut off
+   where it crosses the question column (2026-12-18). */
+.persp-table .persp-rowhead:has(.persp-view.open) { z-index: 6; }

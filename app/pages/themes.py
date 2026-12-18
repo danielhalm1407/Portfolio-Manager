@@ -1472,13 +1472,15 @@ def render_picker(open_, hidden, expanded):
             rows.append(line(tnode, t["name"], 0, t["sub_themes"], str(len(t["sub_themes"]))))
             if tnode in expanded:
                 rows += [line(f"sub:{s['id']}", s["name"], 1) for s in t["sub_themes"]]
-    return [
+    # The card is a box inside a zero-height anchor (see .pick-card-open in perspectives.css), so it
+    # floats just under the toolbar over the grid.
+    return [html.Div(className="pick-box", children=[
         html.Div(className="pick-head", children=[
             html.Span(title, className="pick-title"),
             html.Button("×", id={"type": "ppickbtn", "name": "close"}, n_clicks=0, className="qp-close", title="Close"),
         ]),
         html.Div(rows, className="pick-body"),
-    ], f"pick-card pick-card-open pick-card-{kind}"
+    ])], f"pick-card pick-card-open pick-card-{kind}"
 
 
 # ---------------------------------------------------------------------------
