@@ -111,6 +111,14 @@ def main() -> None:
                     if not {"sub_theme_id", "read", "disagreement", "would_change", "consensus_moved"} <= row.keys():
                         print(f"skipped {sf.name}: missing fields")
                         continue
+                    # The consensus move is the CODE's number (question pack), never the agent's
+                    # reading: the 2026-12-15 dry run showed agents disagree on it.
+                    qpack = ROOT / "data" / "processed" / "commentary" / "packs" / args.batch / "questions" / f"{sf.stem}.md"
+                    if qpack.exists():
+                        import re
+                        m = re.search(r"consensus_moved = (\w+)", qpack.read_text(encoding="utf-8"))
+                        if m:
+                            row["consensus_moved"] = m.group(1)
                     row.update(batch=args.batch, author="model",
                                created=datetime.now(timezone.utc).isoformat(timespec="seconds"))
                     f.write(json.dumps(row, ensure_ascii=False) + "\n")
