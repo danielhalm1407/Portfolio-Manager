@@ -32,6 +32,7 @@ history has not yet produced.
 | v0.3 | Research half — themes to tilts | 9, 17-19 | 🚧 In Progress | - |
 | v0.4 | Does hedging actually work? | 11-15 | 📋 Planned | - |
 | v0.5 | Strategy architecture consolidation | 16 | 📋 Planned | - |
+| v0.6 | Any device: remotely hosted console | 20 | 📋 Planned (scoped 2026-12-18) | - |
 
 > Phase 2 was reopened on 2026-08-23 for plans 02-02/02-03 (trade rationale). v0.1 stays shipped —
 > the reopening adds reasoning on top of shipped accounting, it does not reverse it.
@@ -899,6 +900,23 @@ and how far a simple sleeve gets you.
 **Plans:**
 - [ ] 15-01: To be defined during `/paul:plan`
 
+## Milestone v0.6: Any device, remotely hosted
+
+**The goal (user, 2026-12-18):** use the engine from any device (laptop, tablet, phone), above all for analysis and decisions, and in time for sending and receiving orders. It is also deliberate practice in remote hosting with a Python back end. A second version of the app; the local console keeps working as it is.
+
+### Phase 20: Remote architecture
+
+**Goal:** a hosted, logged-in console with its state outside the container, a broker interface, and an evidence-based broker choice.
+**Depends on:** Phase 10 (the console), Phase 17 (the scoring console it hosts)
+**Scoping doc:** `.paul/phases/20-remote-architecture/CONTEXT.md` (hosting options, state, broker trade-offs, what to verify)
+
+**Plans:**
+- [ ] 20-01: Containerise and host the analysis console (Cloud Run recommended, Render fallback), behind a login, no broker, no private data
+- [ ] 20-02: State out of the container: a database for app writes and private data; git keeps public derived data
+- [ ] 20-03: Broker interface in `portutils` (IBKR as its first implementation) and one REST broker evaluated on paper; broker decision recorded
+- [ ] 20-04: Orders from any device: IB Gateway with IBC on an always-on VM, or the chosen REST broker; every safety gate kept
+- [ ] 20-05 (optional, learning): a JS front end on Vercel over a FastAPI layer
+
 ## Milestone v0.5: Strategy architecture consolidation
 
 **The problem:** three systems compute portfolio decisions and none import each other —
@@ -992,7 +1010,8 @@ Track B migrates working code and is separately gated and individually skippable
 
 ---
 *Roadmap created: 2026-08-01 — migrated from 12 pre-existing plans in `.claude/plans/`*
-*Last updated: 2026-12-14 — v0.3 research half restructured into Phases 9, 17, 18, 19; the research plans moved from `.claude/plans/` into their phase folders*
+*Last updated: 2026-12-18 — milestone v0.6 (any device, remotely hosted) scoped as Phase 20; 17-05 batch applied (34 proposed answers, 19 syntheses)*
+*Previously updated: 2026-12-14 — v0.3 research half restructured into Phases 9, 17, 18, 19; the research plans moved from `.claude/plans/` into their phase folders*
 *Previously updated: 2026-12-06 — 12-02 complete (listed IBKR options: contract fields, chain, resolve, greeks; paper put orders placed), prerequisite for 10-03/10-04*
 *Previously updated: 2026-12-05 — Phase 10 Track B re-scoped into 10-02 (console shell, live read-only state), 10-03 (forward view of rebalancing and hedging) and 10-04 (gated order control); local Dash console recommended; top-level `models/` removed in favour of `src/portutils/analysis/`*
 *Previously updated: 2026-09-26 — 13-01 COMPLETE: published as a two-section site, the
