@@ -87,7 +87,17 @@ class Job:
             self.status["heartbeat"] = jobs.now_iso()
             tmp = self.path.with_suffix(".tmp")
             tmp.write_text(json.dumps(self.status, indent=1), encoding="utf-8")
-            os.replace(tmp, self.path)
+            # Windows refuses the swap (WinError 5) while another process has the target open:
+            # the console reading it, or OneDrive syncing the repo folder. That killed the first
+            # 4-show job on 2026-12-18 after an hour of transcription. Retry briefly, and if the
+            # file stays locked skip this one write: the next heartbeat writes the same state again,
+            # so a missed status write must never fail the job itself.
+            for attempt in range(10):
+                try:
+                    os.replace(tmp, self.path)
+                    return
+                except PermissionError:
+                    time.sleep(0.2 * (attempt + 1))
 
     def step(self, name: str) -> None:
         self.status["step"] = name
