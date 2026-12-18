@@ -331,11 +331,15 @@ def _start_view():
     #      when the library has a "Personal portfolio";
     #   3. failing that, the built-in default (the hedge_sleeves template), so a fresh
     #      checkout without a personal book still opens on something drawable.
+    # Steps 1 and 2 need the book's files ON DISK, not just its library entry
+    # (user, 2026-12-13): the entry lives in config and is committed, the files are gitignored,
+    # so a checkout without them used to open on an empty, erroring personal chart.
     # ============================================================================
+    lib = _library()
     for v in data.load_views():
-        if v.name == START_VIEW_NAME and v.portfolio in _library():
+        if v.name == START_VIEW_NAME and data.portfolio_available(lib.get(v.portfolio)):
             return v
-    if START_PORTFOLIO in _library():
+    if data.portfolio_available(lib.get(START_PORTFOLIO)):
         return V.View(START_VIEW_NAME, portfolio=START_PORTFOLIO, mode="stack", group="theme")
     return V.DEFAULT_VIEW
 
@@ -358,7 +362,9 @@ def layout(popout: bool = False, state=None, **_query):
         e3 = min(pd.Timestamp(v0.range.get("end") or end), end)
     else:
         preset0 = v0.range if v0.range in PRESETS else "3M"
-        s3, e3 = preset_range(preset0, end, first)
+        # "All" opens from the view's book's first priceable day, as the button does.
+        book_first = _book_first_day(_active_portfolio(v0.portfolio, None)) if preset0 == "All" else None
+        s3, e3 = preset_range(preset0, end, book_first or first)
     days = _trading_days()
     cfg = config.THEMES
     order = T.theme_order(cfg)
@@ -644,9 +650,19 @@ def _slider_marks(days: pd.DatetimeIndex) -> dict:
     # One label per month start, "Jan 26" — readable at any window length up to a few years;
     # beyond ~3 years only every third month is labelled so the labels do not collide.
     starts = [i for i in range(len(days)) if i == 0 or days[i].month != days[i - 1].month]
-    if len(starts) > 36:
+    if len(starts) <= 36:
+        fmt = "%b %y"
+    elif len(starts) <= 96:
         starts = starts[::3]
-    return {i: {"label": f"{days[i]:%b %y}", "style": {"color": "#8b949e", "fontSize": "10px"}}
+        fmt = "%b %y"
+    else:
+        # Decades of history (the price store reaches back to 1972, 2026-12-13): every third
+        # month would still be hundreds of labels, so label year starts only, as "2009", and
+        # thin those to at most ~20 so the row stays readable.
+        starts = [i for i in starts if i == 0 or days[i].year != days[i - 1].year]
+        starts = starts[::-(-len(starts) // 20)]
+        fmt = "%Y"
+    return {i: {"label": f"{days[i]:{fmt}}", "style": {"color": "#8b949e", "fontSize": "10px"}}
             for i in starts}
 
 
@@ -665,8 +681,10 @@ def _slider_scale(_v):
                Output("chart-end", "initial_visible_month"), Output("chart-preset", "value"),
                Input("chart-preset", "value"), Input("chart-slider", "value"),
                Input("chart-start", "date"), Input("chart-end", "date"),
-               Input("data-version", "data"))
-def _sync_chart_dates(preset, slider, start, end, _v):
+               Input("data-version", "data"),
+               # The book on show, as context only: "All" starts where IT can be priced.
+               State("portfolio-name", "data"), State("cf", "data"))
+def _sync_chart_dates(preset, slider, start, end, _v, pf_name=None, cf=None):
     # ONE callback owns the chart range, so the slider, the two pickers and the range buttons
     # can each drive it without a circular chain between separate callbacks: whichever moved
     # last wins, and the other two are written to match.
@@ -681,7 +699,8 @@ def _sync_chart_dates(preset, slider, start, end, _v):
             # rather than producing an empty window.
             s, e = (s, s) if trig == "chart-start" else (e, e)
     else:
-        s, e = preset_range(preset or "3M", _STATE["data_end"], days.min())
+        first = _book_first_day(_active_portfolio(pf_name, cf)) if preset == "All" else None
+        s, e = preset_range(preset or "3M", _STATE["data_end"], first or days.min())
     i, j = _pos(days, s), _pos(days, e)
     # A range button stays lit only while it is what set the range; dragging the slider or
     # picking a date makes the window custom, so the button is cleared rather than left lying.
@@ -747,6 +766,27 @@ def _active_portfolio(name, cf):
         return PF.Portfolio(f"{p.name}*", targets=dict(cf.get("targets") or {}),
                             rebalance=cf.get("rebalance"))
     return p
+
+
+def _book_first_day(p):
+    # ============================================================================
+    # WHERE "All" STARTS FOR A BOOK (2026-12-13). The price store reaches back to 1972, and an
+    # "All" window from there valued a model book with most of its holdings not yet listed
+    # (no units, zero return) and drew the personal book flat for fifty years before its first
+    # trade. So "All" runs from the first day the book can be priced:
+    #   - a recorded book (weights file): its first recorded day;
+    #   - a model book: the day its LAST holding starts trading, so every target is priced;
+    #   - anything else (no book, a comparison view): None, i.e. the whole price history.
+    # ============================================================================
+    if p is None or p.kind == "transaction_history":
+        return None
+    recorded = _recorded(p)
+    if recorded is not None and not recorded.empty:
+        return recorded.index.min()
+    prices = _STATE["prices"]
+    firsts = [prices[t].first_valid_index() for t in p.targets if t in prices.columns]
+    firsts = [d for d in firsts if d is not None]
+    return max(firsts) if firsts else None
 
 
 _CHART_WINDOW: dict = {}

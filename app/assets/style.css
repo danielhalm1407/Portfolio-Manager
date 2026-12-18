@@ -14,6 +14,27 @@
     --neg: #f85149;
 }
 
+/* Dash 4's components (2026-12-13). Dash 4 restyled its radio items, dropdowns, date pickers and
+   sliders around these variables, with LIGHT-theme defaults: unselected radio labels came out
+   near-black navy on this dark page, so the period buttons (1M / YTD / 1Y ...) were unreadable,
+   and the date boxes white. Mapped onto the palette above. Dash 2/3 never read these variables,
+   so this block changes nothing there. ":root:root" outranks Dash's own ":root" rule whatever
+   order the stylesheets load in. */
+:root:root {
+    --Dash-Text-Primary: var(--ink);
+    --Dash-Text-Strong: var(--ink);
+    --Dash-Text-Weak: var(--muted);
+    --Dash-Text-Disabled: #4a5059;
+    --Dash-Stroke-Strong: var(--grid);
+    --Dash-Stroke-Weak: var(--line);
+    --Dash-Fill-Inverse-Strong: var(--panel);
+    --Dash-Fill-Interactive-Strong: var(--accent);
+    --Dash-Fill-Interactive-Weak: rgba(126, 184, 247, 0.08);
+    --Dash-Fill-Primary-Hover: rgba(255, 255, 255, 0.05);
+    --Dash-Fill-Primary-Active: rgba(255, 255, 255, 0.09);
+    --Dash-Fill-Disabled: #1a1d22;
+}
+
 body {
     font-family: "Segoe UI", system-ui, sans-serif;
     /* Dense by default: a trading screen, so more rows beat more air. */
