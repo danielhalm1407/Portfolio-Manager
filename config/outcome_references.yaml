@@ -7,7 +7,11 @@
 # The closes are cached by src/pipelines/fetch_reference_levels.py into
 # data/processed/theme_scores/reference_levels.csv.
 #
-# Yields and growth rates are deliberately absent: a yield target is not a price target.
+# Yields (plan 17-11, user 2026-12-18): a `kind: yield` reference turns a stated yield into an
+# expected BOND RETURN over the horizon, ~ yield x years - duration x (target - yield then), in %.
+# `duration` is the modified duration of a par bond of that tenor at today's rates (a 10-year
+# Treasury near 4% is about 8.2). ^TNX quotes the US 10-year yield in percent. Growth rates and
+# credit yields stay unconverted: no single series or duration fits them.
 #
 # Read it via portutils.utils.config (OUTCOME_REFERENCES), never by opening it directly.
 
@@ -20,3 +24,7 @@ references:
   - {match: "Nasdaq 100 level", ticker: "^NDX", name: "Nasdaq 100"}
   - {match: "Nikkei", ticker: "^N225", name: "Nikkei 225"}
   - {match: "gold", ticker: "GC=F", name: "Gold"}
+  # Yield targets -> 10y Treasury return (17-11). Listed last so equity/oil matches win first.
+  - {match: "10-year treasury yield", ticker: "^TNX", name: "US 10y yield", kind: yield, duration: 8.2}
+  - {match: "10-year yield", ticker: "^TNX", name: "US 10y yield", kind: yield, duration: 8.2}
+  - {match: "10y yield", ticker: "^TNX", name: "US 10y yield", kind: yield, duration: 8.2}

@@ -21,9 +21,19 @@ middle of a range, or the time to the end of a named year). Implied-return ancho
 
 WHAT IS NOT CONVERTED
 ---------------------
-Yields ("% 10y yield"), growth rates ("% EPS growth") and anything without a reference series in
-config/outcome_references.yaml stay as stated. A yield target is a rates view, not a price
-target; turning it into a bond return needs duration, which is a separate piece of work.
+Growth rates ("% EPS growth") and anything without a reference series in
+config/outcome_references.yaml stay as stated.
+
+YIELDS (plan 17-11, user 2026-12-18)
+------------------------------------
+A yield target is a rates view, not a price target, so it is converted differently: a reference
+with `kind: yield` turns it into the expected return on a bond of that tenor over the horizon,
+
+    return % ~= yield_then x years  -  duration x (target - yield_then)
+
+the carry earned plus the price change from the yield move (first-order, modified duration). A
+view of "10y at 3.5% by end-2027" said at 4.2% is a +9.6% total over ~1y (4.2 carry + 8.2 x 0.7).
+Without a horizon in the unit ("near term", "long term") one year is assumed and marked.
 """
 
 from __future__ import annotations
@@ -100,6 +110,22 @@ def convert(outcome: dict, ref: dict, then: tuple[str, float], now: tuple[str, f
     out = {"name": ref.get("name", ref.get("ticker")), "ticker": ref["ticker"],
            "date_then": then[0], "level_then": then[1], "date_now": now[0], "level_now": now[1],
            "years": years, "at_call": {}, "now": {}, "at_call_pa": {}, "now_pa": {}}
+    if ref.get("kind") == "yield":
+        # A yield view: bond return from carry plus duration x yield move (module doc, YIELDS).
+        # No horizon in the unit means one year, flagged so the text can say so.
+        out["kind"] = "yield"
+        out["assumed_1y"] = years is None
+        out["years"] = years = years or 1.0
+        dur = float(ref.get("duration", 8.0))
+        for k in ("low", "mid", "high"):
+            v = outcome.get(k)
+            if v is None:
+                continue
+            out["at_call"][k] = bond_return(then[1], v, years, dur)
+            out["now"][k] = bond_return(now[1], v, years, dur)
+            out["at_call_pa"][k] = out["at_call"][k] / years
+            out["now_pa"][k] = out["now"][k] / years
+        return out
     for k in ("low", "mid", "high"):
         v = outcome.get(k)
         if v is None:
@@ -109,6 +135,17 @@ def convert(outcome: dict, ref: dict, then: tuple[str, float], now: tuple[str, f
         out["at_call_pa"][k] = _per_year(out["at_call"][k], years)
         out["now_pa"][k] = _per_year(out["now"][k], years)
     return out
+
+
+def bond_return(yield_from: float, yield_target: float, years: float, duration: float) -> float:
+    # ============================================================================
+    # EXPECTED TOTAL RETURN (%) ON A BOND whose yield moves from `yield_from` to
+    # `yield_target` (both in %) over `years`: the carry (yield x years) plus the
+    # first-order price change (-duration x move). Simple, not compounded: over a
+    # one-to-two-year horizon the convexity and roll-down terms are small next to
+    # the uncertainty in the view itself.
+    # ============================================================================
+    return yield_from * years - duration * (yield_target - yield_from)
 
 
 def enrich(rows, references: list[dict], levels: dict[str, list[tuple[str, float]]]):
@@ -144,6 +181,12 @@ def implied_text(implied: dict) -> str:
     k = "mid" if "mid" in implied["now"] else next(iter(implied["now"]), None)
     if k is None:
         return ""
+    if implied.get("kind") == "yield":
+        # A yield view reads as a bond return: "US 10y yield 4.20% at call, 4.15% now: bond
+        # return +9.4% (+9.8%) over 1y (assumed)".
+        span = f"{round(implied['years'], 1):g}y" + (" (assumed)" if implied.get("assumed_1y") else "")
+        return (f"{implied['name']} {implied['level_then']:.2f}% at call, {implied['level_now']:.2f}% now: "
+                f"bond return {pct(implied['now'][k])} ({pct(implied['at_call'][k])}) over {span}")
     text = (f"{implied['name']} {n(implied['level_then'])} at call, {n(implied['level_now'])} now: "
             f"{pct(implied['now'][k])} ({pct(implied['at_call'][k])}) to target")
     if implied["now_pa"].get(k) is not None:
@@ -167,7 +210,10 @@ def case_value(outcome: dict, bound: str) -> tuple[float | None, str, str]:
 
         def pct(x):
             return f"{x:+.0f}%" if abs(x) >= 10 else f"{x:+.1f}%"
-        return now, f"{pct(now)} ({pct(then)})", f"% to {imp['name']} target, from today (from the call)"
+        # A yield view's number is a bond return (17-11); keep the "% to" prefix so the page's
+        # return formatting (it keys on units starting "% to") treats it like other targets.
+        what = f"% to {imp['name']} target" + (", as 10y bond return" if imp.get("kind") == "yield" else "")
+        return now, f"{pct(now)} ({pct(then)})", f"{what}, from today (from the call)"
     v = o.get(bound)
     if v is None:
         return None, "", o.get("unit", "")
