@@ -515,3 +515,18 @@ body.persp-resizing { user-select: none; cursor: col-resize; }
 .persp-grip-panel { position: sticky; top: -16px; float: left; width: 7px; height: calc(100vh - var(--nav-h));
     margin: -16px 0 0 -16px; cursor: ew-resize; touch-action: none; z-index: 3; }
 .persp-grip-panel:hover, .persp-grip-panel.dragging { background: rgba(126, 184, 247, .45); }
+/* ---- Editable, versioned summary (plan 17-11). Sits on the navy sidebar. ---- */
+.qp-summary-edit { width: 100%; min-height: 120px; box-sizing: border-box; resize: vertical; font: inherit; line-height: 1.45;
+    background: rgba(255, 255, 255, .04); color: inherit; border: 1px solid var(--n-line); border-radius: 6px; padding: 8px; }
+.qp-summary-edit:focus { outline: none; border-color: #7eb8f7; }
+.qp-save-icon { width: 24px; height: 24px; border: 1px solid var(--n-line); border-radius: 6px; background: transparent; cursor: pointer;
+    position: relative; }
+.qp-save-icon::after { content: ""; position: absolute; inset: 4px; background-color: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M5 3h11l3 3v15H5z'/%3E%3Cpath d='M8 3v6h8V3'/%3E%3Crect x='8' y='13' width='8' height='6'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M5 3h11l3 3v15H5z'/%3E%3Cpath d='M8 3v6h8V3'/%3E%3Crect x='8' y='13' width='8' height='6'/%3E%3C/svg%3E") center / contain no-repeat; }
+.qp-save-icon:hover { border-color: #7eb8f7; color: #7eb8f7; }
+.qp-sum-ask { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.qp-sum-versions { margin-top: 10px; }
+.qp-sum-versions > summary { cursor: pointer; color: #7eb8f7; font-size: 12px; }
+.qp-sum-version { border-top: 1px solid var(--n-line); padding: 8px 0; font-size: 12px; }
+.qp-sum-version-text { white-space: pre-wrap; margin-top: 4px; opacity: .9; }

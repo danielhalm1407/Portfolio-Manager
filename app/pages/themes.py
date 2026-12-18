@@ -247,6 +247,8 @@ def layout():
         dcc.Store(id="persp-hidden", data={"cols": [], "subs": []}, storage_type="session"),
         dcc.Store(id="persp-pick-open", data=None),     # "cols" | "qs" | None: which card is open
         dcc.Store(id="persp-pick-exp", data=[]),        # tree nodes expanded inside the cards
+        # Summary saving (plan 17-11): {row, ask, msg, v}; written only by save_summary().
+        dcc.Store(id="persp-sum-state", data=None),
         # Toolbar: the grid's own first row, like an interview tracker's view bar.
         html.Div(className="persp-toolbar", children=[
             html.Div(className="tb-left", children=[
@@ -1052,7 +1054,93 @@ def _return_chart(answers, a):
             html.Div(lines, className="qp-imp-list")]
 
 
-def _summary_tab(cells, row_id, answers, focus=None):
+def _current_summary(row_id: str, computed: str) -> tuple[str, str, str]:
+    """(text, name, kind) shown as the question's summary: newest saved or model version, else computed."""
+    live = [v for v in data.summary_versions(row_id) if not v["replaced"]]
+    if live:
+        return live[0]["text"], live[0]["name"], live[0]["kind"]
+    return computed, "", "computed"
+
+
+def _summary_box(row_id: str, computed: str, sum_state):
+    # ============================================================================
+    # THE SUMMARY BOX (plan 17-11): editable text, a save icon top right, and "See
+    # previous summaries" bottom left. Shows the newest version: a saved user
+    # summary, else the newest model synthesis, else the summary computed from the
+    # scores. Saving goes through save_summary(); when the shown text is a saved
+    # user version and was changed, it asks "Save as new" or "Save and replace".
+    # ============================================================================
+    text, name, kind = _current_summary(row_id, computed)
+    st = sum_state or {}
+    asking = st.get("ask") and st.get("row") == row_id
+    label = {"user": name, "model": name, "computed": "Computed from the scores"}[kind]
+    versions = data.summary_versions(row_id)
+    return html.Div(className="qp-box qp-summary-box", children=[
+        html.Div(className="qp-box-head", children=[
+            html.Span(["Summary", html.Span(f" · {label}", className="qp-muted qp-small")], className="qp-box-title"),
+            html.Button("", id={"type": "psumv", "op": "save"}, n_clicks=0, className="qp-save-icon",
+                        title="Save this summary"),
+        ]),
+        # Editable in place: add your own comment or nuance, then press the save icon.
+        dcc.Textarea(id={"type": "psumtext", "row": row_id}, value=text, className="qp-summary-edit"),
+        html.Div(className="qp-sum-ask", style={} if asking else {"display": "none"}, children=[
+            html.Span(f"You changed {name}."),
+            html.Button("Save as new", id={"type": "psumv", "op": "new"}, n_clicks=0, className="qp-btn"),
+            html.Button("Save and replace", id={"type": "psumv", "op": "replace"}, n_clicks=0,
+                        className="qp-btn qp-btn-primary"),
+        ]),
+        html.Div(st.get("msg", "") if st.get("row") == row_id and not asking else "", className="qp-muted qp-small"),
+        # Every earlier version, model and user, newest first; replaced texts are marked, never lost.
+        html.Details(className="qp-sum-versions", children=[
+            html.Summary(f"See previous summaries ({len(versions)})"),
+            *([html.Div(className="qp-sum-version", children=[
+                html.Div([html.B(v["name"]), html.Span(f" · {v['author']} · {v['created'][:16].replace('T', ' ')}"
+                                                       + (" · replaced" if v["replaced"] else ""), className="qp-muted")]),
+                html.Div(v["text"], className="qp-sum-version-text"),
+            ]) for v in versions] or [html.Div("No saved or model summaries yet.", className="qp-muted")]),
+        ]),
+    ])
+
+
+@dash.callback(
+    Output("persp-sum-state", "data"),
+    Input({"type": "psumv", "op": ALL}, "n_clicks"),
+    State({"type": "psumtext", "row": ALL}, "value"),
+    State({"type": "psumtext", "row": ALL}, "id"),
+    State("persp-sum-state", "data"),
+    prevent_initial_call=True,
+)
+def save_summary(_clicks, texts, ids, st):
+    # ============================================================================
+    # THE ONE WRITER OF persp-sum-state ({row, ask, msg, v}): the save icon and the
+    # two answers to its question. Writes append to summary_versions.jsonl; a bump
+    # of `v` redraws the panel (render_panel lists this store as an input).
+    # ============================================================================
+    if not _real_click() or not ids:
+        return no_update
+    op = ctx.triggered_id["op"]
+    row_id, text = ids[0]["row"], (texts[0] or "").strip()
+    st = dict(st or {})
+    v = (st.get("v") or 0) + 1
+    _, _, _, subs_of = _taxonomy()
+    cur_text, cur_name, kind = _current_summary(row_id, "")
+    if op == "save":
+        if text == (cur_text or "").strip():
+            return {"row": row_id, "ask": False, "msg": "No changes to save.", "v": v}
+        if kind == "user":
+            # A saved version was edited: ask before deciding to overwrite it.
+            return {"row": row_id, "ask": True, "msg": "", "v": v, "pending": text}
+        name = data.save_summary_version(row_id, text)
+        return {"row": row_id, "ask": False, "msg": f"Saved as {name}.", "v": v}
+    pending = st.get("pending") or text
+    if op == "replace":
+        name = data.save_summary_version(row_id, pending, replace=cur_name)
+        return {"row": row_id, "ask": False, "msg": f"Replaced {name}; the old text is under previous summaries.", "v": v}
+    name = data.save_summary_version(row_id, pending)
+    return {"row": row_id, "ask": False, "msg": f"Saved as {name}.", "v": v}
+
+
+def _summary_tab(cells, row_id, answers, focus=None, sum_state=None):
     # ============================================================================
     # THE QUESTION'S SUMMARY: confidence, approvals, a computed summary, the score
     # distribution, stated numbers, and the quote bank (one best quote per answer).
@@ -1119,11 +1207,7 @@ def _summary_tab(cells, row_id, answers, focus=None):
                 html.Span(f"{approved}/{len(answers)} approved", className="qp-muted"),
             ]),
         ]),
-        html.Div(className="qp-box", children=[
-            html.Div("Summary", className="qp-box-title"),
-            html.P(summary, className="qp-summary-text"),
-            html.Div("Computed from the scores; not model-written.", className="qp-muted qp-small"),
-        ]),
+        _summary_box(row_id, summary, sum_state),
         html.Div(className="qp-box", children=[
             html.Div("Distribution of scores", className="qp-box-title"), stats_grid,
             _score_chart(answers),
@@ -1252,8 +1336,10 @@ def _who_tab(cells, selected, answers, edit):
     Input("persp-selected", "data"),
     Input("persp-edit", "data"),
     Input("persp-version", "data"),
+    # A saved summary version (plan 17-11) redraws the panel.
+    Input("persp-sum-state", "data"),
 )
-def render_panel(selected, edit, _version):
+def render_panel(selected, edit, _version, sum_state=None):
     if not selected:
         return [], "persp-panel"
     cells = latest_scores(data.load_theme_scores())
@@ -1265,7 +1351,7 @@ def render_panel(selected, edit, _version):
     ])
     if not answers:
         return [head, html.Div("No answers to this question yet.", className="qp-muted")], "persp-panel persp-panel-open"
-    body = (_summary_tab(cells, selected["row"], answers, selected.get("focus")) if selected.get("tab") == "summary"
+    body = (_summary_tab(cells, selected["row"], answers, selected.get("focus"), sum_state) if selected.get("tab") == "summary"
             else _who_tab(cells, selected, answers, edit))
     return [head, _tabs(selected, answers, cells), *body], "persp-panel persp-panel-open"
 

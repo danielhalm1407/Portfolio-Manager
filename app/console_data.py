@@ -835,3 +835,70 @@ def check_podcast_sources(force: bool = False) -> list[dict]:
         results = list(pool.map(check_sources.check_source, list(config.PODCAST_SOURCES)))
     _source_cache.update(at=time.time(), results=results)
     return results
+
+
+# ---------------------------------------------------------------------------
+# Question summaries: model syntheses and the user's saved versions (plan 17-11).
+# ---------------------------------------------------------------------------
+
+SYNTHESES = ROOT / "data" / "processed" / "theme_scores" / "syntheses.jsonl"
+# The user's summary versions, append-only like the ledger: a "replace" appends a row with the same
+# name and replaces=<name>, so the replaced text stays in the file as history. No transcript text
+# (the user's own words and the model's), so it is tracked in git like the syntheses.
+SUMMARY_VERSIONS = ROOT / "data" / "processed" / "theme_scores" / "summary_versions.jsonl"
+
+
+def _read_jsonl(path: Path) -> list[dict]:
+    if not path.exists():
+        return []
+    out = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            try:
+                out.append(json.loads(line))
+            except json.JSONDecodeError:
+                continue
+    return out
+
+
+def synthesis_text(row: dict) -> str:
+    """One model synthesis as plain text: the read, the split, what would change it."""
+    parts = [row.get("read", ""), row.get("disagreement", ""), row.get("would_change", "")]
+    return "\n\n".join(p.strip() for p in parts if p and p.strip())
+
+
+def summary_versions(row_id: str) -> list[dict]:
+    # ============================================================================
+    # EVERY VERSION OF ONE QUESTION'S SUMMARY, newest first, as
+    # {name, text, author, created, kind: "user" | "model", replaced: bool}.
+    # Model syntheses (syntheses.jsonl) appear as "AI synthesis · <batch>"; user
+    # versions keep their "Summary N" name. A user name saved again with "replace"
+    # shows its newest text as current and the older rows as replaced.
+    # ============================================================================
+    rows = []
+    for s in _read_jsonl(SYNTHESES):
+        if s.get("sub_theme_id") == row_id:
+            rows.append({"name": f"AI synthesis · {s.get('batch', '')}", "text": synthesis_text(s),
+                         "author": "model", "created": s.get("created", ""), "kind": "model", "replaced": False})
+    user = [v for v in _read_jsonl(SUMMARY_VERSIONS) if v.get("row") == row_id]
+    newest = {}
+    for v in user:
+        newest[v["name"]] = v["created"]
+    for v in user:
+        rows.append({"name": v["name"], "text": v.get("text", ""), "author": v.get("author", "user"),
+                     "created": v.get("created", ""), "kind": "user",
+                     "replaced": v["created"] != newest[v["name"]]})
+    return sorted(rows, key=lambda r: r["created"], reverse=True)
+
+
+def save_summary_version(row_id: str, text: str, replace: str | None = None) -> str:
+    """Append one user summary version; returns its name ("Summary N", or `replace` when replacing)."""
+    from datetime import timezone
+    names = {v["name"] for v in _read_jsonl(SUMMARY_VERSIONS) if v.get("row") == row_id}
+    name = replace or f"Summary {len(names) + 1}"
+    row = {"row": row_id, "name": name, "text": text, "author": "user",
+           "created": datetime.now(timezone.utc).isoformat(timespec="seconds"), "replaces": replace or ""}
+    SUMMARY_VERSIONS.parent.mkdir(parents=True, exist_ok=True)
+    with SUMMARY_VERSIONS.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    return name
