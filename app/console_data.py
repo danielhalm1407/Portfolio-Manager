@@ -739,3 +739,99 @@ def append_score_row(row) -> None:
 def commentator_info(name: str) -> dict:
     """{role, company} for a commentator from config/commentators.yaml, or {} if unknown."""
     return config.COMMENTATORS.get(name, {}) or {}
+
+
+# ---------------------------------------------------------------------------
+# Scoring jobs and podcast sources (PAUL plan 17-10): the Add calls page and the refresh buttons.
+# The work runs in src/pipelines/regenerate_job.py as its own process; these helpers only write
+# its spec, start it, and read its status file.
+# ---------------------------------------------------------------------------
+
+JOBS_DIR = ROOT / "data" / "processed" / "jobs"
+_PIPELINES = ROOT / "src" / "pipelines"
+# Feed checks take a few seconds per show, so the Add calls page reuses one for this long.
+_SOURCE_CHECK_TTL = 600
+_source_cache: dict = {"at": 0.0, "results": None}
+
+
+def claude_available() -> bool:
+    """True where Claude Code is installed (the laptop); False on Render, where scoring is disabled."""
+    import shutil
+    return shutil.which("claude") is not None
+
+
+def latest_job_status() -> dict | None:
+    """The newest job's status dict (data/processed/jobs/job-*.json), or None if no job has run."""
+    if not JOBS_DIR.exists():
+        return None
+    # Newest by modification time, not by name: a hand-run job with a custom id (job-test-…) would
+    # otherwise sort after every dated id. A live job rewrites its file every few seconds, so it
+    # is always the newest while it runs.
+    files = sorted((p for p in JOBS_DIR.glob("job-*.json") if not p.name.endswith(".spec.json")),
+                   key=lambda p: p.stat().st_mtime)
+    for path in reversed(files):
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError):
+            # A status file is replaced atomically, so this is a half-deleted or foreign file; skip it.
+            continue
+    return None
+
+
+def start_scoring_job(spec) -> tuple[bool, str]:
+    # ============================================================================
+    # START ONE JOB as a detached background process. Returns (started, message).
+    # Refuses while another job is live (portutils.research.jobs.is_live), so two
+    # jobs never append to the ledger at once. Detached on Windows (new process
+    # group, no console window) so a page reload or a console restart does not
+    # kill a scoring run halfway; its output goes to <job id>.log beside the status.
+    # ============================================================================
+    import subprocess
+    import sys
+    from portutils.research import jobs
+    if jobs.is_live(latest_job_status()):
+        return False, "A job is already running; wait for it to finish."
+    if spec.kind == "regenerate" and not claude_available():
+        return False, "Claude Code is not installed here, so scoring is off."
+    JOBS_DIR.mkdir(parents=True, exist_ok=True)
+    spec_path = JOBS_DIR / f"{spec.job_id}.spec.json"
+    spec_path.write_text(spec.to_json(), encoding="utf-8")
+    flags = 0
+    if sys.platform == "win32":
+        flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
+    log = (JOBS_DIR / f"{spec.job_id}.log").open("w", encoding="utf-8")
+    subprocess.Popen([sys.executable, str(_PIPELINES / "regenerate_job.py"), "--spec", str(spec_path)],
+                     cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, creationflags=flags,
+                     close_fds=True)
+    return True, f"Started: {spec.label or spec.job_id}"
+
+
+def podcast_sources() -> list[dict]:
+    """Every podcast in config/sources.yaml as {key, name, on_disk_latest}: fast, no network."""
+    out = []
+    for key, cfg in config.PODCAST_SOURCES.items():
+        folder = RAW_COMMENTARY / "podcasts" / key
+        names = sorted(p.name[:10] for p in folder.glob("*.md")) if folder.exists() else []
+        out.append({"key": key, "name": cfg.get("name", key), "on_disk_latest": names[-1] if names else ""})
+    return out
+
+
+def check_podcast_sources(force: bool = False) -> list[dict]:
+    # ============================================================================
+    # FEED CHECK for the Add calls page: src/pipelines/check_sources.check_source
+    # for every source, in parallel threads (each is mostly network wait). Cached
+    # for _SOURCE_CHECK_TTL seconds so reopening the page is instant; `force`
+    # re-checks. Read-only: nothing is written to data/raw.
+    # ============================================================================
+    import sys
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+    if not force and _source_cache["results"] is not None and time.time() - _source_cache["at"] < _SOURCE_CHECK_TTL:
+        return _source_cache["results"]
+    if str(_PIPELINES) not in sys.path:
+        sys.path.insert(0, str(_PIPELINES))
+    import check_sources
+    with ThreadPoolExecutor(8) as pool:
+        results = list(pool.map(check_sources.check_source, list(config.PODCAST_SOURCES)))
+    _source_cache.update(at=time.time(), results=results)
+    return results

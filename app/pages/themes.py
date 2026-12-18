@@ -49,9 +49,14 @@ from components.transcript import question_before, render_transcript  # noqa: E4
 from portutils.research.imputation import anchors, impute, kde  # noqa: E402
 from portutils.research.targets import case_value, implied_text  # noqa: E402
 from portutils.research.scores import is_approved, latest_scores, score_colour, theme_rollup  # noqa: E402
+from portutils.research import jobs  # noqa: E402
+from components.job_chip import job_chip, register_job_chip  # noqa: E402
 import plotly.graph_objects as go  # noqa: E402
 
 dash.register_page(__name__, path="/themes", name="Themes", title="Theme perspectives")
+# The toolbar's scoring-job chip polls under the "persp" prefix; its done store redraws the grid
+# when a refresh or an Add calls job lands (components/job_chip.py, plan 17-10).
+register_job_chip("persp")
 
 # Short labels for the column headers, keyed by the document's show name.
 _SOURCE_SHORT = {
@@ -236,6 +241,12 @@ def layout():
         dcc.Store(id="persp-version", data=0),
         dcc.Store(id="persp-density", data="comfortable"),
         dcc.Store(id="persp-source-req", data=None),   # written by assets/perspectives.js
+        # ---- Column and question pickers (plan 17-10, as in Junior.ai). HIDDEN items are stored,
+        # not shown ones, so a call or question added later appears by default. Session storage:
+        # the choice survives moving between pages, not closing the browser.
+        dcc.Store(id="persp-hidden", data={"cols": [], "subs": []}, storage_type="session"),
+        dcc.Store(id="persp-pick-open", data=None),     # "cols" | "qs" | None: which card is open
+        dcc.Store(id="persp-pick-exp", data=[]),        # tree nodes expanded inside the cards
         # Toolbar: the grid's own first row, like an interview tracker's view bar.
         html.Div(className="persp-toolbar", children=[
             html.Div(className="tb-left", children=[
@@ -246,12 +257,24 @@ def layout():
                 html.Button("Expand all", id={"type": "ptool", "name": "expand"}, n_clicks=0, className="tb-btn"),
                 html.Button("Collapse all", id={"type": "ptool", "name": "collapse"}, n_clicks=0, className="tb-btn"),
                 html.Button("Density", id={"type": "ptool", "name": "density"}, n_clicks=0, className="tb-btn tb-density"),
+                # The pickers: a three-rounded-squares icon, then the word (plan 17-10).
+                html.Button([html.Span(className="tb-pick-icon"), "Columns"], id={"type": "ppickbtn", "name": "cols"},
+                            n_clicks=0, className="tb-btn tb-pick", title="Choose which podcasts, calls and speakers to show"),
+                html.Button([html.Span(className="tb-pick-icon"), "Questions"], id={"type": "ppickbtn", "name": "qs"},
+                            n_clicks=0, className="tb-btn tb-pick", title="Choose which themes and questions to show"),
+                html.Div(id="persp-pick-chip", className="tb-filter"),
                 html.Div(id="persp-filter-banner", className="tb-filter"),
             ]),
+            # "+ Add calls" and the scoring-job chip, shared with the Calls toolbar; beside them,
+            # what the last refresh click did ("Started: …" or why it did not start).
+            html.Span(id="persp-refresh-note", className="tb-stats persp-refresh-note"),
+            job_chip("persp"),
             html.Div(className="persp-legend", children=[
                 html.Span("−100"), html.Div(className="persp-legend-bar"), html.Span("+100"),
             ]),
         ]),
+        # The picker card: one at a time, drawn by render_picker under the toolbar.
+        html.Div(id="persp-pick-card", className="pick-card"),
         html.Div(id="persp-table-wrap", className="persp-table-wrap"),
         html.Div(id="persp-panel", className="persp-panel"),
         html.Div(id="persp-drawer-box", className="src-drawer"),
@@ -498,13 +521,17 @@ def open_source(source_req, _clicks, _btns, selected):
     Output("persp-table-wrap", "className"),
     Output("persp-stats", "children"),
     Output("persp-filter-banner", "children"),
+    Output("persp-pick-chip", "children"),
     Input("persp-expanded", "data"),
     Input("persp-filter", "data"),
     Input("persp-selected", "data"),
     Input("persp-version", "data"),
     Input("persp-density", "data"),
+    Input("persp-hidden", "data"),
+    # A finished scoring job (Add calls or a refresh) redraws the grid with its new rows.
+    Input("persp-job-done", "data"),
 )
-def render_table(expanded, filter_row, selected, _version, density):
+def render_table(expanded, filter_row, selected, _version, density, hidden, _job_done):
     # ============================================================================
     # THE GRID. Column groups: the question, the Summary block (Overall, Bear, Base,
     # Bull), then one column per commentator-call. With a filter set, only the
@@ -514,9 +541,33 @@ def render_table(expanded, filter_row, selected, _version, density):
     cells = latest_scores(data.load_theme_scores())
     themes, sub_name, _, subs_of = _taxonomy()
     theme_name = {t["id"]: t["name"] for t in themes}
-    all_cols = _columns(cells)
-    columns = all_cols
     view = _as_view(filter_row)
+    # The columns and questions left visible by the row's sort / filter and the two pickers; the
+    # refresh buttons use the same helper, so they act on exactly what is drawn (plan 17-10).
+    all_cols, columns, ecells = _view_columns(cells, view, hidden)
+    shown_subs = _shown_subs(hidden)
+    sel_key = selected.get("key") if selected else None
+    sel_row = selected.get("row") if selected else None
+    return _draw_table(cells, ecells, themes, sub_name, subs_of, theme_name, view, expanded, all_cols,
+                       columns, shown_subs, sel_key, sel_row, density, hidden)
+
+
+def _shown_subs(hidden) -> list[str]:
+    """Sub-theme ids the Questions picker leaves visible, in taxonomy order."""
+    gone = set((hidden or {}).get("subs") or [])
+    return [s["id"] for t in data.research_themes() for s in t["sub_themes"] if s["id"] not in gone]
+
+
+def _view_columns(cells: dict, view, hidden):
+    # ============================================================================
+    # WHICH COMMENTATOR COLUMNS ARE DRAWN: (all columns, shown columns, ecells).
+    # First the Columns picker drops hidden columns (plan 17-10); then the active
+    # row's filter narrows and its sort orders what is left (2026-12-14).
+    # ============================================================================
+    _, _, _, subs_of = _taxonomy()
+    all_cols = _columns(cells)
+    gone = set((hidden or {}).get("cols") or [])
+    columns = [c for c in all_cols if c["key"] not in gone]
     # Display copies with level targets converted, for the Bear / Base / Bull rows only:
     # a KOSPI 10,000 floor shows as "+97% (+97%)", its return from today (from the call).
     ecells = {r.cell_key: r for r in data.with_implied_returns(list(cells.values()))}
@@ -553,8 +604,29 @@ def render_table(expanded, filter_row, selected, _version, density):
                        + [c for c in columns if row_value(c, vr, vc) is None])
         elif srt in ("date_desc", "date_asc"):
             columns = sorted(columns, key=lambda c: (c["date"], c["source"], c["commentator"]), reverse=srt == "date_desc")
-    sel_key = selected.get("key") if selected else None
-    sel_row = selected.get("row") if selected else None
+    return all_cols, columns, ecells
+
+
+def _refresh_btn(scope: str, **ids):
+    # ============================================================================
+    # THE REFRESH BUTTON (plan 17-10): a small white rounded square with a two-arrow
+    # refresh icon (CSS mask, assets/perspectives.css). Shown on hover, like the
+    # row filter button. Its id carries the scope; refresh() turns that into a job.
+    # ============================================================================
+    titles = {"row": "Re-score this question for every column shown",
+              "theme": "Re-score this theme's questions for every column shown",
+              "col": "Re-score this speaker on every question shown",
+              "cell": "Re-score this answer",
+              "tcell": "Re-score this speaker on this theme's questions"}
+    return html.Button("", id={"type": "prefresh", "scope": scope, **ids}, n_clicks=0,
+                       className=f"persp-refresh persp-refresh-{scope}", title=titles.get(scope, "Re-score"))
+
+
+def _draw_table(cells, ecells, themes, sub_name, subs_of, theme_name, view, expanded, all_cols, columns,
+                shown_subs, sel_key, sel_row, density, hidden):
+    # The grid itself, drawn from the stores' values (render_table resolves them first).
+    shown = set(shown_subs)
+    can_refresh = data.claude_available()
 
     group = html.Tr(className="persp-group-row", children=[
         html.Th("", className="persp-corner persp-group"),
@@ -567,6 +639,8 @@ def render_table(expanded, filter_row, selected, _version, density):
                          html.Div(c["commentator"], className="persp-who"),
                          html.Div(c["house"], className="persp-house"),
                          html.Div(f"{c['source']} · {_short_date(c['date'])}", className="persp-when"),
+                         # Refresh this speaker in this call on every question shown (plan 17-10).
+                         _refresh_btn("col", key=c["key"]) if can_refresh else None,
                      ]) for c in columns])
 
     def summary_cells(row_id):
@@ -633,6 +707,8 @@ def render_table(expanded, filter_row, selected, _version, density):
 
     def score_cell(col, sub_ids, is_theme):
         if is_theme:
+            # A theme row's chip is the mean over the sub-themes the Questions picker shows.
+            sub_ids = [s for s in sub_ids if s in shown] or sub_ids
             val, row = theme_rollup(cells, col["key"], sub_ids), None
         else:
             row = cells.get(f"{col['key']}|{sub_ids[0]}")
@@ -651,6 +727,9 @@ def render_table(expanded, filter_row, selected, _version, density):
             marks.append(html.Span("⚑", className="persp-flag-mark"))
         if row is not None and not is_approved(row):
             marks.append(html.Span("●", className="persp-unapproved-mark", title="Not yet approved"))
+        # Refresh this answer (sub-theme cell) or this speaker on the theme (theme-row cell).
+        if can_refresh:
+            marks.append(_refresh_btn("tcell" if is_theme else "cell", key=key))
         return html.Td(className="persp-cell", children=[
             _chip(val, ("persp-rollup" if is_theme else "") + (" persp-chip-selected" if selected_here else ""),
                   id={"type": "pcell", "key": key}, n_clicks=0, **attrs),
@@ -681,6 +760,9 @@ def render_table(expanded, filter_row, selected, _version, density):
     body = []
     for t in themes:
         tid, sub_ids = t["id"], subs_of[t["id"]]
+        # The Questions picker: a theme with every sub-theme hidden is not drawn at all.
+        if not any(s in shown for s in sub_ids):
+            continue
         open_ = tid in expanded
         body.append(html.Tr(className="persp-theme-row" + (" persp-row-selected" if sel_row == tid else ""), children=[
             html.Th(className="persp-rowhead persp-theme", children=[
@@ -688,12 +770,16 @@ def render_table(expanded, filter_row, selected, _version, density):
                             className="persp-toggle"),
                 html.Span(t["name"], className="persp-label"),
                 html.Span(str(len(_answers(cells, tid))), className="persp-count", title="Answers"),
+                # Refresh the theme's shown questions for every column shown (plan 17-10).
+                _refresh_btn("theme", row=tid) if can_refresh else None,
                 filter_button(tid),
             ]),
             *summary_cells(tid),
         ] + [score_cell(c, sub_ids, True) for c in columns]))
         if open_:
             for s in t["sub_themes"]:
+                if s["id"] not in shown:
+                    continue
                 cases_open = f"cases:{s['id']}" in expanded
                 n_stated = sum(1 for r in _answers(cells, s["id"]) if r.outcome)
                 body.append(html.Tr(className="persp-sub-row" + (" persp-row-selected" if sel_row == s["id"] else ""), children=[
@@ -704,6 +790,8 @@ def render_table(expanded, filter_row, selected, _version, density):
                         html.Span(s["name"], className="persp-label"),
                         html.Span(f"# {n_stated}", className="persp-num-badge", title="Experts who stated a number")
                         if n_stated else None,
+                        # Refresh this question for every column shown (plan 17-10).
+                        _refresh_btn("row", row=s["id"]) if can_refresh else None,
                         filter_button(s["id"]),
                     ]),
                     *summary_cells(s["id"]),
@@ -732,7 +820,17 @@ def render_table(expanded, filter_row, selected, _version, density):
         html.Span(banner_text),
         html.Button("×", id={"type": "ptool", "name": "clear-filter"}, n_clicks=0, className="tb-chip-x"),
     ])
-    return table, f"persp-table-wrap density-{density}", stats, banner
+    # The pickers' chip: how much is shown, with × to show everything again (plan 17-10).
+    hidden = hidden or {}
+    n_subs = sum(len(v) for v in subs_of.values())
+    hid_cols = len([c for c in all_cols if c["key"] in set(hidden.get("cols") or [])])
+    picked = hid_cols or len(shown) < n_subs
+    pick_chip = html.Div(className="tb-chip", style={} if picked else {"display": "none"}, children=[
+        html.Span(f"{len(all_cols) - hid_cols}/{len(all_cols)} columns · {len(shown)}/{n_subs} questions"),
+        html.Button("×", id={"type": "ppickbtn", "name": "clear"}, n_clicks=0, className="tb-chip-x",
+                    title="Show every column and question"),
+    ])
+    return table, f"persp-table-wrap density-{density}", stats, banner, pick_chip
 
 
 def _tabs(selected, answers, cells):
@@ -1136,6 +1234,11 @@ def _who_tab(cells, selected, answers, edit):
         html.Div(className="qp-editbar", style={} if editing else {"display": "none"}, children=[
             html.Span("Tick the sources to keep, or open a source (eye) and add passages from the call."),
             html.Div([html.Button("Cancel", id={"type": "pbtn", "name": "cancel"}, n_clicks=0, className="qp-btn"),
+                      # Plan 17-10: re-score this answer from only the ticked passages (a job;
+                      # the toolbar chip shows its progress). Only where Claude Code is installed.
+                      html.Button("↻ Re-score from these", id={"type": "pbtn", "name": "rescore"}, n_clicks=0,
+                                  className="qp-btn", title="Re-score this answer using only the ticked sources")
+                      if data.claude_available() else None,
                       html.Button("Save sources", id={"type": "pbtn", "name": "save"}, n_clicks=0,
                                   className="qp-btn qp-btn-primary")]),
         ]),
@@ -1201,3 +1304,256 @@ def render_drawer(drawer, edit):
                                    edit_pids=(edit.get("pids") if editing else None), focus=who),
                  className="src-body"),
     ], "src-drawer src-drawer-open"
+
+
+# ---------------------------------------------------------------------------
+# Column and question pickers (plan 17-10, as in Junior.ai)
+# ---------------------------------------------------------------------------
+# Two trees of tick boxes. Columns: podcast ▸ call ▸ speaker. Questions: theme ▸ sub-theme.
+# Each node's tick shows three states (skill tick-box-select-all): ticked when every leaf under it
+# is shown, empty when none is, a dash when some are. Clicking a node shows all its leaves, or
+# hides them all when they were all shown. A select-all row sits on top of each tree.
+# The ticks are drawn buttons, not dcc.Checklist: one store (persp-hidden) holds the whole state,
+# so a tree of any size needs one controller, and the dash is pure CSS.
+
+def _col_tree(cells) -> list[tuple[str, str, list]]:
+    """[(show label, show node, [(doc node, call label, [(col node, speaker, col key)])])], oldest call first."""
+    shows: dict[str, dict[str, list]] = {}
+    titles = {}
+    for c in _columns(cells):
+        doc = c["key"].split("|", 1)[1]
+        titles[doc] = f"{_short_date(c['date'])} · {c['title']}"
+        shows.setdefault(c["source"], {}).setdefault(doc, []).append((f"col:{c['key']}", c["commentator"], c["key"]))
+    return [(src, f"show:{src}", [(f"doc:{d}", titles[d], cols) for d, cols in docs.items()])
+            for src, docs in shows.items()]
+
+
+def _pick_leaves(kind: str, node: str, cells) -> list[str]:
+    # ============================================================================
+    # THE LEAVES UNDER ONE NODE: column keys for the Columns tree, sub-theme ids for
+    # the Questions tree. "all" is the select-all row on top of each tree.
+    # ============================================================================
+    if kind == "cols":
+        keys = [c["key"] for c in _columns(cells)]
+        if node == "all":
+            return keys
+        level, _, val = node.partition(":")
+        if level == "col":
+            return [val]
+        if level == "doc":
+            return [k for k in keys if k.split("|", 1)[1] == val]
+        if level == "show":
+            return [c["key"] for c in _columns(cells) if c["source"] == val]
+        return []
+    _, _, _, subs_of = _taxonomy()
+    if node == "all":
+        return [s for subs in subs_of.values() for s in subs]
+    level, _, val = node.partition(":")
+    return subs_of.get(val, []) if level == "theme" else [val]
+
+
+def _tick(kind: str, node: str, leaves: list[str], gone: set[str]):
+    # One three-state tick: on (all shown), some (a dash), off (none shown).
+    n = sum(1 for x in leaves if x not in gone)
+    state = "on" if leaves and n == len(leaves) else ("some" if n else "off")
+    return html.Button("", id={"type": "ppick", "kind": kind, "node": node}, n_clicks=0,
+                       className=f"pick-tick pick-{state}", title="Show / hide")
+
+
+@dash.callback(
+    Output("persp-pick-open", "data"),
+    Input({"type": "ppickbtn", "name": ALL}, "n_clicks"),
+    State("persp-pick-open", "data"),
+    prevent_initial_call=True,
+)
+def pick_open(_clicks, current):
+    # Which picker card is open: a toolbar button toggles its own card; "close" shuts it.
+    if not _real_click():
+        return no_update
+    name = ctx.triggered_id["name"]
+    if name == "close":
+        return None
+    if name in ("cols", "qs"):
+        return None if current == name else name
+    return no_update
+
+
+@dash.callback(
+    Output("persp-hidden", "data"),
+    Input({"type": "ppick", "kind": ALL, "node": ALL}, "n_clicks"),
+    Input({"type": "ppickbtn", "name": ALL}, "n_clicks"),
+    State("persp-hidden", "data"),
+    prevent_initial_call=True,
+)
+def pick_toggle(_ticks, _btns, hidden):
+    # ============================================================================
+    # THE ONE WRITER OF persp-hidden. A node click shows every leaf under it, or
+    # hides them all if they were all shown (so a dash becomes a tick first, as a
+    # select-all does). The chip's × shows everything again.
+    # ============================================================================
+    if not _real_click():
+        return no_update
+    trig = ctx.triggered_id
+    hidden = {"cols": list((hidden or {}).get("cols") or []), "subs": list((hidden or {}).get("subs") or [])}
+    if trig["type"] == "ppickbtn":
+        return {"cols": [], "subs": []} if trig["name"] == "clear" else no_update
+    kind = trig["kind"]
+    bucket = "cols" if kind == "cols" else "subs"
+    cells = latest_scores(data.load_theme_scores())
+    leaves = _pick_leaves(kind, trig["node"], cells)
+    gone = set(hidden[bucket])
+    if leaves and all(x not in gone for x in leaves):
+        gone |= set(leaves)
+    else:
+        gone -= set(leaves)
+    hidden[bucket] = sorted(gone)
+    return hidden
+
+
+@dash.callback(
+    Output("persp-pick-exp", "data"),
+    Input({"type": "ppickx", "node": ALL}, "n_clicks"),
+    State("persp-pick-exp", "data"),
+    prevent_initial_call=True,
+)
+def pick_expand(_clicks, expanded):
+    # ▸ / ▾ inside a picker card: open or close one group (a podcast, a call or a theme).
+    if not _real_click():
+        return no_update
+    node = ctx.triggered_id["node"]
+    expanded = list(expanded or [])
+    expanded.remove(node) if node in expanded else expanded.append(node)
+    return expanded
+
+
+@dash.callback(
+    Output("persp-pick-card", "children"),
+    Output("persp-pick-card", "className"),
+    Input("persp-pick-open", "data"),
+    Input("persp-hidden", "data"),
+    Input("persp-pick-exp", "data"),
+)
+def render_picker(open_, hidden, expanded):
+    # ============================================================================
+    # THE OPEN PICKER CARD, drawn from the three picker stores. Groups start closed
+    # so a long list of calls stays one line per podcast until opened.
+    # ============================================================================
+    if not open_:
+        return [], "pick-card"
+    expanded = set(expanded or [])
+    cells = latest_scores(data.load_theme_scores())
+    kind = open_
+    gone = set((hidden or {}).get("cols" if kind == "cols" else "subs") or [])
+
+    def line(node, label, depth, children=None, extra=""):
+        # One tree row: indent, ▸ / ▾ when it has children, the tick, the label.
+        has = children is not None
+        toggle = (html.Button("▾" if node in expanded else "▸", id={"type": "ppickx", "node": node}, n_clicks=0,
+                              className="pick-x") if has else html.Span(className="pick-x-pad"))
+        return html.Div(className=f"pick-line pick-d{depth}", children=[
+            toggle, _tick(kind, node, _pick_leaves(kind, node, cells), gone),
+            html.Span(label, className="pick-label", title=label), html.Span(extra, className="pick-extra")])
+
+    rows = [line("all", "Select all", 0)]
+    if kind == "cols":
+        title = "Columns: podcast ▸ call ▸ speaker"
+        for src, snode, docs in _col_tree(cells):
+            n = sum(len(cols) for _, _, cols in docs)
+            rows.append(line(snode, src, 0, docs, f"{len(docs)} calls · {n}"))
+            if snode in expanded:
+                for dnode, dlabel, cols in docs:
+                    rows.append(line(dnode, dlabel, 1, cols, str(len(cols))))
+                    if dnode in expanded:
+                        rows += [line(cnode, who, 2) for cnode, who, _ in cols]
+    else:
+        title = "Questions: theme ▸ question"
+        for t in data.research_themes():
+            tnode = f"theme:{t['id']}"
+            rows.append(line(tnode, t["name"], 0, t["sub_themes"], str(len(t["sub_themes"]))))
+            if tnode in expanded:
+                rows += [line(f"sub:{s['id']}", s["name"], 1) for s in t["sub_themes"]]
+    return [
+        html.Div(className="pick-head", children=[
+            html.Span(title, className="pick-title"),
+            html.Button("×", id={"type": "ppickbtn", "name": "close"}, n_clicks=0, className="qp-close", title="Close"),
+        ]),
+        html.Div(rows, className="pick-body"),
+    ], f"pick-card pick-card-open pick-card-{kind}"
+
+
+# ---------------------------------------------------------------------------
+# Refresh buttons (plan 17-10)
+# ---------------------------------------------------------------------------
+
+@dash.callback(
+    Output("persp-refresh-note", "children"),
+    Input({"type": "prefresh", "scope": ALL, "row": ALL}, "n_clicks"),
+    Input({"type": "prefresh", "scope": ALL, "key": ALL}, "n_clicks"),
+    Input({"type": "pbtn", "name": ALL}, "n_clicks"),
+    State("persp-filter", "data"),
+    State("persp-hidden", "data"),
+    State("persp-edit", "data"),
+    State("persp-selected", "data"),
+    prevent_initial_call=True,
+)
+def refresh(_rows, _keys, _btns, filter_row, hidden, edit, selected):
+    # ============================================================================
+    # A REFRESH CLICK -> ONE REGENERATE JOB. The scope is the clicked row, column or
+    # cell INTERSECTED with what is drawn (the same _view_columns / _shown_subs the
+    # grid uses), resolved here into explicit calls, columns and questions, so the
+    # runner never needs to know what the page showed.
+    #   row     one question  x every shown column
+    #   theme   the theme's shown questions x every shown column
+    #   col     one speaker in one call x every shown question
+    #   cell    one answer
+    #   tcell   one speaker in one call x the theme's shown questions
+    #   sources (sidebar) one answer, evidence limited to the ticked passages
+    # Every user refresh may supersede an approved answer (kept in history).
+    # ============================================================================
+    if not _real_click():
+        return no_update
+    trig = ctx.triggered_id
+    if trig["type"] == "pbtn" and trig["name"] != "rescore":
+        return no_update
+    cells = latest_scores(data.load_theme_scores())
+    themes, sub_name, theme_of, subs_of = _taxonomy()
+    _, columns, _ = _view_columns(cells, _as_view(filter_row), hidden)
+    shown = _shown_subs(hidden)
+    scope = "sources" if trig["type"] == "pbtn" else trig["scope"]
+    passages: list[str] = []
+
+    if scope in ("row", "theme"):
+        rid = trig["row"]
+        subs = [rid] if scope == "row" else [s for s in subs_of[rid] if s in shown]
+        cols = [c["key"] for c in columns]
+        what = sub_name.get(rid) or next(t["name"] for t in themes if t["id"] == rid)
+        label = f"Refresh: {what} · {len(cols)} column{'s' * (len(cols) != 1)}"
+    elif scope == "col":
+        cols, subs = [trig["key"]], shown
+        label = f"Refresh: {trig['key'].split('|')[0]} · {len(subs)} questions"
+    elif scope in ("cell", "tcell"):
+        col, last = trig["key"].rsplit("|", 1)
+        if last.startswith("theme:"):
+            theme_id = theme_of[last[6:]]["id"]
+            subs = [s for s in subs_of[theme_id] if s in shown]
+        else:
+            subs = [last]
+        cols = [col]
+        label = f"Refresh: {col.split('|')[0]} · {sub_name.get(subs[0], '') if len(subs) == 1 else f'{len(subs)} questions'}"
+    else:
+        # The sidebar's "Re-score from these sources": the selected answer, ticked passages only.
+        row = cells.get((selected or {}).get("key"))
+        passages = list((edit or {}).get("pids") or [])
+        if row is None or not passages:
+            return "Tick at least one source first."
+        cols, subs = [row.column_key], [row.sub_theme_id]
+        label = f"Re-score from {len(passages)} source{'s' * (len(passages) != 1)}: {row.commentator}"
+
+    if not cols or not subs:
+        return "Nothing shown to refresh."
+    docs = sorted({c.split("|", 1)[1] for c in cols})
+    spec = jobs.JobSpec(job_id=jobs.new_job_id(), kind="regenerate", label=label, docs=docs,
+                        commentators=sorted({c.split("|", 1)[0] for c in cols}), columns=cols,
+                        sub_themes=subs, passages=passages, replace_approved=True)
+    ok, msg = data.start_scoring_job(spec)
+    return msg

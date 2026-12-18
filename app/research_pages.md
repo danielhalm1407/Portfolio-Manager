@@ -138,6 +138,16 @@ A stated LEVEL target (KOSPI 10,000, Brent $75) is converted against a reference
 
 It mirrors the Themes page (grid, Bear / Base / Bull rows, filter, sidebar with both charts, picker, call view) and a Calls list. Its edits (re-score with a slider, confidence, approve, approve all, flag, drop or add sources) stay in that browser. "Export edits" gives them as ledger rows; `python src/pipelines/import_playground_edits.py <file>` checks them (cell exists, score in range, passages real, not already there) and, with `--apply`, appends them to `scores.jsonl`. The page itself never writes the ledger. Resize handles use pointer events, so they work by touch (iPad) as well as by mouse. On a Bear / Base / Bull row a converted level target shows its return to target from today with the return from the call-date level in brackets, e.g. KOSPI 10,000 as "+97% (+97%)". The output embeds transcript text, so it lives in a gitignored folder and is never committed.
 
+## Add calls, refresh and pickers (plan 17-10, 2026-12-18)
+
+**Add calls (`/calls/add`).** "+ Add calls" on the Themes and Calls toolbars opens it. One row per podcast in `config/sources.yaml`, with a tick box, what is on this machine already, how many new episodes the feed holds, and how a transcript is got (feed transcript, show notes or local Whisper). The feed check (`src/pipelines/check_sources.py`) fills those columns and greys out a show whose feed or transcript method fails, with the reason. Newsletters sit in a last, disabled row: they come in through Claude and the Gmail connector (plan 09-03). Start pulls the ticked shows, splits the new calls into passages and, with "Score the new calls" ticked, scores them with headless Claude Code; the answers land as `proposed`.
+
+**Select all.** Every list of tick boxes has one tick box in the tick column's header: ticked selects every enabled row, unticked clears them, and a dash shows when only some are ticked (skill `tick-box-select-all`). The suggested-orders panel follows the same rule.
+
+**Refresh.** A small white refresh button appears on hover on each row header, column header and score cell. A sub-question row re-scores that question for every column shown; a theme row, the theme's shown questions; a column, that speaker in that call on every question shown; a cell, that one answer (a theme-row cell: that speaker on the theme's shown questions). The sidebar's Edit sources adds "Re-score from these", which re-scores the answer from the ticked passages only. Every refresh is a background job (`src/pipelines/regenerate_job.py`); the toolbar chip shows its progress and the grid redraws when it lands. A refresh may supersede an answer you approved; the approved row stays in the history. Only one job runs at a time, and the buttons are absent where Claude Code is not installed.
+
+**Columns and Questions pickers.** Two toolbar buttons open trees of tick boxes: podcast ▸ call ▸ speaker, and theme ▸ question. A parent's tick shows a dash when only some of its children are shown, and a select-all row sits on top. Hidden columns and questions leave the grid, a chip counts what is shown, and × shows everything again. Because every refresh acts on what is shown, picking first and then refreshing a row or column gives any level, from one answer up to a whole theme across a whole podcast.
+
 ## Rules that hold across pages
 
 - **Different speakers are different opinions,** even within one firm: columns and the consensus are never merged by house.
@@ -148,6 +158,6 @@ It mirrors the Themes page (grid, Bear / Base / Bull rows, filter, sidebar with 
 ## Not built yet
 
 - Speaker names for hosts and unscored guests inside transcripts (they stay "Speaker N").
-- Model-proposed scores (`propose_scores.py`) and a "Regenerate" for the summary.
+- A "Regenerate" for the question summary on its own (syntheses are rewritten after each scoring job).
 - Search within the call view, and audio playback (Junior.ai's call notes player).
-- Manual segment allocation on the Calls page, and Add a call / Export.
+- Manual segment allocation on the Calls page, and Export.

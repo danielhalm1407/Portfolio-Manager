@@ -21,11 +21,13 @@ The user's standing rule (2026-12-07 for the orders panel, made general 2026-12-
 
 `dcc.Checklist` has no indeterminate state, and `indeterminate` is a DOM property of `<input type="checkbox">`, not an HTML attribute, so it cannot be set from a layout or a server callback.
 
-1. **Master:** a `dcc.Checklist` with one option and no label in the header cell, as in `app/components/orders_panel.py` (`osel-master`).
-2. **Rows:** one `dcc.Checklist` per row with a pattern-matching id (`{"type": "<list>-row", "key": ...}`), or one `dcc.Checklist` for the whole list.
-3. **One server callback owns both directions.** Inputs: the master's `value` and every row's `value`. Use `ctx.triggered_id` to tell which was clicked. Master clicked: set every enabled row to ticked or unticked. A row clicked: recompute the master's `value` (ticked only if every enabled row is ticked). One callback avoids a circular dependency between master and rows.
-4. **The dash:** a clientside callback, or a small function in `app/assets/`, sets `input.indeterminate = true` on the master's `<input>` when some but not all enabled rows are ticked, and `false` otherwise. Feed it a `dcc.Store` holding `"all" | "none" | "some"` written by the server callback. Note that the browser clears `indeterminate` on the next click, which matches the rule above.
-5. **Style:** the dash uses the same accent colour as a tick, through `input:indeterminate` in the page's CSS.
+1. **Master:** a `dcc.Checklist` with one option and no label in the header cell, wrapped in `html.Div(className="tri", **{"data-state": "all" | "some" | "none"})`. Examples: `app/components/orders_panel.py` (`osel-master`) and `app/pages/add_calls.py` (`addc-master`).
+2. **Rows:** one `dcc.Checklist` per row with a pattern-matching id (`{"type": "<list>-row", "key": ...}`), with `"disabled": True` on the option of a row that cannot be selected.
+3. **One server callback owns both directions.** Inputs: the master's `value` and every row's `value`. Use `ctx.triggered_id` to tell which was clicked. Master clicked: set every enabled row to ticked or unticked. A row clicked: recompute the master's `value` and the wrapper's `data-state`. One callback avoids a circular dependency between master and rows (Dash allows a callback to output to its own input).
+4. **The dash:** `app/assets/tristate.js` already does this for every page. It watches the page and sets `input.indeterminate` on any `.tri[data-state="some"]` master's checkbox. Only write the `data-state`.
+5. **Style:** `.osel input:indeterminate` in `app/assets/style.css` draws the dash in the tick's accent colour.
+
+**Nested groups** (a tree such as podcast ▸ call ▸ speaker, as in the Themes page's Columns and Questions pickers): draw each tick as an `html.Button` with class `pick-tick pick-on | pick-some | pick-off`, and keep the whole tree's state in one store of hidden leaves, with one controller callback. A parent's state is computed from the leaves under it; clicking a parent shows all its leaves, or hides them all when they were all shown. See `_tick` and `pick_toggle` in `app/pages/themes.py`.
 
 ## Check before finishing
 

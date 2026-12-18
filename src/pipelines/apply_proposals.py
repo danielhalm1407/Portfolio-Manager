@@ -10,7 +10,8 @@ portutils.research.proposals.check_proposal, and writes report.md beside them:
   - rejections with their reasons (bad format, unknown question, no verifiable quote)
   - "differs from your approved score": cells you approved where the model would score otherwise
 Only --apply touches the ledger, and only with rows that passed. Nothing is ever overwritten:
-rows are appended, and an approved answer is never superseded by a proposal.
+rows are appended, and an approved answer is never superseded by a proposal, except with
+--replace-approved, which only a user-started regenerate passes (plan 17-10).
 """
 
 from __future__ import annotations
@@ -34,10 +35,12 @@ from portutils.utils import config                                  # noqa: E402
 PROPOSALS = ROOT / "data" / "processed" / "commentary" / "proposals"
 
 
-def check_batch(batch: str):
+def check_batch(batch: str, replace_approved: bool = False):
     # ============================================================================
     # EVERY PROPOSAL IN A BATCH -> (checked results, report lines). One timestamp
     # for the whole batch, so its rows sort together in the ledger's history.
+    # replace_approved: only for a regenerate the user started (plan 17-10); lets a
+    # proposal supersede an approved answer in that scope (check_proposal, gate 4).
     # ============================================================================
     subs = {s["id"]: t["id"] for t in config.RESEARCH_THEMES for s in t["sub_themes"]}
     current = latest_scores(data.load_theme_scores())
@@ -57,7 +60,8 @@ def check_batch(batch: str):
             report.append("Speakers: " + ", ".join(f"{k} = {v}" for k, v in payload["speaker_names"].items()))
             report.append("")
         for prop in payload.get("proposals", []):
-            c = check_proposal(prop, doc=meta, passages=passages, sub_theme_ids=subs, current=current, now=now)
+            c = check_proposal(prop, doc=meta, passages=passages, sub_theme_ids=subs, current=current, now=now,
+                               replace_approved=replace_approved)
             results.append(c)
             who = f"{prop.get('commentator', '?')} · {prop.get('sub_theme_id', '?')} · {prop.get('score', '?'):+}" \
                 if isinstance(prop.get("score"), int) else f"{prop.get('commentator', '?')} · {prop.get('sub_theme_id', '?')}"
@@ -89,8 +93,10 @@ def main() -> None:
     ap.add_argument("--batch", required=True)
     ap.add_argument("--apply", action="store_true", help="append the rows that pass (default: report only)")
     ap.add_argument("--syntheses", action="store_true", help="with --apply, also append the batch's syntheses")
+    ap.add_argument("--replace-approved", action="store_true",
+                    help="a user-started regenerate: proposals may supersede approved answers (kept in history)")
     args = ap.parse_args()
-    results, report = check_batch(args.batch)
+    results, report = check_batch(args.batch, replace_approved=args.replace_approved)
     out = PROPOSALS / args.batch / "report.md"
     out.write_text("\n".join(report), encoding="utf-8")
     print("\n".join(report[:4]))

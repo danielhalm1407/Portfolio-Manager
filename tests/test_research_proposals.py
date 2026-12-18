@@ -54,6 +54,16 @@ def test_approved_answer_is_never_superseded():
     assert c.row is None and c.differs_from_approved is prior
 
 
+def test_user_regenerate_may_supersede_an_approved_answer():
+    # Plan 17-10: only a regenerate the user started passes replace_approved; the new row is
+    # still `proposed`, and the report notes what it replaces.
+    prior = _approved()
+    c = check_proposal(_prop(), doc=DOC, passages=PASSAGES, sub_theme_ids=SUBS, current={prior.cell_key: prior},
+                       replace_approved=True)
+    assert c.row is not None and c.row.status == "proposed"
+    assert any("replaces your approved" in n for n in c.notes)
+
+
 def test_peer_scores_exclude_this_call_and_carry_no_quotes():
     other = _approved()
     other.doc_id, other.doc_date = "e", "2026-12-01"
