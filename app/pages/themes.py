@@ -38,7 +38,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import dash
-from dash import ALL, Input, Output, State, ctx, dcc, html, no_update
+from dash import ALL, MATCH, Input, Output, State, ctx, dcc, html, no_update
 
 # The app directory on the path, so `console_data` and `components` import the same way whether
 # the app is started from the repo root or from app/.
@@ -946,8 +946,12 @@ def _score_chart(answers):
         return [sum(1 for r in rows if in_bin(r, a, b)) for a, b in zip(edges, edges[1:])]
 
     def names(rows):
-        # Hover / tap on a bar lists who is in it (user, 2026-12-14), one per line.
-        return ["<br>".join(f"{r.commentator} {_fmt(r.score)} · {_short_date(r.doc_date)}" for r in rows if in_bin(r, a, b))
+        # Hover / tap on a bar lists who is in it (user, 2026-12-14), one per line. Each bar also
+        # carries the cell keys of EVERYONE in its bin (approved and proposed), which a click pins
+        # under the chart as links (plan 17-11, pin_names).
+        return [["<br>".join(f"{r.commentator} {_fmt(r.score)} · {_short_date(r.doc_date)}" for r in rows if in_bin(r, a, b)),
+                 "\u0002".join(r.cell_key + "\t" + f"{r.commentator} {_fmt(r.score)} · {_short_date(r.doc_date)}"
+                          for r in answers if in_bin(r, a, b)).replace("\t", "\u0001")]
                 for a, b in zip(edges, edges[1:])]
 
     approved = [r for r in answers if is_approved(r)]
@@ -957,13 +961,13 @@ def _score_chart(answers):
     fig.add_trace(go.Bar(x=centres, y=count(approved), width=[19] * len(centres), name="approved",
                          marker=dict(color=colours, line=dict(color="#0e1621", width=1)),
                          customdata=names(approved),
-                         hovertemplate="<b>%{x:+.0f} ± 10 · %{y} approved</b><br>%{customdata}<extra></extra>"))
+                         hovertemplate="<b>%{x:+.0f} ± 10 · %{y} approved</b><br>%{customdata[0]}<extra></extra>"))
     if proposed:
         fig.add_trace(go.Bar(x=centres, y=count(proposed), width=[19] * len(centres), name="proposed",
                              marker=dict(color=colours, opacity=0.55, pattern=dict(shape="/", fgcolor="#0e1621", size=5),
                                          line=dict(color="#0e1621", width=1)),
                              customdata=names(proposed),
-                             hovertemplate="<b>%{x:+.0f} ± 10 · %{y} proposed</b><br>%{customdata}<extra></extra>"))
+                             hovertemplate="<b>%{x:+.0f} ± 10 · %{y} proposed</b><br>%{customdata[0]}<extra></extra>"))
     grid = [x / 2 for x in range(-220, 221)]
     dens = kde(scores, grid, weights=[_CONF_WEIGHT.get(r.confidence, 0.7) for r in answers], bandwidth=15)
     fig.add_trace(go.Scatter(x=grid, y=[d * 20 for d in dens], mode="lines", line=dict(color="#7eb8f7", width=2),
@@ -978,6 +982,8 @@ def _score_chart(answers):
     fig.update_xaxes(range=[-105, 105], tickvals=[-100, -50, 0, 50, 100])
     graph = _chart_layout(fig, "Score")
     graph.figure.update_yaxes(range=[-0.4, max(max(count(answers)), 1) * 1.15])
+    # A click on a bar pins its names under the chart (plan 17-11).
+    graph.id = {"type": "pchart", "name": "score"}
     return graph
 
 
@@ -1026,11 +1032,14 @@ def _return_chart(answers, a):
     centres = [(x + y) / 2 for x, y in zip(edges, edges[1:])]
     counts = [sum(1 for m in mids if x <= m < y) for x, y in zip(edges, edges[1:])]
     # Who sits in each bar, for hover / tap.
-    who = ["<br>".join(f"{r.commentator} {lo:.1f}–{hi:.1f}% ({how})" for r, lo, m, hi, how in rows if x <= m < y)
+    # Each bar also carries the cell keys, for the click-to-pin list (plan 17-11).
+    who = [["<br>".join(f"{r.commentator} {lo:.1f}–{hi:.1f}% ({how})" for r, lo, m, hi, how in rows if x <= m < y),
+            "\u0002".join(f"{r.cell_key}\u0001{r.commentator} {lo:.1f}–{hi:.1f}% ({how})"
+                     for r, lo, m, hi, how in rows if x <= m < y)]
            for x, y in zip(edges, edges[1:])]
     fig = go.Figure(go.Bar(x=centres, y=counts, width=[width * 0.92] * nbins, customdata=who,
                            marker=dict(color="#3b5f8a", line=dict(color="#0e1621", width=1)),
-                           hovertemplate="<b>%{x:.1f}% · %{y}</b><br>%{customdata}<extra></extra>"))
+                           hovertemplate="<b>%{x:.1f}% · %{y}</b><br>%{customdata[0]}<extra></extra>"))
     grid = [lo_x + (hi_x - lo_x) * i / 200 for i in range(201)]
     dens = kde(mids, grid, weights=[_CONF_WEIGHT.get(r.confidence, 0.7) for r, *_ in rows])
     fig.add_trace(go.Scatter(x=grid, y=[d * width for d in dens], mode="lines", line=dict(color="#7eb8f7", width=2),
@@ -1047,7 +1056,9 @@ def _return_chart(answers, a):
             html.Span(how, className=f"qp-imp-how qp-imp-{how}"),
         ]))
     # Extra headroom so the Bear / Base / Bull labels above the plot are not clipped.
-    return [_chart_layout(fig, "Implied return, %", top=22),
+    ret_graph = _chart_layout(fig, "Implied return, %", top=22)
+    ret_graph.id = {"type": "pchart", "name": "ret"}
+    return [ret_graph, html.Div(id={"type": "ppin", "name": "ret"}, className="qp-pin"),
             html.Div(f"Anchors from stated numbers: bear {a['bear']:g}% · base {a['base']:g}% · bull {a['bull']:g}%. "
                      "Scores map −100 → bear (10th pct), 0 → base, +100 → bull (90th pct), quantile-wise.",
                      className="qp-muted qp-small"),
@@ -1211,6 +1222,8 @@ def _summary_tab(cells, row_id, answers, focus=None, sum_state=None):
         html.Div(className="qp-box", children=[
             html.Div("Distribution of scores", className="qp-box-title"), stats_grid,
             _score_chart(answers),
+            # Click a bar: who is in it, each name opening that answer (plan 17-11).
+            html.Div(id={"type": "ppin", "name": "score"}, className="qp-pin"),
             html.Div("Bars: answers per 20 points (hatched = proposed, not yet approved). Line: KDE weighted by "
                      "confidence. Ticks: one per answer.", className="qp-muted qp-small"),
             *dist,
@@ -1645,3 +1658,30 @@ def refresh(_rows, _keys, _btns, filter_row, hidden, edit, selected):
                         sub_themes=subs, passages=passages, replace_approved=True)
     ok, msg = data.start_scoring_job(spec)
     return msg
+
+
+
+@dash.callback(
+    Output({"type": "ppin", "name": MATCH}, "children"),
+    Input({"type": "pchart", "name": MATCH}, "clickData"),
+    prevent_initial_call=True,
+)
+def pin_names(click):
+    # ============================================================================
+    # CLICKABLE NAMES FROM A CHART (plan 17-11). Plotly's hover box cannot hold
+    # links, so a click on a bar pins its list under the chart instead (as the
+    # offline playground does). Each name is a `pqb` item, the same id the quote
+    # bank uses, so select() opens that answer exactly as clicking its cell does.
+    # The hover template is unchanged.
+    # ============================================================================
+    pts = (click or {}).get("points") or []
+    data_ = pts[0].get("customdata") if pts else None
+    if not data_ or len(data_) < 2 or not data_[1]:
+        return []
+    items = []
+    # Items are joined by U+0002 and key/label by U+0001: cell keys contain "|" themselves.
+    for part in data_[1].split("\u0002"):
+        key, _, label = part.partition("\u0001")
+        items.append(html.Div(label, id={"type": "pqb", "key": key}, n_clicks=0, className="qp-pin-item",
+                              title="Open this answer"))
+    return [html.Div("In this bar (click a name to open the answer):", className="qp-muted qp-small"), *items]

@@ -530,3 +530,8 @@ body.persp-resizing { user-select: none; cursor: col-resize; }
 .qp-sum-versions > summary { cursor: pointer; color: #7eb8f7; font-size: 12px; }
 .qp-sum-version { border-top: 1px solid var(--n-line); padding: 8px 0; font-size: 12px; }
 .qp-sum-version-text { white-space: pre-wrap; margin-top: 4px; opacity: .9; }
+/* Pinned names under a chart after a bar click (plan 17-11): each opens that answer. */
+.qp-pin:empty { display: none; }
+.qp-pin { margin: 4px 0 8px; padding: 6px 8px; border: 1px solid var(--n-line); border-radius: 6px; }
+.qp-pin-item { cursor: pointer; color: #7eb8f7; padding: 2px 0; font-size: 12px; }
+.qp-pin-item:hover { text-decoration: underline; }
