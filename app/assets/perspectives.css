@@ -549,3 +549,11 @@ body.persp-resizing { user-select: none; cursor: col-resize; }
 .qp-who-row { cursor: pointer; border-radius: 4px; }
 .qp-who-row:hover { background: rgba(126, 184, 247, .1); }
 .qp-who-row:hover .qp-imp-who { color: #7eb8f7; text-decoration: underline; }
+/* Folded "Who said what" (2026-12-19) and the click-to-show speaker lines under each chart. */
+.qp-who-fold { margin-top: 6px; }
+.qp-who-sum { cursor: pointer; list-style: none; }
+.qp-who-sum::-webkit-details-marker { display: none; }
+.qp-who-sum::before { content: "▸ "; }
+.qp-who-fold[open] > .qp-who-sum::before { content: "▾ "; }
+.qp-pin-line { padding: 2px 0; font-size: 12px; }
+.qp-pin-item { display: inline; }
