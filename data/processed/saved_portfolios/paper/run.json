@@ -2,9 +2,9 @@
   "name": "Paper portfolio",
   "source": "IBKR paper account DUP102412",
   "base_currency": "GBP",
-  "orders": 88,
+  "orders": 90,
   "fills": 116,
-  "updated": "2026-12-08T18:00:06",
+  "updated": "2026-12-13T11:37:02",
   "files": {
     "orders": "orders.json",
     "fills": "fills.csv",
