@@ -931,13 +931,17 @@ def _who_list(rows, list_name: str) -> html.Div:
     # the quote bank's "pqb": the same answer sits in several lists, and duplicate ids make
     # Dash drop the clicks.
     # ============================================================================
-    return html.Div(className="qp-imp-list", children=[
+    # Folded away by default behind ▸ / ▾ (user, 2026-12-19): the full list is long; a click on a
+    # bar, tick or dot shows just the speakers it stands for, above this.
+    return html.Details(className="qp-who-fold", children=[
+        html.Summary(f"Who said what ({len(rows)})", className="qp-sub-title qp-who-sum"),
+        html.Div(className="qp-imp-list", children=[
         html.Div(id={"type": "plist", "list": list_name, "key": r.cell_key}, n_clicks=0, className="qp-imp-row qp-who-row",
                  title="Open this answer", children=[
                      html.Span(f"{r.commentator} · {_short_date(r.doc_date)}", className="qp-imp-who"),
                      html.Span(value, className="qp-imp-num"),
                      html.Span(tag, className=f"qp-imp-how qp-imp-{tag}" if tag else "qp-imp-how")])
-        for r, value, tag in rows])
+        for r, value, tag in rows])])
 
 
 def _score_stats(answers) -> dict:
@@ -986,8 +990,10 @@ def _score_chart(answers):
         # carries the cell keys of EVERYONE in its bin (approved and proposed), which a click pins
         # under the chart as links (plan 17-11, pin_names).
         return [["<br>".join(f"{r.commentator} {_fmt(r.score)} · {_short_date(r.doc_date)}" for r in rows if in_bin(r, a, b)),
+                 # Only THIS trace's rows (approved or proposed), so a click on the solid part
+                 # lists the approved speakers and a click on the hatched part the proposed ones.
                  "\u0002".join(r.cell_key + "\t" + f"{r.commentator} {_fmt(r.score)} · {_short_date(r.doc_date)}"
-                          for r in answers if in_bin(r, a, b)).replace("\t", "\u0001")]
+                          for r in rows if in_bin(r, a, b)).replace("\t", "\u0001")]
                 for a, b in zip(edges, edges[1:])]
 
     approved = [r for r in answers if is_approved(r)]
@@ -1044,11 +1050,14 @@ def _score_timeline(answers):
                              hovertemplate="%{x}: running mean %{y:+.0f}<extra></extra>"))
     fig.add_trace(go.Scatter(x=[r.doc_date for r in rows], y=[r.score for r in rows], mode="markers",
                              marker=dict(size=9, color=[score_colour(r.score)[0] for r in rows], line=dict(color="#0e1621", width=1)),
-                             text=[r.commentator for r in rows], hovertemplate="%{text} · %{x}: %{y:+.0f}<extra></extra>"))
+                             text=[r.commentator for r in rows], hovertemplate="%{text} · %{x}: %{y:+.0f}<extra></extra>",
+                             # A click on a dot shows that speaker's call and answer below (pin_names).
+                             customdata=[["tick", r.cell_key] for r in rows]))
     graph = _chart_layout(fig, "Call date")
     graph.figure.update_layout(height=150)
     graph.figure.update_yaxes(range=[-110, 110], tickvals=[-100, 0, 100], dtick=None)
     graph.figure.update_xaxes(type="date", tickformat="%-d %b")
+    graph.id = {"type": "pchart", "name": "time"}
     return graph
 
 
@@ -1095,7 +1104,9 @@ def _return_chart(answers, a):
     ret_graph = _chart_layout(fig, "Implied return, %", top=22)
     ret_graph.figure.update_layout(margin=dict(r=18))
     _count_ticks(ret_graph, max(counts) if counts else 0)
-    return [ret_graph,
+    # A click on a bar lists the speakers it stands for, just under the chart (pin_names).
+    ret_graph.id = {"type": "pchart", "name": "ret"}
+    return [ret_graph, html.Div(id={"type": "ppin", "name": "ret"}, className="qp-pin"),
             html.Div(f"Anchors from stated numbers: bear {a['bear']:g}% · base {a['base']:g}% · bull {a['bull']:g}%. "
                      "Scores map −100 → bear (10th pct), 0 → base, +100 → bull (90th pct), quantile-wise.",
                      className="qp-muted qp-small"),
@@ -1265,10 +1276,11 @@ def _summary_tab(cells, row_id, answers, focus=None, sum_state=None):
                      "confidence. Ticks: one per answer.", className="qp-muted qp-small"),
             *dist,
             # Who gave each response, highest score first; a click opens that answer (2026-12-19).
-            html.Div("Who said what", className="qp-sub-title"),
             _who_list([(r, _fmt(r.score), "") for r in sorted(answers, key=lambda r: -r.score)], "dist"),
             *([html.Div("Over time", className="qp-sub-title"), _score_timeline(answers)]
               if len({r.doc_date for r in answers}) > 1 else []),
+            # Click a dot in the chart above: that speaker's call and answer (2026-12-19).
+            html.Div(id={"type": "ppin", "name": "time"}, className="qp-pin"),
         ]),
         # Implied returns: secondary, folded away, because few experts give a number.
         # Open whenever there is a scale to show; a Bear / Base / Bull click also scrolls to it.
@@ -1708,19 +1720,29 @@ def refresh(_rows, _keys, _btns, filter_row, hidden, edit, selected):
 )
 def pin_names(click):
     # ============================================================================
-    # A CLICK ON ONE ANSWER'S TICK under the score chart (user, 2026-12-19): a link to
-    # just that call, plus one that opens the answer in the sidebar. A bar click shows
-    # nothing here: the hover box names who is in the bar, and the "Who said what"
-    # list below the chart is always there. The hover template stays Dash's own.
+    # WHAT A CLICK ON A SIDEBAR CHART SHOWS, just under that chart (user, 2026-12-19):
+    #   a tick (score chart) or a dot (over time) -> that one speaker
+    #   a bar (score chart: its solid or hatched part; implied returns) -> every
+    #       speaker that part of the bar stands for
+    # Each line: name, score, show and date, then "View call ↗" (the call page at
+    # that speaker) and "Open answer" (the sidebar, as clicking their cell does).
+    # Hover boxes stay Dash's own; the full list sits folded in "Who said what".
     # ============================================================================
     pts = (click or {}).get("points") or []
     cd = pts[0].get("customdata") if pts else None
-    if not cd or cd[0] != "tick":
+    if not cd or len(cd) < 2 or not cd[1]:
         return []
-    row = latest_scores(data.load_theme_scores()).get(cd[1])
-    if row is None:
+    keys = [cd[1]] if cd[0] == "tick" else [part.partition("\u0001")[0] for part in cd[1].split("\u0002")]
+    cells = latest_scores(data.load_theme_scores())
+    rows = [cells[k] for k in keys if k in cells]
+    if not rows:
         return []
-    return [html.Div([html.B(f"{row.commentator} {_fmt(row.score)}"), f" · {row.source_label} · {_short_date(row.doc_date)}"]),
-            html.Div([dcc.Link("View call ↗", href=f"/call?doc={row.doc_id}&who={row.commentator}", className="qp-link"),
-                      html.Span(" · "),
-                      html.Span("Open answer", id={"type": "plist", "list": "pin", "key": row.cell_key}, n_clicks=0, className="qp-pin-item")])]
+    lines = [html.Div(className="qp-pin-line", children=[
+        html.B(f"{r.commentator} {_fmt(r.score)}"), f" · {r.source_label} · {_short_date(r.doc_date)} · ",
+        dcc.Link("View call ↗", href=f"/call?doc={r.doc_id}&who={r.commentator}", className="qp-link"),
+        html.Span(" · "),
+        # Unique per pin list and answer: the same answer also sits in the folded lists.
+        html.Span("Open answer", id={"type": "plist", "list": f"pin{i}", "key": r.cell_key}, n_clicks=0,
+                  className="qp-pin-item")]) for i, r in enumerate(rows)]
+    head = [] if len(rows) == 1 else [html.Div(f"{len(rows)} speakers in this bar", className="qp-muted qp-small")]
+    return head + lines
