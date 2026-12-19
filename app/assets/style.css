@@ -617,3 +617,16 @@ body:has(.console.popout) nav { display: none; }
 /* The suggested-orders toolbar a size down (user, 2026-12-07): Edit, Refresh, Send selected
    orders now, New rebalance and the session menu. */
 .orders-actions .btn.nav-btn { font-size: 10.5px; padding: 2px 9px; }
+/* Slider span menu (2026-12-19): ☰ button left of the date slider, popover with From / To years. */
+.slider-row { display: flex; align-items: center; gap: 4px; }
+.slider-wrap { flex: 1 1 auto; min-width: 0; }
+.slider-span-btn { width: 24px; height: 22px; padding: 0; position: relative; flex: 0 0 24px; }
+.slider-span-btn::after { content: ""; position: absolute; inset: 5px 5px; background:
+    linear-gradient(currentColor 0 0) top / 100% 2px no-repeat,
+    linear-gradient(currentColor 0 0) center / 100% 2px no-repeat,
+    linear-gradient(currentColor 0 0) bottom / 100% 2px no-repeat; }
+.slider-span-pop { position: absolute; left: 10px; bottom: 44px; z-index: 30; min-width: 280px; }
+.slider-span-pop .year-dd { width: 92px; }
+.chart-panel { position: relative; }   /* anchors the slider span popover */
+/* Smaller handles, so two close together are easier to tell apart and grab (2026-12-19). */
+.chart-slider .rc-slider-handle { width: 11px; height: 11px; margin-top: -4px; }

@@ -6,6 +6,7 @@
      - the call view docks at the far right (as in Junior.ai); the question sidebar sits to its left.
    Everything is scoped under .persp-page so nothing leaks into the console. */
 
+:root { --panel-w: 420px; }   /* default sidebar width; the drag handle overrides it on <html> */
 .persp-page {
     --n-bg: #0e1621;          /* navy surfaces */
     --n-surface: #141e2b;
@@ -19,7 +20,8 @@
     --t-head: #f6f8fa;
     --t-ink: #1f2328;
     --t-muted: #656d76;
-    --panel-w: 420px;
+    /* --panel-w (the sidebar width) is declared on :root below, not here: the drag handle sets it
+       on <html>, and a value declared on .persp-page would override that and pin it at 420px. */
     --drawer-w: 560px;
     --nav-h: 38px;
     background: #ffffff;
@@ -535,3 +537,15 @@ body.persp-resizing { user-select: none; cursor: col-resize; }
 .qp-pin { margin: 4px 0 8px; padding: 6px 8px; border: 1px solid var(--n-line); border-radius: 6px; }
 .qp-pin-item { cursor: pointer; color: #7eb8f7; padding: 2px 0; font-size: 12px; }
 .qp-pin-item:hover { text-decoration: underline; }
+/* Easier to find (2026-12-19): 10px wide with a faint always-visible line, brighter on hover. */
+.persp-grip-panel { width: 10px; background: linear-gradient(90deg, transparent 4px, rgba(126, 184, 247, .28) 4px 6px, transparent 6px); }
+/* Chart hover box with clickable names (plan 17-11): replaces Plotly's label on the sidebar charts. */
+.chart-tip { display: none; position: fixed; z-index: 90; max-width: 300px; padding: 6px 9px; border-radius: 4px;
+    background: #9ed4a4; color: #12321b; border: 1px solid #5b8f63; font: 12px/1.45 system-ui, sans-serif;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .35); }
+.chart-tip-head { font-weight: 700; margin-bottom: 1px; }
+.chart-tip-item { cursor: pointer; }
+.chart-tip-item:hover { text-decoration: underline; }
+.qp-who-row { cursor: pointer; border-radius: 4px; }
+.qp-who-row:hover { background: rgba(126, 184, 247, .1); }
+.qp-who-row:hover .qp-imp-who { color: #7eb8f7; text-decoration: underline; }

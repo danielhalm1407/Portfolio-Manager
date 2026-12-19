@@ -241,6 +241,7 @@ def layout():
         dcc.Store(id="persp-version", data=0),
         dcc.Store(id="persp-density", data="comfortable"),
         dcc.Store(id="persp-source-req", data=None),   # written by assets/perspectives.js
+        dcc.Store(id="persp-hover-pick", data=None),   # a name clicked in a chart hover box (perspectives.js)
         # ---- Column and question pickers (plan 17-10, as in Junior.ai). HIDDEN items are stored,
         # not shown ones, so a call or question added later appears by default. Session storage:
         # the choice survives moving between pages, not closing the browser.
@@ -355,13 +356,17 @@ def set_filter(_clicks, _tools, current):
     Input({"type": "pcell", "key": ALL}, "n_clicks"),
     Input({"type": "psum", "row": ALL, "case": ALL}, "n_clicks"),
     Input({"type": "pqb", "key": ALL}, "n_clicks"),
+    # The chart "who said what" lists and the tick link (2026-12-19): same behaviour as pqb.
+    Input({"type": "plist", "list": ALL, "key": ALL}, "n_clicks"),
     Input({"type": "pwho", "key": ALL}, "n_clicks"),
     Input({"type": "pbtn", "name": ALL}, "n_clicks"),
     Input("persp-source-req", "data"),
+    # A name clicked inside a chart's hover box (plan 17-11; assets/perspectives.js writes it).
+    Input("persp-hover-pick", "data"),
     State("persp-selected", "data"),
     prevent_initial_call=True,
 )
-def select(_cells, _sums, _qb, _who, _btns, source_req, current):
+def select(_cells, _sums, _qb, _lists, _who, _btns, source_req, hover_pick, current):
     # ============================================================================
     # WHAT THE SIDEBAR SHOWS: {"row": question id, "key": "col|sub", "tab": summary|who}.
     #   commentator chip   -> that answer (a theme-row chip: their first sub-theme answer)
@@ -374,6 +379,12 @@ def select(_cells, _sums, _qb, _who, _btns, source_req, current):
     cells = latest_scores(data.load_theme_scores())
     _, _, theme_of, subs_of = _taxonomy()
 
+    if trig == "persp-hover-pick":
+        # A name in a chart's hover box: that interviewee's answer, as clicking their cell does.
+        key = (hover_pick or {}).get("key")
+        if not key or key not in cells:
+            return no_update
+        return {"row": (current or {}).get("row") or key.rsplit("|", 1)[1], "key": key, "tab": "who"}
     if trig == "persp-source-req":
         if not source_req or source_req["key"] not in cells:
             return no_update
@@ -398,7 +409,7 @@ def select(_cells, _sums, _qb, _who, _btns, source_req, current):
             i = (i + (1 if name == "next" else -1)) % len(answers)
             return {**current, "key": answers[i], "tab": "who"}
         return no_update
-    if t in ("pqb", "pwho"):
+    if t in ("pqb", "pwho", "plist"):
         # A quote-bank entry or a picker row: the same question, that interviewee.
         return {**current, "key": trig["key"], "tab": "who"}
     if t == "psum":
@@ -904,6 +915,31 @@ def _chart_layout(fig, x_title, top=6):
     return dcc.Graph(figure=fig, config={"displayModeBar": False}, className="qp-chart")
 
 
+def _count_ticks(graph, top_count: int) -> None:
+    # One y label per count crowds the axis once bars pass ~8 (user, 2026-12-19: "a little bit
+    # tight"); keep about five labels instead, on whole numbers.
+    if top_count > 8:
+        graph.figure.update_yaxes(dtick=max(1, round(top_count / 5)))
+
+
+def _who_list(rows, list_name: str) -> html.Div:
+    # ============================================================================
+    # "WHO GAVE THIS RESPONSE" under a sidebar chart (user, 2026-12-19): one line per
+    # answer, sorted by value, each a `pqb` item (the quote bank's id) so a click
+    # opens that answer exactly as clicking its grid cell does. `rows` holds
+    # (row, value text, tag) tuples. Ids are {"type": "plist", "list": ..., "key": ...}, not
+    # the quote bank's "pqb": the same answer sits in several lists, and duplicate ids make
+    # Dash drop the clicks.
+    # ============================================================================
+    return html.Div(className="qp-imp-list", children=[
+        html.Div(id={"type": "plist", "list": list_name, "key": r.cell_key}, n_clicks=0, className="qp-imp-row qp-who-row",
+                 title="Open this answer", children=[
+                     html.Span(f"{r.commentator} · {_short_date(r.doc_date)}", className="qp-imp-who"),
+                     html.Span(value, className="qp-imp-num"),
+                     html.Span(tag, className=f"qp-imp-how qp-imp-{tag}" if tag else "qp-imp-how")])
+        for r, value, tag in rows])
+
+
 def _score_stats(answers) -> dict:
     # ============================================================================
     # THE NUMBERS UNDER THE SCORE CHART (user, 2026-12-14: few experts give returns,
@@ -977,12 +1013,15 @@ def _score_chart(answers):
                              marker=dict(symbol="line-ns-open", size=10, line=dict(width=2),
                                          color=[score_colour(v)[0] for v in scores]),
                              text=[f"{r.commentator} · {_short_date(r.doc_date)}" for r in answers],
+                             # A click on one tick links to that call (pin_names); bars carry lists.
+                             customdata=[["tick", r.cell_key] for r in answers],
                              hovertemplate="%{text}: %{x:+.0f}<extra></extra>"))
     fig.update_layout(barmode="stack")
     fig.update_xaxes(range=[-105, 105], tickvals=[-100, -50, 0, 50, 100])
     graph = _chart_layout(fig, "Score")
     graph.figure.update_yaxes(range=[-0.4, max(max(count(answers)), 1) * 1.15])
-    # A click on a bar pins its names under the chart (plan 17-11).
+    _count_ticks(graph, max(count(answers)))
+    # A click on one answer's tick links to that call (pin_names, plan 17-11).
     graph.id = {"type": "pchart", "name": "score"}
     return graph
 
@@ -1024,7 +1063,8 @@ def _return_chart(answers, a):
     mids = [m for _, _, m, _, _ in rows]
     lo_x = min([a["bear"]] + [lo for _, lo, _, _, _ in rows])
     hi_x = max([a["bull"]] + [hi for _, _, _, hi, _ in rows])
-    pad = (hi_x - lo_x) * 0.15 or 1
+    # 20% padding (was 15%): the last bar and the Bull label were squeezed on the right (2026-12-19).
+    pad = (hi_x - lo_x) * 0.2 or 1
     lo_x, hi_x = lo_x - pad, hi_x + pad
     nbins = 8
     width = (hi_x - lo_x) / nbins
@@ -1048,21 +1088,18 @@ def _return_chart(answers, a):
         fig.add_vline(x=a[name], line=dict(color=colour, width=1, dash="dash"),
                       annotation=dict(text=name.title(), font=dict(size=9.5, color=colour), yanchor="bottom"),
                       annotation_position="top")
-    lines = []
-    for r, lo, mid, hi, how in sorted(rows, key=lambda t: t[2]):
-        lines.append(html.Div(className="qp-imp-row", children=[
-            html.Span(r.commentator, className="qp-imp-who"),
-            html.Span(f"{lo:.1f}–{hi:.1f}%" if hi - lo > 0.05 else f"{mid:.1f}%", className="qp-imp-num"),
-            html.Span(how, className=f"qp-imp-how qp-imp-{how}"),
-        ]))
+    # One line per answer underneath, each clickable to open that answer (_who_list, 2026-12-19).
+    lines = [(r, f"{lo:.1f}–{hi:.1f}%" if hi - lo > 0.05 else f"{mid:.1f}%", how)
+             for r, lo, mid, hi, how in sorted(rows, key=lambda t: t[2])]
     # Extra headroom so the Bear / Base / Bull labels above the plot are not clipped.
     ret_graph = _chart_layout(fig, "Implied return, %", top=22)
-    ret_graph.id = {"type": "pchart", "name": "ret"}
-    return [ret_graph, html.Div(id={"type": "ppin", "name": "ret"}, className="qp-pin"),
+    ret_graph.figure.update_layout(margin=dict(r=18))
+    _count_ticks(ret_graph, max(counts) if counts else 0)
+    return [ret_graph,
             html.Div(f"Anchors from stated numbers: bear {a['bear']:g}% · base {a['base']:g}% · bull {a['bull']:g}%. "
                      "Scores map −100 → bear (10th pct), 0 → base, +100 → bull (90th pct), quantile-wise.",
                      className="qp-muted qp-small"),
-            html.Div(lines, className="qp-imp-list")]
+            _who_list(lines, "ret")]
 
 
 def _current_summary(row_id: str, computed: str) -> tuple[str, str, str]:
@@ -1222,11 +1259,14 @@ def _summary_tab(cells, row_id, answers, focus=None, sum_state=None):
         html.Div(className="qp-box", children=[
             html.Div("Distribution of scores", className="qp-box-title"), stats_grid,
             _score_chart(answers),
-            # Click a bar: who is in it, each name opening that answer (plan 17-11).
+            # Click one answer's tick under the axis: a link to just that call (plan 17-11).
             html.Div(id={"type": "ppin", "name": "score"}, className="qp-pin"),
             html.Div("Bars: answers per 20 points (hatched = proposed, not yet approved). Line: KDE weighted by "
                      "confidence. Ticks: one per answer.", className="qp-muted qp-small"),
             *dist,
+            # Who gave each response, highest score first; a click opens that answer (2026-12-19).
+            html.Div("Who said what", className="qp-sub-title"),
+            _who_list([(r, _fmt(r.score), "") for r in sorted(answers, key=lambda r: -r.score)], "dist"),
             *([html.Div("Over time", className="qp-sub-title"), _score_timeline(answers)]
               if len({r.doc_date for r in answers}) > 1 else []),
         ]),
@@ -1668,20 +1708,19 @@ def refresh(_rows, _keys, _btns, filter_row, hidden, edit, selected):
 )
 def pin_names(click):
     # ============================================================================
-    # CLICKABLE NAMES FROM A CHART (plan 17-11). Plotly's hover box cannot hold
-    # links, so a click on a bar pins its list under the chart instead (as the
-    # offline playground does). Each name is a `pqb` item, the same id the quote
-    # bank uses, so select() opens that answer exactly as clicking its cell does.
-    # The hover template is unchanged.
+    # A CLICK ON ONE ANSWER'S TICK under the score chart (user, 2026-12-19): a link to
+    # just that call, plus one that opens the answer in the sidebar. A bar click shows
+    # nothing here: the hover box names who is in the bar, and the "Who said what"
+    # list below the chart is always there. The hover template stays Dash's own.
     # ============================================================================
     pts = (click or {}).get("points") or []
-    data_ = pts[0].get("customdata") if pts else None
-    if not data_ or len(data_) < 2 or not data_[1]:
+    cd = pts[0].get("customdata") if pts else None
+    if not cd or cd[0] != "tick":
         return []
-    items = []
-    # Items are joined by U+0002 and key/label by U+0001: cell keys contain "|" themselves.
-    for part in data_[1].split("\u0002"):
-        key, _, label = part.partition("\u0001")
-        items.append(html.Div(label, id={"type": "pqb", "key": key}, n_clicks=0, className="qp-pin-item",
-                              title="Open this answer"))
-    return [html.Div("In this bar (click a name to open the answer):", className="qp-muted qp-small"), *items]
+    row = latest_scores(data.load_theme_scores()).get(cd[1])
+    if row is None:
+        return []
+    return [html.Div([html.B(f"{row.commentator} {_fmt(row.score)}"), f" · {row.source_label} · {_short_date(row.doc_date)}"]),
+            html.Div([dcc.Link("View call ↗", href=f"/call?doc={row.doc_id}&who={row.commentator}", className="qp-link"),
+                      html.Span(" · "),
+                      html.Span("Open answer", id={"type": "plist", "list": "pin", "key": row.cell_key}, n_clicks=0, className="qp-pin-item")])]

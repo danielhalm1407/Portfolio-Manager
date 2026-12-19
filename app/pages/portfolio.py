@@ -469,9 +469,36 @@ def layout(popout: bool = False, state=None, **_query):
         _more_popover(v0),
         # Date slider under the chart, one step per trading day, monthly labels. Kept in step
         # with the two date pickers and the range buttons by one callback (_sync_chart_dates).
-        dcc.RangeSlider(id="chart-slider", min=0, max=len(days) - 1, step=1,
-                        value=[_pos(days, s3), _pos(days, e3)], marks=_slider_marks(days),
-                        allowCross=False, updatemode="mouseup", className="chart-slider"),
+        # Its SPAN (min..max) defaults to 2015 onwards, not the whole price store back to the
+        # 1960s (user, 2026-12-19); the ☰ button beside it changes the span (_slider_span).
+        html.Div(className="slider-row", children=[
+            html.Button("", id="slider-span-btn", className="btn slider-span-btn",
+                        title="Toggle slider date range"),
+            html.Div(dcc.RangeSlider(id="chart-slider", min=_span_bounds(days, [_pos(days, s3), _pos(days, e3)])[0],
+                                     max=_span_bounds(days, [_pos(days, s3), _pos(days, e3)])[1], step=1,
+                                     value=[_pos(days, s3), _pos(days, e3)],
+                                     marks=_slider_marks(days, *_span_bounds(days, [_pos(days, s3), _pos(days, e3)])),
+                                     # allowCross (2026-12-19): with a short window the two handles
+                                     # overlap and a grab lands on the END handle, which could not pass
+                                     # the start one, so the slider would not move at all. Crossing is
+                                     # harmless: _sync_chart_dates sorts the two positions.
+                                     allowCross=True, updatemode="mouseup", className="chart-slider"),
+                     className="slider-wrap"),
+        ]),
+        # The span menu: From / To years, Apply and Reset (back to 2015 onwards).
+        html.Div(id="slider-span-pop", className="popover slider-span-pop", style={"display": "none"}, children=[
+            html.Div("Slider date range", className="pop-title"),
+            html.Div([html.Span("From", className="muted"),
+                      dcc.Dropdown(id="slider-span-from", options=_year_options(days), value=_SPAN_DEFAULT_FROM,
+                                   clearable=False, className="year-dd"),
+                      html.Span("to", className="muted"),
+                      dcc.Dropdown(id="slider-span-to", options=_year_options(days), value=int(days[-1].year),
+                                   clearable=False, className="year-dd")], className="row left"),
+            html.Div([html.Button("Apply", id="slider-span-apply", className="btn primary"),
+                      html.Button("Reset", id="slider-span-reset", className="btn"),
+                      html.Button("✕", id="slider-span-close", className="btn")], className="row"),
+        ]),
+        dcc.Store(id="slider-extent", storage_type="local", data={"from": _SPAN_DEFAULT_FROM, "to": None}),
     ], className="panel chart-panel")
 
     watch_panel = html.Div([
@@ -646,10 +673,42 @@ def _pos(days: pd.DatetimeIndex, d) -> int:
     return int(min(days.searchsorted(pd.Timestamp(d)), len(days) - 1))
 
 
-def _slider_marks(days: pd.DatetimeIndex) -> dict:
+# The slider's default span starts here (user, 2026-12-19): decades of history on one slider made
+# every handle move jump months at a time.
+_SPAN_DEFAULT_FROM = 2015
+
+
+def _year_options(days: pd.DatetimeIndex) -> list[dict]:
+    """Every calendar year the price store covers, newest first, for the span menu."""
+    return [{"label": str(y), "value": int(y)} for y in sorted({d.year for d in days}, reverse=True)]
+
+
+def _span_bounds(days: pd.DatetimeIndex, value, extent: dict | None = None) -> tuple[int, int]:
+    # ============================================================================
+    # THE SLIDER'S SPAN as (min, max) trading-day positions: from the start of the
+    # chosen From year to the end of the chosen To year (default 2015 to the data
+    # end), WIDENED to include the current window `value`, so a range button such
+    # as "All" or "10Y" that starts before the span moves the span rather than
+    # pinning both handles to one end. Positions stay global indices into `days`.
+    # ============================================================================
+    extent = extent or {}
+    y0 = int(extent.get("from") or _SPAN_DEFAULT_FROM)
+    y1 = extent.get("to")
+    lo = _pos(days, pd.Timestamp(year=y0, month=1, day=1))
+    hi = len(days) - 1 if not y1 else min(int(days.searchsorted(pd.Timestamp(year=int(y1) + 1, month=1, day=1))) - 1,
+                                            len(days) - 1)
+    if value:
+        lo, hi = min(lo, int(min(value))), max(hi, int(max(value)))   # handles may cross
+    return lo, max(hi, lo + 1)
+
+
+def _slider_marks(days: pd.DatetimeIndex, lo: int = 0, hi: int | None = None) -> dict:
     # One label per month start, "Jan 26" — readable at any window length up to a few years;
     # beyond ~3 years only every third month is labelled so the labels do not collide.
-    starts = [i for i in range(len(days)) if i == 0 or days[i].month != days[i - 1].month]
+    # lo..hi (17-12 span menu, 2026-12-19): label only the slider's current span; marks stay keyed
+    # by global trading-day position, so they line up with the slider's min..max.
+    hi = len(days) - 1 if hi is None else hi
+    starts = [i for i in range(lo, hi + 1) if i == lo or days[i].month != days[i - 1].month]
     if len(starts) <= 36:
         fmt = "%b %y"
     elif len(starts) <= 96:
@@ -659,21 +718,51 @@ def _slider_marks(days: pd.DatetimeIndex) -> dict:
         # Decades of history (the price store reaches back to 1972, 2026-12-13): every third
         # month would still be hundreds of labels, so label year starts only, as "2009", and
         # thin those to at most ~20 so the row stays readable.
-        starts = [i for i in starts if i == 0 or days[i].year != days[i - 1].year]
+        starts = [i for i in starts if i == lo or days[i].year != days[i - 1].year]
         starts = starts[::-(-len(starts) // 20)]
         fmt = "%Y"
     return {i: {"label": f"{days[i]:{fmt}}", "style": {"color": "#8b949e", "fontSize": "10px"}}
             for i in starts}
 
 
-@dash.callback(Output("chart-slider", "max"), Output("chart-slider", "marks"),
-               Input("data-version", "data"), prevent_initial_call=True)
-def _slider_scale(_v):
-    # Only after a Refresh: the first scale is built into the layout itself, because a value
-    # set before the slider knows its max is clamped into [0, 1] and both handles end up at
-    # the ends.
+@dash.callback(Output("chart-slider", "min"), Output("chart-slider", "max"), Output("chart-slider", "marks"),
+               Input("data-version", "data"), Input("slider-extent", "data"), Input("chart-slider", "value"))
+# Runs on page load too: the span the user chose last time is in local storage, and the layout
+# can only build the default one.
+def _slider_scale(_v, extent, value):
+    # After a Refresh, a new span from the ☰ menu, or a window that moved outside the span. The
+    # first scale is built into the layout itself, because a value set before the slider knows
+    # its max is clamped into [0, 1] and both handles end up at the ends. The span follows
+    # _span_bounds: the chosen years, widened to include the current window (2026-12-19).
     days = _trading_days()
-    return len(days) - 1, _slider_marks(days)
+    lo, hi = _span_bounds(days, value, extent)
+    return lo, hi, _slider_marks(days, lo, hi)
+
+
+@dash.callback(Output("slider-extent", "data"), Output("slider-span-pop", "style"),
+               Input("slider-span-btn", "n_clicks"), Input("slider-span-apply", "n_clicks"),
+               Input("slider-span-reset", "n_clicks"), Input("slider-span-close", "n_clicks"),
+               State("slider-span-from", "value"), State("slider-span-to", "value"),
+               State("slider-span-pop", "style"), prevent_initial_call=True)
+def _slider_span(_btn, _apply, _reset, _close, y0, y1, style):
+    # ============================================================================
+    # THE ☰ SPAN MENU. The button toggles the popover; Apply stores the From / To
+    # years (To at the latest year means "to the data end", so new data extends it);
+    # Reset goes back to 2015 onwards. The one writer of slider-extent.
+    # ============================================================================
+    trig = ctx.triggered_id
+    hidden, shown = {"display": "none"}, {"display": "block"}
+    if trig == "slider-span-btn":
+        return no_update, (hidden if (style or {}).get("display") == "block" else shown)
+    if trig == "slider-span-close":
+        return no_update, hidden
+    if trig == "slider-span-reset":
+        return {"from": _SPAN_DEFAULT_FROM, "to": None}, hidden
+    days = _trading_days()
+    y0, y1 = int(y0), int(y1)
+    if y0 > y1:
+        y0, y1 = y1, y0
+    return {"from": y0, "to": None if y1 >= days[-1].year else y1}, hidden
 
 
 @dash.callback(Output("chart-slider", "value"), Output("chart-start", "date"),
@@ -691,7 +780,9 @@ def _sync_chart_dates(preset, slider, start, end, _v, pf_name=None, cf=None):
     days = _trading_days()
     trig = ctx.triggered_id
     if trig == "chart-slider" and slider:
-        s, e = days[slider[0]], days[slider[1]]
+        # Sorted: the handles may cross (allowCross), so either can end up first.
+        lo, hi = sorted(slider)
+        s, e = days[lo], days[hi]
     elif trig in ("chart-start", "chart-end") and start and end:
         s, e = pd.Timestamp(start), pd.Timestamp(end)
         if s > e:
