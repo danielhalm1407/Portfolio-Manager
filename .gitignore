@@ -27,10 +27,10 @@ data/raw/portfolio history/
 # public. The paper book, order logs, outputs and the shared price store are still tracked.
 # The per-instrument packets and raw "personal_*" price pulls are kept local with them, because
 # their file lists reveal every instrument the personal account held.
-data/processed/saved_portfolios/personal/
-data/processed/price_packets/
-data/raw/market/personal_*/
-data/raw/market/ibkr_personal_*/
+# 2026-12-19 (user): reversed. The personal book, its price packets and the raw personal price
+# pulls are now TRACKED, knowing the repo is public, so the hosted console (phase 20) can show
+# the real account. They were checked before the first commit: no Notes column, no bank sort
+# codes, account or card numbers. The Trading 212 statement exports above stay ignored.
 # Stray screenshots dropped into data/ that are not portfolio data.
 data/add-in-images/
 # The paper account's order log and daily book (plan 10-08) ARE tracked (user, 2026-12-07):
