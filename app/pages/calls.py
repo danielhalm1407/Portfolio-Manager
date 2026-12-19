@@ -38,8 +38,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import console_data as data  # noqa: E402
 from portutils.research.calls import parse_guests, same_person  # noqa: E402
 from portutils.research.scores import latest_scores, score_colour  # noqa: E402
+from components.job_chip import job_chip, register_job_chip  # noqa: E402
 
 dash.register_page(__name__, path="/calls", name="Calls", title="Calls tracker")
+# The toolbar's scoring-job chip polls under the "calls" prefix (components/job_chip.py).
+register_job_chip("calls")
 
 _ET = ZoneInfo("America/New_York")
 _METHOD = {"feed_tag": "Feed transcript", "show_notes": "Show-notes transcript",
@@ -109,6 +112,8 @@ def layout():
                            options=[{"label": "Group by call", "value": "grouped"},
                                     {"label": "One row per expert", "value": "flat"},
                                     {"label": "Calls only", "value": "calls"}]),
+            # "+ Add calls" and the scoring-job chip (plan 17-10), shared with the Themes toolbar.
+            job_chip("calls"),
         ]),
         html.Div(id="calls-table-wrap", className="calls-wrap"),
     ])
@@ -139,8 +144,10 @@ def _matches(q: str, *fields) -> bool:
     Input("calls-collapsed", "data"),
     Input("calls-mode", "value"),
     Input("calls-search", "value"),
+    # A finished scoring job (plan 17-10) redraws the list, so new calls appear without a reload.
+    Input("calls-job-done", "data"),
 )
-def render_calls(collapsed, mode, search):
+def render_calls(collapsed, mode, search, _job_done=None):
     # ============================================================================
     # THE CALLS TABLE. "Group by call": a header row per call, its experts beneath
     # (collapsible). "One row per expert": the experts only, each carrying its call.

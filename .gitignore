@@ -85,3 +85,5 @@ data/raw/commentary/
 # Their passage splits carry the same text, so they stay local too (theme scoring console plan).
 # The score ledger that points at them (data/processed/theme_scores/) IS tracked: ids, not text.
 data/processed/commentary/
+# Console scoring jobs (plan 17-10): specs and status files for one laptop's runs, not shared state.
+data/processed/jobs/

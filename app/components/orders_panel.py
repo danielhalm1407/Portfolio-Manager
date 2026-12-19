@@ -246,10 +246,14 @@ def suggestions_table(orders, meta=None) -> html.Div:
     # Select / deselect all (AC-2): ONE tick box in the column's header, the same square as the
     # rows' (user, 2026-12-07: a tick box, not "All" / "None" buttons). Ticked: every row
     # ticked; unticked: none. It starts ticked, like the rows.
+    # Three states since plan 17-10 (skill tick-box-select-all): a dash when only some rows are
+    # ticked. The wrapper's data-state drives it through assets/tristate.js; _select_all keeps
+    # the state current as rows are ticked.
     tick_head = html.Th(html.Div(
         dcc.Checklist([{"label": "", "value": "all"}], ["all"], id="osel-master",
                       className="osel"),
-        title="Select / deselect all"), className="tick-cell")
+        id="osel-master-wrap", className="tri", title="Select / deselect all", **{"data-state": "all"}),
+        className="tick-cell")
     return html.Div([
         html.Div([
             html.Span(f"Suggested orders · {meta.get('book') or 'demo'}", className="panel-title"),
@@ -495,13 +499,23 @@ def _launch(_save, _now, _sel, _refresh, _new, _row_clicks, rows, ticked, sessio
 
 
 @dash.callback(Output({"type": "osel", "row": dash.ALL}, "value"),
+               Output("osel-master", "value"),
+               Output("osel-master-wrap", "data-state"),
                Input("osel-master", "value"),
+               Input({"type": "osel", "row": dash.ALL}, "value"),
                State({"type": "osel", "row": dash.ALL}, "id"), prevent_initial_call=True)
-def _select_all(master, ids):
+def _select_all(master, rows, ids):
     # Select / deselect all (AC-2): the header tick box puts every row's tick box on, or off.
-    if master:
-        return [[i["row"]] for i in ids]
-    return [[] for _ in ids]
+    # Since plan 17-10 the rows feed back too (skill tick-box-select-all), in this ONE callback so
+    # master and rows never form a circular dependency between two callbacks:
+    #   master clicked -> every row on or off, and the master's state follows
+    #   a row clicked  -> rows untouched; master ticked only if every row is, a dash if some are
+    if ctx.triggered_id == "osel-master":
+        on = bool(master)
+        return ([[i["row"]] for i in ids] if on else [[] for _ in ids]), master, ("all" if on else "none")
+    n = sum(1 for v in rows if v)
+    state = "all" if ids and n == len(ids) else ("some" if n else "none")
+    return [no_update] * len(ids), (["all"] if state == "all" else []), state
 
 
 @dash.callback(Output("orders-session-pop", "style"), Output("orders-session-list", "children"),

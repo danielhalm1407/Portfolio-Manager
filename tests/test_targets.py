@@ -112,3 +112,31 @@ def test_edits_stick_for_the_day_and_closed_tws_sends_nothing(tmp_path, monkeypa
     assert again["targets"] == {"IGUS": 0.95}
     # The next day starts from the book's own targets.
     assert len(S.run(today=day + dt.timedelta(days=1))["targets"]) == 35
+
+
+# ---- Yield targets -> bond returns (plan 17-11) ----
+
+def test_bond_return_carry_plus_duration():
+    from portutils.research.targets import bond_return
+    # 10y from 4.2% to 3.5% over one year, duration 8.2: 4.2 carry + 8.2 x 0.7 = 9.94.
+    assert abs(bond_return(4.2, 3.5, 1.0, 8.2) - 9.94) < 1e-9
+    # Yields up hurts: 4.0% to 5.0% over a year loses 8.2 - 4.0 = -4.2.
+    assert abs(bond_return(4.0, 5.0, 1.0, 8.2) + 4.2) < 1e-9
+
+
+def test_convert_yield_reference_assumes_one_year_without_horizon():
+    from portutils.research.targets import convert
+    ref = {"ticker": "^TNX", "name": "US 10y yield", "kind": "yield", "duration": 8.2}
+    out = convert({"mid": 3.5, "unit": "% US 10-year yield (range centre), near term"}, ref,
+                  ("2026-12-08", 4.2), ("2026-12-18", 4.0), "2026-12-08")
+    assert out["kind"] == "yield" and out["assumed_1y"] and out["years"] == 1.0
+    assert abs(out["at_call"]["mid"] - 9.94) < 1e-9
+    assert abs(out["now"]["mid"] - (4.0 + 8.2 * 0.5)) < 1e-9
+
+
+def test_implied_text_for_yield_reads_as_bond_return():
+    from portutils.research.targets import convert, implied_text
+    ref = {"ticker": "^TNX", "name": "US 10y yield", "kind": "yield", "duration": 8.2}
+    out = convert({"mid": 3.5, "unit": "% 10y yield, near term"}, ref, ("2026-12-08", 4.2), ("2026-12-18", 4.0), "2026-12-08")
+    t = implied_text(out)
+    assert "bond return" in t and "(assumed)" in t and "4.20% at call" in t

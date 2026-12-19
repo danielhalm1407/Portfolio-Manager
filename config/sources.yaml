@@ -66,6 +66,56 @@ podcasts:
     # No transcript in the feed or the notes; Goldman's site offers them on request only.
     transcript: [whisper]
 
+  # ---- Added 2026-12-18 (PAUL plan 17-10, Task 0), user's list. Feeds resolved through Apple's
+  # public search API (itunes.apple.com/search?media=podcast). Transcript methods are cheapest
+  # first, as above; run src/pipelines/check_sources.py after any edit here to see which works.
+
+  gs_exchanges:
+    name: "Exchanges (Goldman Sachs)"
+    apple_id: 948913991
+    feed_url: "https://feeds.megaphone.fm/GLD9218176758"
+    select:
+      mode: latest
+      count: 2
+    # Same Megaphone host as The Markets: no transcript tag expected, so whisper is the fallback.
+    transcript: [feed_tag, whisper]
+
+  hsbc_macro_brief:
+    name: "The Macro Brief (HSBC Global Research)"
+    apple_id: 1690393154
+    feed_url: "https://feeds.acast.com/public/shows/6476e27317ed970011e62580"
+    select:
+      mode: latest
+      count: 2
+    transcript: [feed_tag, whisper]
+
+  hsbc_banyan_tree:
+    name: "Under the Banyan Tree (HSBC Global Research)"
+    apple_id: 1702829388
+    feed_url: "https://feeds.acast.com/public/shows/64db93c01796c400110e0ce3"
+    select:
+      mode: latest
+      count: 2
+    transcript: [feed_tag, whisper]
+
+  barclays_brief:
+    name: "Barclays Brief (Barclays Investment Bank)"
+    apple_id: 1844623855
+    feed_url: "https://feeds.captivate.fm/barclays-brief/"
+    select:
+      mode: latest
+      count: 3
+    transcript: [feed_tag, whisper]
+
+  reuters_morning_bid:
+    name: "Reuters Morning Bid"
+    apple_id: 1854858291
+    feed_url: "https://feeds.megaphone.fm/THRH7907651499"
+    select:
+      mode: latest
+      count: 3
+    transcript: [feed_tag, whisper]
+
 # faster-whisper settings for the `whisper` method.
 #   model        : "small.en" transcribed a 12-minute episode in ~110 s on 4 CPU cores with
 #                  clean output. "base.en" is ~2x faster and noticeably sloppier on names and

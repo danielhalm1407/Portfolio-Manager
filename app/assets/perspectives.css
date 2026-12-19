@@ -6,6 +6,7 @@
      - the call view docks at the far right (as in Junior.ai); the question sidebar sits to its left.
    Everything is scoped under .persp-page so nothing leaks into the console. */
 
+:root { --panel-w: 420px; }   /* default sidebar width; the drag handle overrides it on <html> */
 .persp-page {
     --n-bg: #0e1621;          /* navy surfaces */
     --n-surface: #141e2b;
@@ -19,7 +20,8 @@
     --t-head: #f6f8fa;
     --t-ink: #1f2328;
     --t-muted: #656d76;
-    --panel-w: 420px;
+    /* --panel-w (the sidebar width) is declared on :root below, not here: the drag handle sets it
+       on <html>, and a value declared on .persp-page would override that and pin it at 420px. */
     --drawer-w: 560px;
     --nav-h: 38px;
     background: #ffffff;
@@ -390,7 +392,10 @@ body.persp-resizing { user-select: none; cursor: col-resize; }
 /* ---- Per-row sort & filter menu (2026-12-14). The menu is position: fixed and placed by
    perspectives.js, because the sticky row header clips anything that overflows it. ---- */
 .persp-table .persp-rowhead { padding-right: 32px; }
-.persp-view { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); }
+/* Centred with a negative margin, NOT transform: a transformed parent turns the menu's
+   position: fixed into "relative to this wrapper", which opened it ~400px below the row,
+   off screen (bug found 2026-12-18). The button is 18px tall, hence -9px. */
+.persp-view { position: absolute; right: 6px; top: 50%; margin-top: -9px; }
 .persp-view-btn { width: 20px; height: 18px; border: 1px solid transparent; border-radius: 5px; cursor: pointer; padding: 0;
     background-color: transparent; position: relative; opacity: .45; }
 .persp-view-btn::after { content: ""; position: absolute; inset: 2px 3px; background-color: var(--t-muted);
@@ -419,3 +424,128 @@ body.persp-resizing { user-select: none; cursor: col-resize; }
     .persp-grip-y::after { content: ""; position: absolute; left: 35%; right: 35%; bottom: 3px; height: 4px; border-radius: 2px; background: rgba(47, 111, 222, .45); }
     .persp-view-btn { opacity: 1; }
 }
+/* ---- Add calls page (plan 17-10). ---- */
+.addc-body { padding: 14px 18px; max-width: 1100px; }
+.addc-table { border-collapse: collapse; width: 100%; font-size: 12.5px; background: #fff; }
+.addc-table th { text-align: left; font-weight: 600; color: var(--t-muted); border-bottom: 1px solid var(--t-line); padding: 6px 8px; }
+.addc-table td { border-bottom: 1px solid #eef0f3; padding: 6px 8px; }
+.addc-table .num { text-align: right; }
+.addc-name { font-weight: 600; }
+.addc-off td { color: #9aa3ad; }
+.addc-off .addc-name { font-weight: 500; }
+.addc-note { max-width: 380px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--t-muted); }
+.addc-actions { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
+.addc-score label { cursor: pointer; }
+.addc-start:disabled { opacity: .5; cursor: progress; }
+.addc-msg { color: var(--t-muted); }
+.addc-status { margin-top: 14px; }
+.addc-status-head { margin-bottom: 6px; }
+.addc-log { background: #f6f8fa; border: 1px solid var(--t-line); border-radius: 6px; padding: 8px 10px; font-size: 11.5px;
+            max-height: 260px; overflow: auto; white-space: pre-wrap; }
+/* The tick boxes here sit on a white page, so their unticked square is light, not the console's dark. */
+.addc-table .osel input[type="checkbox"]:not(:checked):not(:indeterminate) { background-color: #fff; }
+/* ---- Job chip and Add calls link on the toolbars (plan 17-10). ---- */
+.job-tools { display: inline-flex; align-items: center; gap: 8px; }
+.tb-add { text-decoration: none; white-space: nowrap; }
+.job-chip:empty { display: none; }
+.job-chip { padding: 2px 10px; border-radius: 12px; font-size: 11.5px; white-space: nowrap; }
+.job-run { background: #eef3fd; color: #2f6fde; }
+.job-done { background: #e9f6ec; color: #1d6b34; }
+.job-fail { background: #fdecec; color: #a12a2a; }
+/* ---- Refresh buttons (plan 17-10): a small white rounded square with a two-arrow refresh icon,
+   drawn as a CSS mask so it takes the theme's colours. Hidden until its row, column or cell is
+   hovered, like the row filter button. ---- */
+.persp-refresh { width: 18px; height: 18px; padding: 0; border: 1px solid var(--t-line); border-radius: 5px;
+    background: #fff; cursor: pointer; position: relative; opacity: 0; transition: opacity .12s;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .08); }
+.persp-refresh::after { content: ""; position: absolute; inset: 2px; background-color: var(--t-muted);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 11a8 8 0 0 0-14.6-4.4'/%3E%3Cpath d='M4 3.5v4h4'/%3E%3Cpath d='M4 13a8 8 0 0 0 14.6 4.4'/%3E%3Cpath d='M20 20.5v-4h-4'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 11a8 8 0 0 0-14.6-4.4'/%3E%3Cpath d='M4 3.5v4h4'/%3E%3Cpath d='M4 13a8 8 0 0 0 14.6 4.4'/%3E%3Cpath d='M20 20.5v-4h-4'/%3E%3C/svg%3E") center / contain no-repeat; }
+.persp-refresh:hover { border-color: var(--n-accent-strong, #2f6fde); }
+.persp-refresh:hover::after { background-color: var(--n-accent-strong, #2f6fde); }
+.persp-rowhead:hover .persp-refresh, .persp-colhead:hover .persp-refresh, .persp-cell:hover .persp-refresh { opacity: 1; }
+/* Row headers: sits left of the filter button, which is at right: 6px. */
+.persp-table .persp-rowhead { padding-right: 56px; }
+.persp-refresh-row, .persp-refresh-theme { position: absolute; right: 30px; top: 50%; transform: translateY(-50%); }
+/* Column header: top-right corner of the speaker's header cell (sticky, so already a
+   positioning context: no position override here, or the header would stop sticking). */
+.persp-refresh-col { position: absolute; top: 3px; right: 3px; }
+/* Cells: top-left corner, small, so it never covers the score chip's number. */
+.persp-refresh-cell, .persp-refresh-tcell { position: absolute; top: 1px; left: 2px; width: 15px; height: 15px; border-radius: 4px; }
+.persp-refresh-cell::after, .persp-refresh-tcell::after { inset: 2px; }
+.persp-refresh-note:empty { display: none; }
+@media (hover: none) { .persp-refresh { opacity: .8; } }
+/* ---- Column and question pickers (plan 17-10). ---- */
+.tb-pick { display: inline-flex; align-items: center; gap: 6px; }
+/* Three rounded squares: the picker icon. */
+.tb-pick-icon { width: 13px; height: 13px; background-color: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='1' width='6' height='6' rx='1.6'/%3E%3Crect x='9' y='1' width='6' height='6' rx='1.6'/%3E%3Crect x='1' y='9' width='6' height='6' rx='1.6'/%3E%3Crect x='9' y='9' width='6' height='6' rx='1.6' fill-opacity='.35'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='1' width='6' height='6' rx='1.6'/%3E%3Crect x='9' y='1' width='6' height='6' rx='1.6'/%3E%3Crect x='1' y='9' width='6' height='6' rx='1.6'/%3E%3C/svg%3E") center / contain no-repeat; }
+.pick-card { display: none; }
+/* A zero-height anchor in the page's flex column, right after the toolbar; the box inside it is
+   absolute from there. (An absolute child of a flex container with no `top` jumps to the top of
+   the container, which put the first version over the toolbar.) */
+.pick-card-open { display: block; position: relative; height: 0; flex: 0 0 0; z-index: 70; }
+.pick-box { position: absolute; top: 4px; left: 330px; width: 380px; max-height: 70vh; overflow: hidden; background: #fff;
+    border: 1px solid #d5dbe3; border-radius: 10px; box-shadow: 0 10px 30px rgba(15, 23, 42, .18); font-size: 12.5px; }
+.pick-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-bottom: 1px solid #eef0f3; }
+.pick-title { font-weight: 600; }
+.pick-body { max-height: calc(70vh - 44px); overflow: auto; padding: 6px 4px 8px; }
+.pick-line { display: flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 6px; }
+.pick-line:hover { background: #f4f6f9; }
+.pick-d1 { padding-left: 26px; }
+.pick-d2 { padding-left: 46px; }
+.pick-d0:first-child { border-bottom: 1px solid #eef0f3; border-radius: 0; margin-bottom: 3px; font-weight: 600; }
+.pick-x, .pick-x-pad { width: 16px; flex: 0 0 16px; border: none; background: none; padding: 0; cursor: pointer; color: var(--t-muted); }
+.pick-label { flex: 1 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pick-extra { color: var(--t-muted); font-size: 11px; white-space: nowrap; }
+/* The three-state tick: same square as the console's other tick boxes, light page version. */
+.pick-tick { width: 14px; height: 14px; flex: 0 0 14px; padding: 0; border: 1px solid #8a929c; border-radius: 3px; background: #fff;
+    cursor: pointer; background-repeat: no-repeat; background-position: center; background-size: 10px 10px; }
+.pick-tick:hover { border-color: #2f6fde; }
+.pick-on { border-color: #2f6fde; background-color: #2f6fde;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 6.3l2 2 4-4.6' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.pick-some { border-color: #2f6fde; background-color: #2f6fde;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 6h6' fill='none' stroke='white' stroke-width='1.9' stroke-linecap='round'/%3E%3C/svg%3E"); }
+/* The row header holding an open sort/filter menu sits above the other rows' sticky headers
+   (each is z-index 1 and later rows paint over earlier ones), so the menu is never cut off
+   where it crosses the question column (2026-12-18). */
+.persp-table .persp-rowhead:has(.persp-view.open) { z-index: 6; }
+/* Sidebar resize handle (plan 17-11): a thin strip on the panel's left edge. Sticky + float so it
+   stays put while the panel's own content scrolls; touch-action none so a finger drags it on the
+   iPad instead of scrolling the panel. */
+.persp-grip-panel { position: sticky; top: -16px; float: left; width: 7px; height: calc(100vh - var(--nav-h));
+    margin: -16px 0 0 -16px; cursor: ew-resize; touch-action: none; z-index: 3; }
+.persp-grip-panel:hover, .persp-grip-panel.dragging { background: rgba(126, 184, 247, .45); }
+/* ---- Editable, versioned summary (plan 17-11). Sits on the navy sidebar. ---- */
+.qp-summary-edit { width: 100%; min-height: 120px; box-sizing: border-box; resize: vertical; font: inherit; line-height: 1.45;
+    background: rgba(255, 255, 255, .04); color: inherit; border: 1px solid var(--n-line); border-radius: 6px; padding: 8px; }
+.qp-summary-edit:focus { outline: none; border-color: #7eb8f7; }
+.qp-save-icon { width: 24px; height: 24px; border: 1px solid var(--n-line); border-radius: 6px; background: transparent; cursor: pointer;
+    position: relative; }
+.qp-save-icon::after { content: ""; position: absolute; inset: 4px; background-color: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M5 3h11l3 3v15H5z'/%3E%3Cpath d='M8 3v6h8V3'/%3E%3Crect x='8' y='13' width='8' height='6'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M5 3h11l3 3v15H5z'/%3E%3Cpath d='M8 3v6h8V3'/%3E%3Crect x='8' y='13' width='8' height='6'/%3E%3C/svg%3E") center / contain no-repeat; }
+.qp-save-icon:hover { border-color: #7eb8f7; color: #7eb8f7; }
+.qp-sum-ask { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.qp-sum-versions { margin-top: 10px; }
+.qp-sum-versions > summary { cursor: pointer; color: #7eb8f7; font-size: 12px; }
+.qp-sum-version { border-top: 1px solid var(--n-line); padding: 8px 0; font-size: 12px; }
+.qp-sum-version-text { white-space: pre-wrap; margin-top: 4px; opacity: .9; }
+/* Pinned names under a chart after a bar click (plan 17-11): each opens that answer. */
+.qp-pin:empty { display: none; }
+.qp-pin { margin: 4px 0 8px; padding: 6px 8px; border: 1px solid var(--n-line); border-radius: 6px; }
+.qp-pin-item { cursor: pointer; color: #7eb8f7; padding: 2px 0; font-size: 12px; }
+.qp-pin-item:hover { text-decoration: underline; }
+/* Easier to find (2026-12-19): 10px wide with a faint always-visible line, brighter on hover. */
+.persp-grip-panel { width: 10px; background: linear-gradient(90deg, transparent 4px, rgba(126, 184, 247, .28) 4px 6px, transparent 6px); }
+/* Chart hover box with clickable names (plan 17-11): replaces Plotly's label on the sidebar charts. */
+.chart-tip { display: none; position: fixed; z-index: 90; max-width: 300px; padding: 6px 9px; border-radius: 4px;
+    background: #9ed4a4; color: #12321b; border: 1px solid #5b8f63; font: 12px/1.45 system-ui, sans-serif;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .35); }
+.chart-tip-head { font-weight: 700; margin-bottom: 1px; }
+.chart-tip-item { cursor: pointer; }
+.chart-tip-item:hover { text-decoration: underline; }
+.qp-who-row { cursor: pointer; border-radius: 4px; }
+.qp-who-row:hover { background: rgba(126, 184, 247, .1); }
+.qp-who-row:hover .qp-imp-who { color: #7eb8f7; text-decoration: underline; }

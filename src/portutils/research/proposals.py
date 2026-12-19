@@ -66,7 +66,8 @@ def _verify_quote(passages: list[Passage], by_id: dict[str, Passage], pid: str, 
 
 
 def check_proposal(prop: dict, *, doc: dict, passages: list[Passage], sub_theme_ids: dict[str, str],
-                   current: dict[str, ScoreRow], now: str | None = None) -> Checked:
+                   current: dict[str, ScoreRow], now: str | None = None,
+                   replace_approved: bool = False) -> Checked:
     # ============================================================================
     # ONE PROPOSAL -> Checked.
     #   doc            {doc_id, doc_date, doc_title, source_label} for the call
@@ -127,8 +128,13 @@ def check_proposal(prop: dict, *, doc: dict, passages: list[Passage], sub_theme_
         created=now or datetime.now(timezone.utc).isoformat(timespec="seconds"),
     )
     # Gate 4: an answer the user approved is never superseded by a model proposal.
+    # The one exception (plan 17-10): a regenerate the USER started on this answer's scope
+    # (replace_approved=True). The new row is still only `proposed`; the approved row stays in the
+    # append-only history, and the difference is noted so the report shows what moved.
     prior = current.get(row.cell_key)
-    if prior is not None and is_approved(prior):
+    if prior is not None and is_approved(prior) and replace_approved:
+        out.notes.append(f"replaces your approved {prior.score:+d} (you asked for this re-score)")
+    elif prior is not None and is_approved(prior):
         out.differs_from_approved = prior
         out.reasons.append(f"you approved {prior.score:+d} for this answer; the proposal is {score:+d}")
         return out
