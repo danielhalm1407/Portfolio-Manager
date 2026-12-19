@@ -161,8 +161,10 @@
         Object.keys(sizes).forEach(function (k) { document.documentElement.style.setProperty(k, sizes[k] + "px"); });
     }
     applySizes();
-    function grip(th, cls, prop, axis, min, max) {
+    function grip(th, cls, prop, axis, min, max, sign) {
         // One handle per header cell; dragging sets `prop` from the cell's starting size.
+        // sign -1 (the sidebar's LEFT edge, 17-11): dragging left makes it wider.
+        sign = sign || 1;
         if (!th || th.querySelector("." + cls)) return;
         var g = document.createElement("span");
         g.className = cls;
@@ -178,7 +180,7 @@
             var base = axis === "x" ? th.getBoundingClientRect().width : th.getBoundingClientRect().height;
             g.classList.add("dragging"); document.body.classList.add("persp-resizing");
             function move(e) {
-                var v = Math.max(min, Math.min(max, base + ((axis === "x" ? e.clientX : e.clientY) - start)));
+                var v = Math.max(min, Math.min(max, base + sign * ((axis === "x" ? e.clientX : e.clientY) - start)));
                 sizes[prop] = Math.round(v); document.documentElement.style.setProperty(prop, sizes[prop] + "px");
             }
             function up() {
@@ -195,7 +197,9 @@
             ev.stopPropagation(); delete sizes[prop]; document.documentElement.style.removeProperty(prop);
             try { localStorage.setItem(SIZE_KEY, JSON.stringify(sizes)); } catch (e) {}
         });
-        th.appendChild(g);
+        // The sidebar's handle goes FIRST, so its sticky float sits at the top-left of the panel
+        // and stays there while the panel scrolls; header cells take theirs at the end, as before.
+        if (sign === -1) { th.insertBefore(g, th.firstChild); } else { th.appendChild(g); }
     }
     function addGrips() {
         var head = document.querySelector(".persp-table .persp-group-row + tr");
@@ -203,11 +207,90 @@
         grip(head.querySelector(".persp-corner"), "persp-grip-x", "--persp-rowhead-w", "x", 120, 600);
         head.querySelectorAll(".persp-colhead").forEach(function (th) { grip(th, "persp-grip-x", "--persp-col-w", "x", 56, 260); });
         grip(head.querySelector(".persp-corner"), "persp-grip-y", "--persp-head-h", "y", 40, 220);
+        // The question sidebar's left edge (plan 17-11): drag to widen it up to 85% of the window.
+        // It sets --panel-w, which the grid's right margin already follows.
+        var panel = document.querySelector(".persp-panel-open");
+        if (panel) grip(panel, "persp-grip-panel", "--panel-w", "x", 320, Math.round(window.innerWidth * 0.85), -1);
+    }
+
+    // ============================================================================
+    // CLICKABLE NAMES IN CHART HOVER BOXES (plan 17-11, user 2026-12-19). Plotly's
+    // own hover label cannot hold links, so on the sidebar's score and implied-
+    // return charts (dcc.Graph ids {"type": "pchart", ...}) its label is hidden by
+    // CSS and this box takes over: same header and names, but it stays open while
+    // the pointer moves into it, and each name is a link. A click writes the
+    // answer's cell key to the persp-hover-pick store (dash_clientside.set_props);
+    // themes.select() then opens that answer, as clicking its grid cell does.
+    // The bars' customdata is [hover text, "key\u0001label" items joined by \u0002].
+    // The server-side hover templates are untouched (kept for any other use).
+    // ============================================================================
+    // Named chartTip, not tip: perspectives.js already has a tip() for the grid's cell hovers,
+    // and a second `tip` in this scope overwrote it ("tip is not a function", 2026-12-19).
+    var chartTip = null, hideTimer = null;
+    function hoverBox() {
+        if (chartTip) return chartTip;
+        chartTip = document.createElement("div");
+        chartTip.className = "chart-chartTip";
+        chartTip.addEventListener("mouseenter", function () { clearTimeout(hideTimer); });
+        chartTip.addEventListener("mouseleave", function () { chartTip.style.display = "none"; });
+        document.body.appendChild(chartTip);
+        return chartTip;
+    }
+    function showTip(gd, ev) {
+        var pt = ev.points && ev.points[0];
+        var cd = pt && pt.customdata;
+        // Only bars carry the name list; any other point (the rug ticks) keeps Plotly's own label.
+        var own = !!(cd && cd.length >= 2 && cd[1]);
+        gd.classList.toggle("chartTip-own", own);
+        if (!own) return;
+        clearTimeout(hideTimer);
+        var box = hoverBox();
+        // The bar's own colour, as Plotly's label uses, with dark text on it.
+        var mc = pt.data.marker && pt.data.marker.color;
+        box.style.background = (Array.isArray(mc) ? mc[pt.pointNumber] : mc) || "#9ed4a4";
+        // Header like the Plotly label: "+50 ± 10 · 4 approved" (score chart) or "3.2% · 4" (returns).
+        var isScore = gd.closest('[id*="score"]') !== null;
+        var x = pt.x, head = isScore ? ((x > 0 ? "+" : "") + Math.round(x) + " ± 10 · " + pt.y + " " + (pt.data.name || ""))
+                                     : (Number(x).toFixed(1) + "% · " + pt.y);
+        box.innerHTML = "";
+        var h = document.createElement("div"); h.className = "chart-chartTip-head"; h.textContent = head; box.appendChild(h);
+        cd[1].split("\u0002").forEach(function (item) {
+            var parts = item.split("\u0001");
+            var a = document.createElement("div");
+            a.className = "chart-chartTip-item"; a.textContent = parts[1] || parts[0]; a.title = "Open this answer";
+            a.addEventListener("click", function () {
+                if (window.dash_clientside && window.dash_clientside.set_props) {
+                    window.dash_clientside.set_props("persp-hover-pick", {data: {key: parts[0], t: Date.now()}});
+                }
+                box.style.display = "none";
+            });
+            box.appendChild(a);
+        });
+        // Place it beside the pointer, kept inside the window.
+        var e = ev.event || {}, px = e.clientX || 0, py = e.clientY || 0;
+        box.style.display = "block";
+        var w = box.offsetWidth, ht = box.offsetHeight;
+        box.style.left = Math.max(8, Math.min(px + 12, window.innerWidth - w - 8)) + "px";
+        box.style.top = Math.max(8, Math.min(py - ht / 2, window.innerHeight - ht - 8)) + "px";
+    }
+    function attachChartTips() {
+        document.querySelectorAll('[id*="pchart"] .js-plotly-plot').forEach(function (gd) {
+            if (gd.__tipBound || !gd.on) return;
+            gd.__tipBound = true;
+            gd.on("plotly_hover", function (ev) { showTip(gd, ev); });
+            // Leaving the bar: wait a moment so the pointer can reach the box and click a name.
+            gd.on("plotly_unhover", function () {
+                clearTimeout(hideTimer);
+                hideTimer = setTimeout(function () { if (chartTip) chartTip.style.display = "none"; }, 450);
+            });
+        });
     }
 
     // Scroll a newly drawn source passage into view, once per drawing.
     new MutationObserver(function () {
         addGrips();
+        // attachChartTips(); — paused 2026-12-19: the user chose to keep Dash's own hover label for
+        // now. The code above stays so a clickable hover box can come back with one line.
         // A Bear / Base / Bull summary click opens the sidebar focused on implied returns.
         var f = document.querySelector(".qp-focus:not([data-scrolled])");
         if (f) { f.setAttribute("data-scrolled", "1"); setTimeout(function () { f.scrollIntoView({ block: "start", behavior: "smooth" }); }, 150); }

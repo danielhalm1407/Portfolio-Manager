@@ -587,6 +587,13 @@ body:has(.console.popout) nav { display: none; }
     border-color: var(--accent); background-color: #1f2a37;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 6.3l2 2 4-4.6' fill='none' stroke='%237eb8f7' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
+/* Some but not all rows ticked: the master shows a dash (skill tick-box-select-all; the
+   indeterminate property is set by assets/tristate.js from the wrapper's data-state). */
+.osel input[type="checkbox"]:indeterminate {
+    border-color: var(--accent); background-color: #1f2a37;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 6h6' fill='none' stroke='%237eb8f7' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+.osel input[type="checkbox"]:disabled { opacity: .35; cursor: not-allowed; }
 .tick-head { display: flex; gap: 2px; }
 /* Send now: a sent row's button fades, so what is left to send stands out. */
 .send-now { white-space: nowrap; }
@@ -610,3 +617,16 @@ body:has(.console.popout) nav { display: none; }
 /* The suggested-orders toolbar a size down (user, 2026-12-07): Edit, Refresh, Send selected
    orders now, New rebalance and the session menu. */
 .orders-actions .btn.nav-btn { font-size: 10.5px; padding: 2px 9px; }
+/* Slider span menu (2026-12-19): ☰ button left of the date slider, popover with From / To years. */
+.slider-row { display: flex; align-items: center; gap: 4px; }
+.slider-wrap { flex: 1 1 auto; min-width: 0; }
+.slider-span-btn { width: 24px; height: 22px; padding: 0; position: relative; flex: 0 0 24px; }
+.slider-span-btn::after { content: ""; position: absolute; inset: 5px 5px; background:
+    linear-gradient(currentColor 0 0) top / 100% 2px no-repeat,
+    linear-gradient(currentColor 0 0) center / 100% 2px no-repeat,
+    linear-gradient(currentColor 0 0) bottom / 100% 2px no-repeat; }
+.slider-span-pop { position: absolute; left: 10px; bottom: 44px; z-index: 30; min-width: 280px; }
+.slider-span-pop .year-dd { width: 92px; }
+.chart-panel { position: relative; }   /* anchors the slider span popover */
+/* Smaller handles, so two close together are easier to tell apart and grab (2026-12-19). */
+.chart-slider .rc-slider-handle { width: 11px; height: 11px; margin-top: -4px; }

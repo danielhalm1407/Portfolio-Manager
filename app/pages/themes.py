@@ -38,7 +38,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import dash
-from dash import ALL, Input, Output, State, ctx, dcc, html, no_update
+from dash import ALL, MATCH, Input, Output, State, ctx, dcc, html, no_update
 
 # The app directory on the path, so `console_data` and `components` import the same way whether
 # the app is started from the repo root or from app/.
@@ -49,9 +49,14 @@ from components.transcript import question_before, render_transcript  # noqa: E4
 from portutils.research.imputation import anchors, impute, kde  # noqa: E402
 from portutils.research.targets import case_value, implied_text  # noqa: E402
 from portutils.research.scores import is_approved, latest_scores, score_colour, theme_rollup  # noqa: E402
+from portutils.research import jobs  # noqa: E402
+from components.job_chip import job_chip, register_job_chip  # noqa: E402
 import plotly.graph_objects as go  # noqa: E402
 
 dash.register_page(__name__, path="/themes", name="Themes", title="Theme perspectives")
+# The toolbar's scoring-job chip polls under the "persp" prefix; its done store redraws the grid
+# when a refresh or an Add calls job lands (components/job_chip.py, plan 17-10).
+register_job_chip("persp")
 
 # Short labels for the column headers, keyed by the document's show name.
 _SOURCE_SHORT = {
@@ -236,6 +241,15 @@ def layout():
         dcc.Store(id="persp-version", data=0),
         dcc.Store(id="persp-density", data="comfortable"),
         dcc.Store(id="persp-source-req", data=None),   # written by assets/perspectives.js
+        dcc.Store(id="persp-hover-pick", data=None),   # a name clicked in a chart hover box (perspectives.js)
+        # ---- Column and question pickers (plan 17-10, as in Junior.ai). HIDDEN items are stored,
+        # not shown ones, so a call or question added later appears by default. Session storage:
+        # the choice survives moving between pages, not closing the browser.
+        dcc.Store(id="persp-hidden", data={"cols": [], "subs": []}, storage_type="session"),
+        dcc.Store(id="persp-pick-open", data=None),     # "cols" | "qs" | None: which card is open
+        dcc.Store(id="persp-pick-exp", data=[]),        # tree nodes expanded inside the cards
+        # Summary saving (plan 17-11): {row, ask, msg, v}; written only by save_summary().
+        dcc.Store(id="persp-sum-state", data=None),
         # Toolbar: the grid's own first row, like an interview tracker's view bar.
         html.Div(className="persp-toolbar", children=[
             html.Div(className="tb-left", children=[
@@ -246,12 +260,24 @@ def layout():
                 html.Button("Expand all", id={"type": "ptool", "name": "expand"}, n_clicks=0, className="tb-btn"),
                 html.Button("Collapse all", id={"type": "ptool", "name": "collapse"}, n_clicks=0, className="tb-btn"),
                 html.Button("Density", id={"type": "ptool", "name": "density"}, n_clicks=0, className="tb-btn tb-density"),
+                # The pickers: a three-rounded-squares icon, then the word (plan 17-10).
+                html.Button([html.Span(className="tb-pick-icon"), "Columns"], id={"type": "ppickbtn", "name": "cols"},
+                            n_clicks=0, className="tb-btn tb-pick", title="Choose which podcasts, calls and speakers to show"),
+                html.Button([html.Span(className="tb-pick-icon"), "Questions"], id={"type": "ppickbtn", "name": "qs"},
+                            n_clicks=0, className="tb-btn tb-pick", title="Choose which themes and questions to show"),
+                html.Div(id="persp-pick-chip", className="tb-filter"),
                 html.Div(id="persp-filter-banner", className="tb-filter"),
             ]),
+            # "+ Add calls" and the scoring-job chip, shared with the Calls toolbar; beside them,
+            # what the last refresh click did ("Started: …" or why it did not start).
+            html.Span(id="persp-refresh-note", className="tb-stats persp-refresh-note"),
+            job_chip("persp"),
             html.Div(className="persp-legend", children=[
                 html.Span("−100"), html.Div(className="persp-legend-bar"), html.Span("+100"),
             ]),
         ]),
+        # The picker card: one at a time, drawn by render_picker under the toolbar.
+        html.Div(id="persp-pick-card", className="pick-card"),
         html.Div(id="persp-table-wrap", className="persp-table-wrap"),
         html.Div(id="persp-panel", className="persp-panel"),
         html.Div(id="persp-drawer-box", className="src-drawer"),
@@ -330,13 +356,17 @@ def set_filter(_clicks, _tools, current):
     Input({"type": "pcell", "key": ALL}, "n_clicks"),
     Input({"type": "psum", "row": ALL, "case": ALL}, "n_clicks"),
     Input({"type": "pqb", "key": ALL}, "n_clicks"),
+    # The chart "who said what" lists and the tick link (2026-12-19): same behaviour as pqb.
+    Input({"type": "plist", "list": ALL, "key": ALL}, "n_clicks"),
     Input({"type": "pwho", "key": ALL}, "n_clicks"),
     Input({"type": "pbtn", "name": ALL}, "n_clicks"),
     Input("persp-source-req", "data"),
+    # A name clicked inside a chart's hover box (plan 17-11; assets/perspectives.js writes it).
+    Input("persp-hover-pick", "data"),
     State("persp-selected", "data"),
     prevent_initial_call=True,
 )
-def select(_cells, _sums, _qb, _who, _btns, source_req, current):
+def select(_cells, _sums, _qb, _lists, _who, _btns, source_req, hover_pick, current):
     # ============================================================================
     # WHAT THE SIDEBAR SHOWS: {"row": question id, "key": "col|sub", "tab": summary|who}.
     #   commentator chip   -> that answer (a theme-row chip: their first sub-theme answer)
@@ -349,6 +379,12 @@ def select(_cells, _sums, _qb, _who, _btns, source_req, current):
     cells = latest_scores(data.load_theme_scores())
     _, _, theme_of, subs_of = _taxonomy()
 
+    if trig == "persp-hover-pick":
+        # A name in a chart's hover box: that interviewee's answer, as clicking their cell does.
+        key = (hover_pick or {}).get("key")
+        if not key or key not in cells:
+            return no_update
+        return {"row": (current or {}).get("row") or key.rsplit("|", 1)[1], "key": key, "tab": "who"}
     if trig == "persp-source-req":
         if not source_req or source_req["key"] not in cells:
             return no_update
@@ -373,7 +409,7 @@ def select(_cells, _sums, _qb, _who, _btns, source_req, current):
             i = (i + (1 if name == "next" else -1)) % len(answers)
             return {**current, "key": answers[i], "tab": "who"}
         return no_update
-    if t in ("pqb", "pwho"):
+    if t in ("pqb", "pwho", "plist"):
         # A quote-bank entry or a picker row: the same question, that interviewee.
         return {**current, "key": trig["key"], "tab": "who"}
     if t == "psum":
@@ -498,13 +534,17 @@ def open_source(source_req, _clicks, _btns, selected):
     Output("persp-table-wrap", "className"),
     Output("persp-stats", "children"),
     Output("persp-filter-banner", "children"),
+    Output("persp-pick-chip", "children"),
     Input("persp-expanded", "data"),
     Input("persp-filter", "data"),
     Input("persp-selected", "data"),
     Input("persp-version", "data"),
     Input("persp-density", "data"),
+    Input("persp-hidden", "data"),
+    # A finished scoring job (Add calls or a refresh) redraws the grid with its new rows.
+    Input("persp-job-done", "data"),
 )
-def render_table(expanded, filter_row, selected, _version, density):
+def render_table(expanded, filter_row, selected, _version, density, hidden, _job_done):
     # ============================================================================
     # THE GRID. Column groups: the question, the Summary block (Overall, Bear, Base,
     # Bull), then one column per commentator-call. With a filter set, only the
@@ -514,9 +554,33 @@ def render_table(expanded, filter_row, selected, _version, density):
     cells = latest_scores(data.load_theme_scores())
     themes, sub_name, _, subs_of = _taxonomy()
     theme_name = {t["id"]: t["name"] for t in themes}
-    all_cols = _columns(cells)
-    columns = all_cols
     view = _as_view(filter_row)
+    # The columns and questions left visible by the row's sort / filter and the two pickers; the
+    # refresh buttons use the same helper, so they act on exactly what is drawn (plan 17-10).
+    all_cols, columns, ecells = _view_columns(cells, view, hidden)
+    shown_subs = _shown_subs(hidden)
+    sel_key = selected.get("key") if selected else None
+    sel_row = selected.get("row") if selected else None
+    return _draw_table(cells, ecells, themes, sub_name, subs_of, theme_name, view, expanded, all_cols,
+                       columns, shown_subs, sel_key, sel_row, density, hidden)
+
+
+def _shown_subs(hidden) -> list[str]:
+    """Sub-theme ids the Questions picker leaves visible, in taxonomy order."""
+    gone = set((hidden or {}).get("subs") or [])
+    return [s["id"] for t in data.research_themes() for s in t["sub_themes"] if s["id"] not in gone]
+
+
+def _view_columns(cells: dict, view, hidden):
+    # ============================================================================
+    # WHICH COMMENTATOR COLUMNS ARE DRAWN: (all columns, shown columns, ecells).
+    # First the Columns picker drops hidden columns (plan 17-10); then the active
+    # row's filter narrows and its sort orders what is left (2026-12-14).
+    # ============================================================================
+    _, _, _, subs_of = _taxonomy()
+    all_cols = _columns(cells)
+    gone = set((hidden or {}).get("cols") or [])
+    columns = [c for c in all_cols if c["key"] not in gone]
     # Display copies with level targets converted, for the Bear / Base / Bull rows only:
     # a KOSPI 10,000 floor shows as "+97% (+97%)", its return from today (from the call).
     ecells = {r.cell_key: r for r in data.with_implied_returns(list(cells.values()))}
@@ -553,8 +617,29 @@ def render_table(expanded, filter_row, selected, _version, density):
                        + [c for c in columns if row_value(c, vr, vc) is None])
         elif srt in ("date_desc", "date_asc"):
             columns = sorted(columns, key=lambda c: (c["date"], c["source"], c["commentator"]), reverse=srt == "date_desc")
-    sel_key = selected.get("key") if selected else None
-    sel_row = selected.get("row") if selected else None
+    return all_cols, columns, ecells
+
+
+def _refresh_btn(scope: str, **ids):
+    # ============================================================================
+    # THE REFRESH BUTTON (plan 17-10): a small white rounded square with a two-arrow
+    # refresh icon (CSS mask, assets/perspectives.css). Shown on hover, like the
+    # row filter button. Its id carries the scope; refresh() turns that into a job.
+    # ============================================================================
+    titles = {"row": "Re-score this question for every column shown",
+              "theme": "Re-score this theme's questions for every column shown",
+              "col": "Re-score this speaker on every question shown",
+              "cell": "Re-score this answer",
+              "tcell": "Re-score this speaker on this theme's questions"}
+    return html.Button("", id={"type": "prefresh", "scope": scope, **ids}, n_clicks=0,
+                       className=f"persp-refresh persp-refresh-{scope}", title=titles.get(scope, "Re-score"))
+
+
+def _draw_table(cells, ecells, themes, sub_name, subs_of, theme_name, view, expanded, all_cols, columns,
+                shown_subs, sel_key, sel_row, density, hidden):
+    # The grid itself, drawn from the stores' values (render_table resolves them first).
+    shown = set(shown_subs)
+    can_refresh = data.claude_available()
 
     group = html.Tr(className="persp-group-row", children=[
         html.Th("", className="persp-corner persp-group"),
@@ -567,6 +652,8 @@ def render_table(expanded, filter_row, selected, _version, density):
                          html.Div(c["commentator"], className="persp-who"),
                          html.Div(c["house"], className="persp-house"),
                          html.Div(f"{c['source']} · {_short_date(c['date'])}", className="persp-when"),
+                         # Refresh this speaker in this call on every question shown (plan 17-10).
+                         _refresh_btn("col", key=c["key"]) if can_refresh else None,
                      ]) for c in columns])
 
     def summary_cells(row_id):
@@ -633,6 +720,8 @@ def render_table(expanded, filter_row, selected, _version, density):
 
     def score_cell(col, sub_ids, is_theme):
         if is_theme:
+            # A theme row's chip is the mean over the sub-themes the Questions picker shows.
+            sub_ids = [s for s in sub_ids if s in shown] or sub_ids
             val, row = theme_rollup(cells, col["key"], sub_ids), None
         else:
             row = cells.get(f"{col['key']}|{sub_ids[0]}")
@@ -651,6 +740,9 @@ def render_table(expanded, filter_row, selected, _version, density):
             marks.append(html.Span("⚑", className="persp-flag-mark"))
         if row is not None and not is_approved(row):
             marks.append(html.Span("●", className="persp-unapproved-mark", title="Not yet approved"))
+        # Refresh this answer (sub-theme cell) or this speaker on the theme (theme-row cell).
+        if can_refresh:
+            marks.append(_refresh_btn("tcell" if is_theme else "cell", key=key))
         return html.Td(className="persp-cell", children=[
             _chip(val, ("persp-rollup" if is_theme else "") + (" persp-chip-selected" if selected_here else ""),
                   id={"type": "pcell", "key": key}, n_clicks=0, **attrs),
@@ -681,6 +773,9 @@ def render_table(expanded, filter_row, selected, _version, density):
     body = []
     for t in themes:
         tid, sub_ids = t["id"], subs_of[t["id"]]
+        # The Questions picker: a theme with every sub-theme hidden is not drawn at all.
+        if not any(s in shown for s in sub_ids):
+            continue
         open_ = tid in expanded
         body.append(html.Tr(className="persp-theme-row" + (" persp-row-selected" if sel_row == tid else ""), children=[
             html.Th(className="persp-rowhead persp-theme", children=[
@@ -688,12 +783,16 @@ def render_table(expanded, filter_row, selected, _version, density):
                             className="persp-toggle"),
                 html.Span(t["name"], className="persp-label"),
                 html.Span(str(len(_answers(cells, tid))), className="persp-count", title="Answers"),
+                # Refresh the theme's shown questions for every column shown (plan 17-10).
+                _refresh_btn("theme", row=tid) if can_refresh else None,
                 filter_button(tid),
             ]),
             *summary_cells(tid),
         ] + [score_cell(c, sub_ids, True) for c in columns]))
         if open_:
             for s in t["sub_themes"]:
+                if s["id"] not in shown:
+                    continue
                 cases_open = f"cases:{s['id']}" in expanded
                 n_stated = sum(1 for r in _answers(cells, s["id"]) if r.outcome)
                 body.append(html.Tr(className="persp-sub-row" + (" persp-row-selected" if sel_row == s["id"] else ""), children=[
@@ -704,6 +803,8 @@ def render_table(expanded, filter_row, selected, _version, density):
                         html.Span(s["name"], className="persp-label"),
                         html.Span(f"# {n_stated}", className="persp-num-badge", title="Experts who stated a number")
                         if n_stated else None,
+                        # Refresh this question for every column shown (plan 17-10).
+                        _refresh_btn("row", row=s["id"]) if can_refresh else None,
                         filter_button(s["id"]),
                     ]),
                     *summary_cells(s["id"]),
@@ -732,7 +833,17 @@ def render_table(expanded, filter_row, selected, _version, density):
         html.Span(banner_text),
         html.Button("×", id={"type": "ptool", "name": "clear-filter"}, n_clicks=0, className="tb-chip-x"),
     ])
-    return table, f"persp-table-wrap density-{density}", stats, banner
+    # The pickers' chip: how much is shown, with × to show everything again (plan 17-10).
+    hidden = hidden or {}
+    n_subs = sum(len(v) for v in subs_of.values())
+    hid_cols = len([c for c in all_cols if c["key"] in set(hidden.get("cols") or [])])
+    picked = hid_cols or len(shown) < n_subs
+    pick_chip = html.Div(className="tb-chip", style={} if picked else {"display": "none"}, children=[
+        html.Span(f"{len(all_cols) - hid_cols}/{len(all_cols)} columns · {len(shown)}/{n_subs} questions"),
+        html.Button("×", id={"type": "ppickbtn", "name": "clear"}, n_clicks=0, className="tb-chip-x",
+                    title="Show every column and question"),
+    ])
+    return table, f"persp-table-wrap density-{density}", stats, banner, pick_chip
 
 
 def _tabs(selected, answers, cells):
@@ -804,6 +915,35 @@ def _chart_layout(fig, x_title, top=6):
     return dcc.Graph(figure=fig, config={"displayModeBar": False}, className="qp-chart")
 
 
+def _count_ticks(graph, top_count: int) -> None:
+    # One y label per count crowds the axis once bars pass ~8 (user, 2026-12-19: "a little bit
+    # tight"); keep about five labels instead, on whole numbers.
+    if top_count > 8:
+        graph.figure.update_yaxes(dtick=max(1, round(top_count / 5)))
+
+
+def _who_list(rows, list_name: str) -> html.Div:
+    # ============================================================================
+    # "WHO GAVE THIS RESPONSE" under a sidebar chart (user, 2026-12-19): one line per
+    # answer, sorted by value, each a `pqb` item (the quote bank's id) so a click
+    # opens that answer exactly as clicking its grid cell does. `rows` holds
+    # (row, value text, tag) tuples. Ids are {"type": "plist", "list": ..., "key": ...}, not
+    # the quote bank's "pqb": the same answer sits in several lists, and duplicate ids make
+    # Dash drop the clicks.
+    # ============================================================================
+    # Folded away by default behind ▸ / ▾ (user, 2026-12-19): the full list is long; a click on a
+    # bar, tick or dot shows just the speakers it stands for, above this.
+    return html.Details(className="qp-who-fold", children=[
+        html.Summary(f"Who said what ({len(rows)})", className="qp-sub-title qp-who-sum"),
+        html.Div(className="qp-imp-list", children=[
+        html.Div(id={"type": "plist", "list": list_name, "key": r.cell_key}, n_clicks=0, className="qp-imp-row qp-who-row",
+                 title="Open this answer", children=[
+                     html.Span(f"{r.commentator} · {_short_date(r.doc_date)}", className="qp-imp-who"),
+                     html.Span(value, className="qp-imp-num"),
+                     html.Span(tag, className=f"qp-imp-how qp-imp-{tag}" if tag else "qp-imp-how")])
+        for r, value, tag in rows])])
+
+
 def _score_stats(answers) -> dict:
     # ============================================================================
     # THE NUMBERS UNDER THE SCORE CHART (user, 2026-12-14: few experts give returns,
@@ -846,8 +986,14 @@ def _score_chart(answers):
         return [sum(1 for r in rows if in_bin(r, a, b)) for a, b in zip(edges, edges[1:])]
 
     def names(rows):
-        # Hover / tap on a bar lists who is in it (user, 2026-12-14), one per line.
-        return ["<br>".join(f"{r.commentator} {_fmt(r.score)} · {_short_date(r.doc_date)}" for r in rows if in_bin(r, a, b))
+        # Hover / tap on a bar lists who is in it (user, 2026-12-14), one per line. Each bar also
+        # carries the cell keys of EVERYONE in its bin (approved and proposed), which a click pins
+        # under the chart as links (plan 17-11, pin_names).
+        return [["<br>".join(f"{r.commentator} {_fmt(r.score)} · {_short_date(r.doc_date)}" for r in rows if in_bin(r, a, b)),
+                 # Only THIS trace's rows (approved or proposed), so a click on the solid part
+                 # lists the approved speakers and a click on the hatched part the proposed ones.
+                 "\u0002".join(r.cell_key + "\t" + f"{r.commentator} {_fmt(r.score)} · {_short_date(r.doc_date)}"
+                          for r in rows if in_bin(r, a, b)).replace("\t", "\u0001")]
                 for a, b in zip(edges, edges[1:])]
 
     approved = [r for r in answers if is_approved(r)]
@@ -857,13 +1003,13 @@ def _score_chart(answers):
     fig.add_trace(go.Bar(x=centres, y=count(approved), width=[19] * len(centres), name="approved",
                          marker=dict(color=colours, line=dict(color="#0e1621", width=1)),
                          customdata=names(approved),
-                         hovertemplate="<b>%{x:+.0f} ± 10 · %{y} approved</b><br>%{customdata}<extra></extra>"))
+                         hovertemplate="<b>%{x:+.0f} ± 10 · %{y} approved</b><br>%{customdata[0]}<extra></extra>"))
     if proposed:
         fig.add_trace(go.Bar(x=centres, y=count(proposed), width=[19] * len(centres), name="proposed",
                              marker=dict(color=colours, opacity=0.55, pattern=dict(shape="/", fgcolor="#0e1621", size=5),
                                          line=dict(color="#0e1621", width=1)),
                              customdata=names(proposed),
-                             hovertemplate="<b>%{x:+.0f} ± 10 · %{y} proposed</b><br>%{customdata}<extra></extra>"))
+                             hovertemplate="<b>%{x:+.0f} ± 10 · %{y} proposed</b><br>%{customdata[0]}<extra></extra>"))
     grid = [x / 2 for x in range(-220, 221)]
     dens = kde(scores, grid, weights=[_CONF_WEIGHT.get(r.confidence, 0.7) for r in answers], bandwidth=15)
     fig.add_trace(go.Scatter(x=grid, y=[d * 20 for d in dens], mode="lines", line=dict(color="#7eb8f7", width=2),
@@ -873,11 +1019,16 @@ def _score_chart(answers):
                              marker=dict(symbol="line-ns-open", size=10, line=dict(width=2),
                                          color=[score_colour(v)[0] for v in scores]),
                              text=[f"{r.commentator} · {_short_date(r.doc_date)}" for r in answers],
+                             # A click on one tick links to that call (pin_names); bars carry lists.
+                             customdata=[["tick", r.cell_key] for r in answers],
                              hovertemplate="%{text}: %{x:+.0f}<extra></extra>"))
     fig.update_layout(barmode="stack")
     fig.update_xaxes(range=[-105, 105], tickvals=[-100, -50, 0, 50, 100])
     graph = _chart_layout(fig, "Score")
     graph.figure.update_yaxes(range=[-0.4, max(max(count(answers)), 1) * 1.15])
+    _count_ticks(graph, max(count(answers)))
+    # A click on one answer's tick links to that call (pin_names, plan 17-11).
+    graph.id = {"type": "pchart", "name": "score"}
     return graph
 
 
@@ -899,11 +1050,14 @@ def _score_timeline(answers):
                              hovertemplate="%{x}: running mean %{y:+.0f}<extra></extra>"))
     fig.add_trace(go.Scatter(x=[r.doc_date for r in rows], y=[r.score for r in rows], mode="markers",
                              marker=dict(size=9, color=[score_colour(r.score)[0] for r in rows], line=dict(color="#0e1621", width=1)),
-                             text=[r.commentator for r in rows], hovertemplate="%{text} · %{x}: %{y:+.0f}<extra></extra>"))
+                             text=[r.commentator for r in rows], hovertemplate="%{text} · %{x}: %{y:+.0f}<extra></extra>",
+                             # A click on a dot shows that speaker's call and answer below (pin_names).
+                             customdata=[["tick", r.cell_key] for r in rows]))
     graph = _chart_layout(fig, "Call date")
     graph.figure.update_layout(height=150)
     graph.figure.update_yaxes(range=[-110, 110], tickvals=[-100, 0, 100], dtick=None)
     graph.figure.update_xaxes(type="date", tickformat="%-d %b")
+    graph.id = {"type": "pchart", "name": "time"}
     return graph
 
 
@@ -918,7 +1072,8 @@ def _return_chart(answers, a):
     mids = [m for _, _, m, _, _ in rows]
     lo_x = min([a["bear"]] + [lo for _, lo, _, _, _ in rows])
     hi_x = max([a["bull"]] + [hi for _, _, _, hi, _ in rows])
-    pad = (hi_x - lo_x) * 0.15 or 1
+    # 20% padding (was 15%): the last bar and the Bull label were squeezed on the right (2026-12-19).
+    pad = (hi_x - lo_x) * 0.2 or 1
     lo_x, hi_x = lo_x - pad, hi_x + pad
     nbins = 8
     width = (hi_x - lo_x) / nbins
@@ -926,11 +1081,14 @@ def _return_chart(answers, a):
     centres = [(x + y) / 2 for x, y in zip(edges, edges[1:])]
     counts = [sum(1 for m in mids if x <= m < y) for x, y in zip(edges, edges[1:])]
     # Who sits in each bar, for hover / tap.
-    who = ["<br>".join(f"{r.commentator} {lo:.1f}–{hi:.1f}% ({how})" for r, lo, m, hi, how in rows if x <= m < y)
+    # Each bar also carries the cell keys, for the click-to-pin list (plan 17-11).
+    who = [["<br>".join(f"{r.commentator} {lo:.1f}–{hi:.1f}% ({how})" for r, lo, m, hi, how in rows if x <= m < y),
+            "\u0002".join(f"{r.cell_key}\u0001{r.commentator} {lo:.1f}–{hi:.1f}% ({how})"
+                     for r, lo, m, hi, how in rows if x <= m < y)]
            for x, y in zip(edges, edges[1:])]
     fig = go.Figure(go.Bar(x=centres, y=counts, width=[width * 0.92] * nbins, customdata=who,
                            marker=dict(color="#3b5f8a", line=dict(color="#0e1621", width=1)),
-                           hovertemplate="<b>%{x:.1f}% · %{y}</b><br>%{customdata}<extra></extra>"))
+                           hovertemplate="<b>%{x:.1f}% · %{y}</b><br>%{customdata[0]}<extra></extra>"))
     grid = [lo_x + (hi_x - lo_x) * i / 200 for i in range(201)]
     dens = kde(mids, grid, weights=[_CONF_WEIGHT.get(r.confidence, 0.7) for r, *_ in rows])
     fig.add_trace(go.Scatter(x=grid, y=[d * width for d in dens], mode="lines", line=dict(color="#7eb8f7", width=2),
@@ -939,22 +1097,109 @@ def _return_chart(answers, a):
         fig.add_vline(x=a[name], line=dict(color=colour, width=1, dash="dash"),
                       annotation=dict(text=name.title(), font=dict(size=9.5, color=colour), yanchor="bottom"),
                       annotation_position="top")
-    lines = []
-    for r, lo, mid, hi, how in sorted(rows, key=lambda t: t[2]):
-        lines.append(html.Div(className="qp-imp-row", children=[
-            html.Span(r.commentator, className="qp-imp-who"),
-            html.Span(f"{lo:.1f}–{hi:.1f}%" if hi - lo > 0.05 else f"{mid:.1f}%", className="qp-imp-num"),
-            html.Span(how, className=f"qp-imp-how qp-imp-{how}"),
-        ]))
+    # One line per answer underneath, each clickable to open that answer (_who_list, 2026-12-19).
+    lines = [(r, f"{lo:.1f}–{hi:.1f}%" if hi - lo > 0.05 else f"{mid:.1f}%", how)
+             for r, lo, mid, hi, how in sorted(rows, key=lambda t: t[2])]
     # Extra headroom so the Bear / Base / Bull labels above the plot are not clipped.
-    return [_chart_layout(fig, "Implied return, %", top=22),
+    ret_graph = _chart_layout(fig, "Implied return, %", top=22)
+    ret_graph.figure.update_layout(margin=dict(r=18))
+    _count_ticks(ret_graph, max(counts) if counts else 0)
+    # A click on a bar lists the speakers it stands for, just under the chart (pin_names).
+    ret_graph.id = {"type": "pchart", "name": "ret"}
+    return [ret_graph, html.Div(id={"type": "ppin", "name": "ret"}, className="qp-pin"),
             html.Div(f"Anchors from stated numbers: bear {a['bear']:g}% · base {a['base']:g}% · bull {a['bull']:g}%. "
                      "Scores map −100 → bear (10th pct), 0 → base, +100 → bull (90th pct), quantile-wise.",
                      className="qp-muted qp-small"),
-            html.Div(lines, className="qp-imp-list")]
+            _who_list(lines, "ret")]
 
 
-def _summary_tab(cells, row_id, answers, focus=None):
+def _current_summary(row_id: str, computed: str) -> tuple[str, str, str]:
+    """(text, name, kind) shown as the question's summary: newest saved or model version, else computed."""
+    live = [v for v in data.summary_versions(row_id) if not v["replaced"]]
+    if live:
+        return live[0]["text"], live[0]["name"], live[0]["kind"]
+    return computed, "", "computed"
+
+
+def _summary_box(row_id: str, computed: str, sum_state):
+    # ============================================================================
+    # THE SUMMARY BOX (plan 17-11): editable text, a save icon top right, and "See
+    # previous summaries" bottom left. Shows the newest version: a saved user
+    # summary, else the newest model synthesis, else the summary computed from the
+    # scores. Saving goes through save_summary(); when the shown text is a saved
+    # user version and was changed, it asks "Save as new" or "Save and replace".
+    # ============================================================================
+    text, name, kind = _current_summary(row_id, computed)
+    st = sum_state or {}
+    asking = st.get("ask") and st.get("row") == row_id
+    label = {"user": name, "model": name, "computed": "Computed from the scores"}[kind]
+    versions = data.summary_versions(row_id)
+    return html.Div(className="qp-box qp-summary-box", children=[
+        html.Div(className="qp-box-head", children=[
+            html.Span(["Summary", html.Span(f" · {label}", className="qp-muted qp-small")], className="qp-box-title"),
+            html.Button("", id={"type": "psumv", "op": "save"}, n_clicks=0, className="qp-save-icon",
+                        title="Save this summary"),
+        ]),
+        # Editable in place: add your own comment or nuance, then press the save icon.
+        dcc.Textarea(id={"type": "psumtext", "row": row_id}, value=text, className="qp-summary-edit"),
+        html.Div(className="qp-sum-ask", style={} if asking else {"display": "none"}, children=[
+            html.Span(f"You changed {name}."),
+            html.Button("Save as new", id={"type": "psumv", "op": "new"}, n_clicks=0, className="qp-btn"),
+            html.Button("Save and replace", id={"type": "psumv", "op": "replace"}, n_clicks=0,
+                        className="qp-btn qp-btn-primary"),
+        ]),
+        html.Div(st.get("msg", "") if st.get("row") == row_id and not asking else "", className="qp-muted qp-small"),
+        # Every earlier version, model and user, newest first; replaced texts are marked, never lost.
+        html.Details(className="qp-sum-versions", children=[
+            html.Summary(f"See previous summaries ({len(versions)})"),
+            *([html.Div(className="qp-sum-version", children=[
+                html.Div([html.B(v["name"]), html.Span(f" · {v['author']} · {v['created'][:16].replace('T', ' ')}"
+                                                       + (" · replaced" if v["replaced"] else ""), className="qp-muted")]),
+                html.Div(v["text"], className="qp-sum-version-text"),
+            ]) for v in versions] or [html.Div("No saved or model summaries yet.", className="qp-muted")]),
+        ]),
+    ])
+
+
+@dash.callback(
+    Output("persp-sum-state", "data"),
+    Input({"type": "psumv", "op": ALL}, "n_clicks"),
+    State({"type": "psumtext", "row": ALL}, "value"),
+    State({"type": "psumtext", "row": ALL}, "id"),
+    State("persp-sum-state", "data"),
+    prevent_initial_call=True,
+)
+def save_summary(_clicks, texts, ids, st):
+    # ============================================================================
+    # THE ONE WRITER OF persp-sum-state ({row, ask, msg, v}): the save icon and the
+    # two answers to its question. Writes append to summary_versions.jsonl; a bump
+    # of `v` redraws the panel (render_panel lists this store as an input).
+    # ============================================================================
+    if not _real_click() or not ids:
+        return no_update
+    op = ctx.triggered_id["op"]
+    row_id, text = ids[0]["row"], (texts[0] or "").strip()
+    st = dict(st or {})
+    v = (st.get("v") or 0) + 1
+    _, _, _, subs_of = _taxonomy()
+    cur_text, cur_name, kind = _current_summary(row_id, "")
+    if op == "save":
+        if text == (cur_text or "").strip():
+            return {"row": row_id, "ask": False, "msg": "No changes to save.", "v": v}
+        if kind == "user":
+            # A saved version was edited: ask before deciding to overwrite it.
+            return {"row": row_id, "ask": True, "msg": "", "v": v, "pending": text}
+        name = data.save_summary_version(row_id, text)
+        return {"row": row_id, "ask": False, "msg": f"Saved as {name}.", "v": v}
+    pending = st.get("pending") or text
+    if op == "replace":
+        name = data.save_summary_version(row_id, pending, replace=cur_name)
+        return {"row": row_id, "ask": False, "msg": f"Replaced {name}; the old text is under previous summaries.", "v": v}
+    name = data.save_summary_version(row_id, pending)
+    return {"row": row_id, "ask": False, "msg": f"Saved as {name}.", "v": v}
+
+
+def _summary_tab(cells, row_id, answers, focus=None, sum_state=None):
     # ============================================================================
     # THE QUESTION'S SUMMARY: confidence, approvals, a computed summary, the score
     # distribution, stated numbers, and the quote bank (one best quote per answer).
@@ -1021,19 +1266,21 @@ def _summary_tab(cells, row_id, answers, focus=None):
                 html.Span(f"{approved}/{len(answers)} approved", className="qp-muted"),
             ]),
         ]),
-        html.Div(className="qp-box", children=[
-            html.Div("Summary", className="qp-box-title"),
-            html.P(summary, className="qp-summary-text"),
-            html.Div("Computed from the scores; not model-written.", className="qp-muted qp-small"),
-        ]),
+        _summary_box(row_id, summary, sum_state),
         html.Div(className="qp-box", children=[
             html.Div("Distribution of scores", className="qp-box-title"), stats_grid,
             _score_chart(answers),
+            # Click one answer's tick under the axis: a link to just that call (plan 17-11).
+            html.Div(id={"type": "ppin", "name": "score"}, className="qp-pin"),
             html.Div("Bars: answers per 20 points (hatched = proposed, not yet approved). Line: KDE weighted by "
                      "confidence. Ticks: one per answer.", className="qp-muted qp-small"),
             *dist,
+            # Who gave each response, highest score first; a click opens that answer (2026-12-19).
+            _who_list([(r, _fmt(r.score), "") for r in sorted(answers, key=lambda r: -r.score)], "dist"),
             *([html.Div("Over time", className="qp-sub-title"), _score_timeline(answers)]
               if len({r.doc_date for r in answers}) > 1 else []),
+            # Click a dot in the chart above: that speaker's call and answer (2026-12-19).
+            html.Div(id={"type": "ppin", "name": "time"}, className="qp-pin"),
         ]),
         # Implied returns: secondary, folded away, because few experts give a number.
         # Open whenever there is a scale to show; a Bear / Base / Bull click also scrolls to it.
@@ -1136,6 +1383,11 @@ def _who_tab(cells, selected, answers, edit):
         html.Div(className="qp-editbar", style={} if editing else {"display": "none"}, children=[
             html.Span("Tick the sources to keep, or open a source (eye) and add passages from the call."),
             html.Div([html.Button("Cancel", id={"type": "pbtn", "name": "cancel"}, n_clicks=0, className="qp-btn"),
+                      # Plan 17-10: re-score this answer from only the ticked passages (a job;
+                      # the toolbar chip shows its progress). Only where Claude Code is installed.
+                      html.Button("↻ Re-score from these", id={"type": "pbtn", "name": "rescore"}, n_clicks=0,
+                                  className="qp-btn", title="Re-score this answer using only the ticked sources")
+                      if data.claude_available() else None,
                       html.Button("Save sources", id={"type": "pbtn", "name": "save"}, n_clicks=0,
                                   className="qp-btn qp-btn-primary")]),
         ]),
@@ -1149,8 +1401,10 @@ def _who_tab(cells, selected, answers, edit):
     Input("persp-selected", "data"),
     Input("persp-edit", "data"),
     Input("persp-version", "data"),
+    # A saved summary version (plan 17-11) redraws the panel.
+    Input("persp-sum-state", "data"),
 )
-def render_panel(selected, edit, _version):
+def render_panel(selected, edit, _version, sum_state=None):
     if not selected:
         return [], "persp-panel"
     cells = latest_scores(data.load_theme_scores())
@@ -1162,7 +1416,7 @@ def render_panel(selected, edit, _version):
     ])
     if not answers:
         return [head, html.Div("No answers to this question yet.", className="qp-muted")], "persp-panel persp-panel-open"
-    body = (_summary_tab(cells, selected["row"], answers, selected.get("focus")) if selected.get("tab") == "summary"
+    body = (_summary_tab(cells, selected["row"], answers, selected.get("focus"), sum_state) if selected.get("tab") == "summary"
             else _who_tab(cells, selected, answers, edit))
     return [head, _tabs(selected, answers, cells), *body], "persp-panel persp-panel-open"
 
@@ -1201,3 +1455,294 @@ def render_drawer(drawer, edit):
                                    edit_pids=(edit.get("pids") if editing else None), focus=who),
                  className="src-body"),
     ], "src-drawer src-drawer-open"
+
+
+# ---------------------------------------------------------------------------
+# Column and question pickers (plan 17-10, as in Junior.ai)
+# ---------------------------------------------------------------------------
+# Two trees of tick boxes. Columns: podcast ▸ call ▸ speaker. Questions: theme ▸ sub-theme.
+# Each node's tick shows three states (skill tick-box-select-all): ticked when every leaf under it
+# is shown, empty when none is, a dash when some are. Clicking a node shows all its leaves, or
+# hides them all when they were all shown. A select-all row sits on top of each tree.
+# The ticks are drawn buttons, not dcc.Checklist: one store (persp-hidden) holds the whole state,
+# so a tree of any size needs one controller, and the dash is pure CSS.
+
+def _col_tree(cells) -> list[tuple[str, str, list]]:
+    """[(show label, show node, [(doc node, call label, [(col node, speaker, col key)])])], oldest call first."""
+    shows: dict[str, dict[str, list]] = {}
+    titles = {}
+    for c in _columns(cells):
+        doc = c["key"].split("|", 1)[1]
+        titles[doc] = f"{_short_date(c['date'])} · {c['title']}"
+        shows.setdefault(c["source"], {}).setdefault(doc, []).append((f"col:{c['key']}", c["commentator"], c["key"]))
+    return [(src, f"show:{src}", [(f"doc:{d}", titles[d], cols) for d, cols in docs.items()])
+            for src, docs in shows.items()]
+
+
+def _pick_leaves(kind: str, node: str, cells) -> list[str]:
+    # ============================================================================
+    # THE LEAVES UNDER ONE NODE: column keys for the Columns tree, sub-theme ids for
+    # the Questions tree. "all" is the select-all row on top of each tree.
+    # ============================================================================
+    if kind == "cols":
+        keys = [c["key"] for c in _columns(cells)]
+        if node == "all":
+            return keys
+        level, _, val = node.partition(":")
+        if level == "col":
+            return [val]
+        if level == "doc":
+            return [k for k in keys if k.split("|", 1)[1] == val]
+        if level == "show":
+            return [c["key"] for c in _columns(cells) if c["source"] == val]
+        return []
+    _, _, _, subs_of = _taxonomy()
+    if node == "all":
+        return [s for subs in subs_of.values() for s in subs]
+    level, _, val = node.partition(":")
+    return subs_of.get(val, []) if level == "theme" else [val]
+
+
+def _tick(kind: str, node: str, leaves: list[str], gone: set[str]):
+    # One three-state tick: on (all shown), some (a dash), off (none shown).
+    n = sum(1 for x in leaves if x not in gone)
+    state = "on" if leaves and n == len(leaves) else ("some" if n else "off")
+    return html.Button("", id={"type": "ppick", "kind": kind, "node": node}, n_clicks=0,
+                       className=f"pick-tick pick-{state}", title="Show / hide")
+
+
+@dash.callback(
+    Output("persp-pick-open", "data"),
+    Input({"type": "ppickbtn", "name": ALL}, "n_clicks"),
+    State("persp-pick-open", "data"),
+    prevent_initial_call=True,
+)
+def pick_open(_clicks, current):
+    # Which picker card is open: a toolbar button toggles its own card; "close" shuts it.
+    if not _real_click():
+        return no_update
+    name = ctx.triggered_id["name"]
+    if name == "close":
+        return None
+    if name in ("cols", "qs"):
+        return None if current == name else name
+    return no_update
+
+
+@dash.callback(
+    Output("persp-hidden", "data"),
+    Input({"type": "ppick", "kind": ALL, "node": ALL}, "n_clicks"),
+    Input({"type": "ppickbtn", "name": ALL}, "n_clicks"),
+    State("persp-hidden", "data"),
+    prevent_initial_call=True,
+)
+def pick_toggle(_ticks, _btns, hidden):
+    # ============================================================================
+    # THE ONE WRITER OF persp-hidden. A node click shows every leaf under it, or
+    # hides them all if they were all shown (so a dash becomes a tick first, as a
+    # select-all does). The chip's × shows everything again.
+    # ============================================================================
+    if not _real_click():
+        return no_update
+    trig = ctx.triggered_id
+    hidden = {"cols": list((hidden or {}).get("cols") or []), "subs": list((hidden or {}).get("subs") or [])}
+    if trig["type"] == "ppickbtn":
+        return {"cols": [], "subs": []} if trig["name"] == "clear" else no_update
+    kind = trig["kind"]
+    bucket = "cols" if kind == "cols" else "subs"
+    cells = latest_scores(data.load_theme_scores())
+    leaves = _pick_leaves(kind, trig["node"], cells)
+    gone = set(hidden[bucket])
+    if leaves and all(x not in gone for x in leaves):
+        gone |= set(leaves)
+    else:
+        gone -= set(leaves)
+    hidden[bucket] = sorted(gone)
+    return hidden
+
+
+@dash.callback(
+    Output("persp-pick-exp", "data"),
+    Input({"type": "ppickx", "node": ALL}, "n_clicks"),
+    State("persp-pick-exp", "data"),
+    prevent_initial_call=True,
+)
+def pick_expand(_clicks, expanded):
+    # ▸ / ▾ inside a picker card: open or close one group (a podcast, a call or a theme).
+    if not _real_click():
+        return no_update
+    node = ctx.triggered_id["node"]
+    expanded = list(expanded or [])
+    expanded.remove(node) if node in expanded else expanded.append(node)
+    return expanded
+
+
+@dash.callback(
+    Output("persp-pick-card", "children"),
+    Output("persp-pick-card", "className"),
+    Input("persp-pick-open", "data"),
+    Input("persp-hidden", "data"),
+    Input("persp-pick-exp", "data"),
+)
+def render_picker(open_, hidden, expanded):
+    # ============================================================================
+    # THE OPEN PICKER CARD, drawn from the three picker stores. Groups start closed
+    # so a long list of calls stays one line per podcast until opened.
+    # ============================================================================
+    if not open_:
+        return [], "pick-card"
+    expanded = set(expanded or [])
+    cells = latest_scores(data.load_theme_scores())
+    kind = open_
+    gone = set((hidden or {}).get("cols" if kind == "cols" else "subs") or [])
+
+    def line(node, label, depth, children=None, extra=""):
+        # One tree row: indent, ▸ / ▾ when it has children, the tick, the label.
+        has = children is not None
+        toggle = (html.Button("▾" if node in expanded else "▸", id={"type": "ppickx", "node": node}, n_clicks=0,
+                              className="pick-x") if has else html.Span(className="pick-x-pad"))
+        return html.Div(className=f"pick-line pick-d{depth}", children=[
+            toggle, _tick(kind, node, _pick_leaves(kind, node, cells), gone),
+            html.Span(label, className="pick-label", title=label), html.Span(extra, className="pick-extra")])
+
+    rows = [line("all", "Select all", 0)]
+    if kind == "cols":
+        title = "Columns: podcast ▸ call ▸ speaker"
+        for src, snode, docs in _col_tree(cells):
+            n = sum(len(cols) for _, _, cols in docs)
+            rows.append(line(snode, src, 0, docs, f"{len(docs)} calls · {n}"))
+            if snode in expanded:
+                for dnode, dlabel, cols in docs:
+                    rows.append(line(dnode, dlabel, 1, cols, str(len(cols))))
+                    if dnode in expanded:
+                        rows += [line(cnode, who, 2) for cnode, who, _ in cols]
+    else:
+        title = "Questions: theme ▸ question"
+        for t in data.research_themes():
+            tnode = f"theme:{t['id']}"
+            rows.append(line(tnode, t["name"], 0, t["sub_themes"], str(len(t["sub_themes"]))))
+            if tnode in expanded:
+                rows += [line(f"sub:{s['id']}", s["name"], 1) for s in t["sub_themes"]]
+    # The card is a box inside a zero-height anchor (see .pick-card-open in perspectives.css), so it
+    # floats just under the toolbar over the grid.
+    return [html.Div(className="pick-box", children=[
+        html.Div(className="pick-head", children=[
+            html.Span(title, className="pick-title"),
+            html.Button("×", id={"type": "ppickbtn", "name": "close"}, n_clicks=0, className="qp-close", title="Close"),
+        ]),
+        html.Div(rows, className="pick-body"),
+    ])], f"pick-card pick-card-open pick-card-{kind}"
+
+
+# ---------------------------------------------------------------------------
+# Refresh buttons (plan 17-10)
+# ---------------------------------------------------------------------------
+
+@dash.callback(
+    Output("persp-refresh-note", "children"),
+    Input({"type": "prefresh", "scope": ALL, "row": ALL}, "n_clicks"),
+    Input({"type": "prefresh", "scope": ALL, "key": ALL}, "n_clicks"),
+    Input({"type": "pbtn", "name": ALL}, "n_clicks"),
+    State("persp-filter", "data"),
+    State("persp-hidden", "data"),
+    State("persp-edit", "data"),
+    State("persp-selected", "data"),
+    prevent_initial_call=True,
+)
+def refresh(_rows, _keys, _btns, filter_row, hidden, edit, selected):
+    # ============================================================================
+    # A REFRESH CLICK -> ONE REGENERATE JOB. The scope is the clicked row, column or
+    # cell INTERSECTED with what is drawn (the same _view_columns / _shown_subs the
+    # grid uses), resolved here into explicit calls, columns and questions, so the
+    # runner never needs to know what the page showed.
+    #   row     one question  x every shown column
+    #   theme   the theme's shown questions x every shown column
+    #   col     one speaker in one call x every shown question
+    #   cell    one answer
+    #   tcell   one speaker in one call x the theme's shown questions
+    #   sources (sidebar) one answer, evidence limited to the ticked passages
+    # Every user refresh may supersede an approved answer (kept in history).
+    # ============================================================================
+    if not _real_click():
+        return no_update
+    trig = ctx.triggered_id
+    if trig["type"] == "pbtn" and trig["name"] != "rescore":
+        return no_update
+    cells = latest_scores(data.load_theme_scores())
+    themes, sub_name, theme_of, subs_of = _taxonomy()
+    _, columns, _ = _view_columns(cells, _as_view(filter_row), hidden)
+    shown = _shown_subs(hidden)
+    scope = "sources" if trig["type"] == "pbtn" else trig["scope"]
+    passages: list[str] = []
+
+    if scope in ("row", "theme"):
+        rid = trig["row"]
+        subs = [rid] if scope == "row" else [s for s in subs_of[rid] if s in shown]
+        cols = [c["key"] for c in columns]
+        what = sub_name.get(rid) or next(t["name"] for t in themes if t["id"] == rid)
+        label = f"Refresh: {what} · {len(cols)} column{'s' * (len(cols) != 1)}"
+    elif scope == "col":
+        cols, subs = [trig["key"]], shown
+        label = f"Refresh: {trig['key'].split('|')[0]} · {len(subs)} questions"
+    elif scope in ("cell", "tcell"):
+        col, last = trig["key"].rsplit("|", 1)
+        if last.startswith("theme:"):
+            theme_id = theme_of[last[6:]]["id"]
+            subs = [s for s in subs_of[theme_id] if s in shown]
+        else:
+            subs = [last]
+        cols = [col]
+        label = f"Refresh: {col.split('|')[0]} · {sub_name.get(subs[0], '') if len(subs) == 1 else f'{len(subs)} questions'}"
+    else:
+        # The sidebar's "Re-score from these sources": the selected answer, ticked passages only.
+        row = cells.get((selected or {}).get("key"))
+        passages = list((edit or {}).get("pids") or [])
+        if row is None or not passages:
+            return "Tick at least one source first."
+        cols, subs = [row.column_key], [row.sub_theme_id]
+        label = f"Re-score from {len(passages)} source{'s' * (len(passages) != 1)}: {row.commentator}"
+
+    if not cols or not subs:
+        return "Nothing shown to refresh."
+    docs = sorted({c.split("|", 1)[1] for c in cols})
+    spec = jobs.JobSpec(job_id=jobs.new_job_id(), kind="regenerate", label=label, docs=docs,
+                        commentators=sorted({c.split("|", 1)[0] for c in cols}), columns=cols,
+                        sub_themes=subs, passages=passages, replace_approved=True)
+    ok, msg = data.start_scoring_job(spec)
+    return msg
+
+
+
+@dash.callback(
+    Output({"type": "ppin", "name": MATCH}, "children"),
+    Input({"type": "pchart", "name": MATCH}, "clickData"),
+    prevent_initial_call=True,
+)
+def pin_names(click):
+    # ============================================================================
+    # WHAT A CLICK ON A SIDEBAR CHART SHOWS, just under that chart (user, 2026-12-19):
+    #   a tick (score chart) or a dot (over time) -> that one speaker
+    #   a bar (score chart: its solid or hatched part; implied returns) -> every
+    #       speaker that part of the bar stands for
+    # Each line: name, score, show and date, then "View call ↗" (the call page at
+    # that speaker) and "Open answer" (the sidebar, as clicking their cell does).
+    # Hover boxes stay Dash's own; the full list sits folded in "Who said what".
+    # ============================================================================
+    pts = (click or {}).get("points") or []
+    cd = pts[0].get("customdata") if pts else None
+    if not cd or len(cd) < 2 or not cd[1]:
+        return []
+    keys = [cd[1]] if cd[0] == "tick" else [part.partition("\u0001")[0] for part in cd[1].split("\u0002")]
+    cells = latest_scores(data.load_theme_scores())
+    rows = [cells[k] for k in keys if k in cells]
+    if not rows:
+        return []
+    lines = [html.Div(className="qp-pin-line", children=[
+        html.B(f"{r.commentator} {_fmt(r.score)}"), f" · {r.source_label} · {_short_date(r.doc_date)} · ",
+        dcc.Link("View call ↗", href=f"/call?doc={r.doc_id}&who={r.commentator}", className="qp-link"),
+        html.Span(" · "),
+        # Unique per pin list and answer: the same answer also sits in the folded lists.
+        html.Span("Open answer", id={"type": "plist", "list": f"pin{i}", "key": r.cell_key}, n_clicks=0,
+                  className="qp-pin-item")]) for i, r in enumerate(rows)]
+    head = [] if len(rows) == 1 else [html.Div(f"{len(rows)} speakers in this bar", className="qp-muted qp-small")]
+    return head + lines

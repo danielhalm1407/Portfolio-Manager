@@ -50,11 +50,15 @@ def unscored_calls() -> list[dict]:
             if d["doc_id"] not in scored and data.load_passages(d["doc_id"])]
 
 
-def build_pack(doc_id: str) -> str:
+def build_pack(doc_id: str, scope: str = "") -> str:
     # ============================================================================
     # ONE CALL'S PACK as Markdown. Order matters: the call and its guests first (so
     # the scorer knows who is speaking), then the questions, then peers, then the
     # transcript last, where the bulk is.
+    # scope: an optional "Scope of this run" section (portutils.research.jobs.scope_note)
+    # for a targeted re-score started from the console (plan 17-10). It goes right after
+    # the questions, so the scorer reads the restriction before the peers and transcript.
+    # Empty for a normal pack, which is then byte-for-byte what it was before.
     # ============================================================================
     meta = data.call_meta(doc_id)
     doc = data.load_document(doc_id) or {}
@@ -71,6 +75,8 @@ def build_pack(doc_id: str) -> str:
               "Duration rows: positive = yields falling.", ""]
     for t in themes:
         lines.append(f"- **{t['name']}**: " + "; ".join(f"`{s['id']}` {s['name']}" for s in t["sub_themes"]))
+    if scope:
+        lines += ["", scope.rstrip()]
     lines += ["", "## Peer end scores on each question (other calls; context only, see the rubric)", ""]
     for sid in subs:
         if sid in peers:

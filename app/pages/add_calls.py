@@ -1,0 +1,192 @@
+"""Add calls (path "/calls/add"): pull new episodes from chosen shows, then score them (PAUL plan 17-10).
+
+============================================================================
+LAYOUT AND STATE — spec: app/research_pages.md · plan: .paul/phases/17-theme-scoring-console/17-10-PLAN.md
+============================================================================
+Opened from "+ Add calls" on the Themes and Calls toolbars.
+
+  table     one row per podcast in config/sources.yaml: a tick box, the show, what is on this
+            machine already, how many new episodes the feed has, and how a transcript is got.
+            The feed check (src/pipelines/check_sources.py) fills the last three columns after the
+            page opens; a show whose check fails is greyed out with the reason.
+  newsletters  a last, always-disabled row: they come in through Claude with the Gmail connector
+            (plan 09-03), not a script.
+  select all   one tick box in the tick column's header, three states (skill tick-box-select-all):
+            ticked = every enabled show, empty = none, a dash = some. Rows start UNTICKED: pulling is
+            an action the user opts into per show.
+  start     "Score after pulling" (on by default) and Start. The job runs as its own process
+            (src/pipelines/regenerate_job.py); the log below follows its status file every 2 s.
+
+Without Claude Code on the machine (the Render copy), pulling still works and scoring is off.
+============================================================================
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import dash
+from dash import ALL, Input, Output, State, ctx, dcc, html, no_update
+
+# The app directory on the path, so `console_data` imports the same way whether the app is
+# started from the repo root or from app/ (as in the other pages).
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import console_data as data  # noqa: E402
+from portutils.research import jobs  # noqa: E402
+
+dash.register_page(__name__, path="/calls/add", name="Add calls", title="Add calls")
+
+# How each transcript method reads on the page.
+_METHOD_LABEL = {"feed_tag": "Feed transcript", "show_notes": "Show notes", "whisper": "Local Whisper"}
+
+
+def layout():
+    claude = data.claude_available()
+    return html.Div(className="persp-page calls-page addc-page", children=[
+        # The ticked source keys; the one Store the select-all controller writes.
+        dcc.Store(id="addc-checks", data=None),
+        # Polls the newest job's status while the page is open (cheap: one small JSON read).
+        dcc.Interval(id="addc-poll", interval=2000),
+        html.Div(className="persp-toolbar", children=[
+            html.Div(className="tb-left", children=[
+                dcc.Link("← Calls", href="/calls", className="tb-btn"),
+                html.Span("Add calls", className="tb-title"),
+                html.Span("Pull new episodes from the shows you tick, then score them.", className="tb-stats"),
+            ]),
+            html.Button("Re-check feeds", id="addc-recheck", n_clicks=0, className="tb-btn"),
+        ]),
+        html.Div(className="addc-body", children=[
+            dcc.Loading(html.Div(id="addc-table"), type="dot", color="#2f6fde"),
+            html.Div(className="addc-actions", children=[
+                dcc.Checklist(id="addc-score", className="addc-score",
+                              options=[{"label": " Score the new calls after pulling (Claude Code)",
+                                        "value": "on", "disabled": not claude}],
+                              value=["on"] if claude else []),
+                html.Button("Start", id="addc-start", n_clicks=0, className="qp-btn qp-btn-primary addc-start"),
+                html.Span(id="addc-msg", className="addc-msg"),
+            ]),
+            html.Div(id="addc-status", className="addc-status"),
+        ]),
+    ])
+
+
+def _row_state(res: dict | None) -> tuple[bool, str, str, str]:
+    # One show's feed-check result -> (enabled, new, transcript, note) for its row.
+    if res is None:
+        return False, "…", "…", "checking feed"
+    if not res.get("ok"):
+        return False, str(res.get("new", "")) if res.get("episodes") else "—", "—", res.get("error", "check failed")
+    method = res.get("working_method", "")
+    note = f"newest {res['newest_date']}: {res['newest'][:60]}" if res.get("newest") else ""
+    return True, str(res.get("new", 0)), _METHOD_LABEL.get(method, method), note
+
+
+@dash.callback(
+    Output("addc-table", "children"),
+    Input("addc-recheck", "n_clicks"),
+    Input("addc-checks", "data"),
+)
+def render_table(_recheck, checks):
+    # ============================================================================
+    # THE SOURCE TABLE. The feed check runs here (cached 10 min in console_data);
+    # "Re-check feeds" forces a fresh one. The master tick box's three states are
+    # computed from the enabled rows only, so a greyed-out show never blocks "all".
+    # ============================================================================
+    force = ctx.triggered_id == "addc-recheck"
+    results = {r["key"]: r for r in data.check_podcast_sources(force=force)}
+    sources = data.podcast_sources()
+    checks = set(checks or [])
+    enabled = {s["key"] for s in sources if _row_state(results.get(s["key"]))[0]}
+    ticked = checks & enabled
+    state = "all" if enabled and ticked == enabled else ("some" if ticked else "none")
+
+    head = html.Tr([
+        # The master: one tick box in the tick column's header (skill tick-box-select-all).
+        html.Th(html.Div(dcc.Checklist([{"label": "", "value": "all"}], ["all"] if state == "all" else [],
+                                       id="addc-master", className="osel"),
+                         className="tri", title="Select / deselect all", **{"data-state": state}),
+                className="tick-cell"),
+        html.Th("Show"), html.Th("On this machine to"), html.Th("New in feed", className="num"),
+        html.Th("Transcript"), html.Th("Feed check"),
+    ])
+    rows = []
+    for s in sources:
+        on, new, method, note = _row_state(results.get(s["key"]))
+        rows.append(html.Tr(className="" if on else "addc-off", children=[
+            html.Td(dcc.Checklist([{"label": "", "value": s["key"], "disabled": not on}],
+                                  [s["key"]] if s["key"] in ticked else [],
+                                  id={"type": "addc-row", "key": s["key"]}, className="osel"), className="tick-cell"),
+            html.Td(s["name"], className="addc-name"),
+            html.Td(s["on_disk_latest"] or "nothing yet"),
+            html.Td(new, className="num"),
+            html.Td(method),
+            html.Td(note, className="addc-note", title=note),
+        ]))
+    # Newsletters: never a script source, so always disabled, with the reason in place.
+    rows.append(html.Tr(className="addc-off", children=[
+        html.Td(dcc.Checklist([{"label": "", "value": "gmail", "disabled": True}], [],
+                              id={"type": "addc-row", "key": "gmail"}, className="osel"), className="tick-cell"),
+        html.Td("Newsletters (Gmail)", className="addc-name"), html.Td("—"), html.Td("—", className="num"),
+        html.Td("Claude + Gmail connector"),
+        html.Td("Not scriptable: comes in through Claude with Gmail (plan 09-03)", className="addc-note"),
+    ]))
+    return html.Table([html.Thead(head), html.Tbody(rows)], className="addc-table")
+
+
+@dash.callback(
+    Output("addc-checks", "data"),
+    Input("addc-master", "value"),
+    Input({"type": "addc-row", "key": ALL}, "value"),
+    State({"type": "addc-row", "key": ALL}, "id"),
+    State({"type": "addc-row", "key": ALL}, "options"),
+    prevent_initial_call=True,
+)
+def select(master, rows, ids, options):
+    # ============================================================================
+    # THE ONE CONTROLLER for the ticks (skill tick-box-select-all): the master and
+    # the rows both feed it, so there is no circular callback between them.
+    #   master clicked -> every enabled row on (ticked) or off (cleared)
+    #   a row clicked  -> just that row; the master's state is recomputed on redraw
+    # ============================================================================
+    enabled = [i["key"] for i, opt in zip(ids, options) if not opt[0].get("disabled")]
+    if ctx.triggered_id == "addc-master":
+        return enabled if master else []
+    return [k for v in rows for k in (v or []) if k in enabled]
+
+
+@dash.callback(
+    Output("addc-msg", "children"),
+    Input("addc-start", "n_clicks"),
+    State("addc-checks", "data"),
+    State("addc-score", "value"),
+    prevent_initial_call=True,
+)
+def start(_n, checks, score):
+    # Start one add-calls job for the ticked shows; console_data refuses while another job runs.
+    if not checks:
+        return "Tick at least one show."
+    spec = jobs.JobSpec(job_id=jobs.new_job_id(), kind="add-calls", sources=sorted(checks),
+                        score=bool(score), label=f"Add calls: {len(checks)} show{'s' * (len(checks) != 1)}")
+    ok, msg = data.start_scoring_job(spec)
+    return msg
+
+
+@dash.callback(
+    Output("addc-status", "children"),
+    Output("addc-start", "disabled"),
+    Input("addc-poll", "n_intervals"),
+)
+def poll(_n):
+    # The newest job's progress line and the tail of its log; Start is off while a job runs.
+    st = data.latest_job_status()
+    if not st:
+        return html.Div("No job has run yet.", className="qp-muted"), False
+    live = jobs.is_live(st)
+    return html.Div([
+        html.Div([html.B(st.get("label") or st["job_id"]), html.Span(" · " + jobs.progress_text(st))],
+                 className="addc-status-head"),
+        html.Pre("\n".join(st.get("log", [])[-14:]), className="addc-log"),
+        dcc.Link("Open Themes →", href="/themes", className="qp-link") if st.get("state") == "done" else None,
+    ]), live

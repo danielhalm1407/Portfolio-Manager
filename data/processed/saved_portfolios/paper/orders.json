@@ -8446,10 +8446,10 @@
         "tif": "DAY"
       },
       "state": {
-        "as_of": "2026-12-08T18:00:06+00:00",
-        "status": "PreSubmitted",
-        "qty_filled": 0.0,
-        "qty_outstanding": 30.0,
+        "as_of": "2026-12-13T10:35:09+00:00",
+        "status": "Gone",
+        "qty_filled": 0,
+        "qty_outstanding": null,
         "avg_fill_price": 0.0
       },
       "history": [
@@ -8465,6 +8465,14 @@
           "status": "PreSubmitted",
           "qty_filled": 0.0,
           "qty_outstanding": 30.0,
+          "avg_fill_price": 0.0
+        },
+        {
+          "ts": "2026-12-13T10:35:09+00:00",
+          "event": "ORDER_UPDATE",
+          "status": "Gone",
+          "qty_filled": 0,
+          "qty_outstanding": null,
           "avg_fill_price": 0.0
         }
       ]
@@ -8493,10 +8501,10 @@
         "tif": "DAY"
       },
       "state": {
-        "as_of": "2026-12-08T18:00:06+00:00",
-        "status": "PreSubmitted",
-        "qty_filled": 0.0,
-        "qty_outstanding": 38.0,
+        "as_of": "2026-12-13T10:35:09+00:00",
+        "status": "Gone",
+        "qty_filled": 0,
+        "qty_outstanding": null,
         "avg_fill_price": 0.0
       },
       "history": [
@@ -8512,6 +8520,14 @@
           "status": "PreSubmitted",
           "qty_filled": 0.0,
           "qty_outstanding": 38.0,
+          "avg_fill_price": 0.0
+        },
+        {
+          "ts": "2026-12-13T10:35:09+00:00",
+          "event": "ORDER_UPDATE",
+          "status": "Gone",
+          "qty_filled": 0,
+          "qty_outstanding": null,
           "avg_fill_price": 0.0
         }
       ]
@@ -8540,10 +8556,10 @@
         "tif": "DAY"
       },
       "state": {
-        "as_of": "2026-12-08T18:00:06+00:00",
-        "status": "PreSubmitted",
-        "qty_filled": 0.0,
-        "qty_outstanding": 37.0,
+        "as_of": "2026-12-13T10:35:09+00:00",
+        "status": "Gone",
+        "qty_filled": 0,
+        "qty_outstanding": null,
         "avg_fill_price": 0.0
       },
       "history": [
@@ -8559,6 +8575,108 @@
           "status": "PreSubmitted",
           "qty_filled": 0.0,
           "qty_outstanding": 37.0,
+          "avg_fill_price": 0.0
+        },
+        {
+          "ts": "2026-12-13T10:35:09+00:00",
+          "event": "ORDER_UPDATE",
+          "status": "Gone",
+          "qty_filled": 0,
+          "qty_outstanding": null,
+          "avg_fill_price": 0.0
+        }
+      ]
+    },
+    "11635552": {
+      "metadata": {
+        "perm_id": 11635552,
+        "order_id": 1019,
+        "client_id": 152,
+        "submitted_at": "2026-12-13T10:36:59+00:00",
+        "symbol": "ARMR",
+        "local_symbol": "ARMR",
+        "sec_type": "STK",
+        "currency": "USD",
+        "con_id": 728162797,
+        "action": "SELL",
+        "order_type": "MKT",
+        "total_qty": 71.0,
+        "good_after": "at once / next open",
+        "strategy_tag": "T212 pie + puts",
+        "rationale": {
+          "reason": "'The Markets' podcast, 'Bloomberg Surveillance' podcast",
+          "target_weight": 0.038
+        },
+        "limit_price": 0.0,
+        "tif": "DAY"
+      },
+      "state": {
+        "as_of": "2026-12-13T10:37:01+00:00",
+        "status": "PreSubmitted",
+        "qty_filled": 0.0,
+        "qty_outstanding": 71.0,
+        "avg_fill_price": 0.0
+      },
+      "history": [
+        {
+          "ts": "2026-12-13T10:36:59+00:00",
+          "event": "SENT",
+          "status": "Sent",
+          "good_after": "at once / next open"
+        },
+        {
+          "ts": "2026-12-13T10:37:01+00:00",
+          "event": "ORDER_UPDATE",
+          "status": "PreSubmitted",
+          "qty_filled": 0.0,
+          "qty_outstanding": 71.0,
+          "avg_fill_price": 0.0
+        }
+      ]
+    },
+    "11635553": {
+      "metadata": {
+        "perm_id": 11635553,
+        "order_id": 1020,
+        "client_id": 152,
+        "submitted_at": "2026-12-13T10:36:59+00:00",
+        "symbol": "WDEP",
+        "local_symbol": "WDEP",
+        "sec_type": "STK",
+        "currency": "GBP",
+        "con_id": 767907362,
+        "action": "SELL",
+        "order_type": "MKT",
+        "total_qty": 65.0,
+        "good_after": "at once / next open",
+        "strategy_tag": "T212 pie + puts",
+        "rationale": {
+          "reason": "'The Markets' podcast, 'Bloomberg Surveillance' podcast",
+          "target_weight": 0.0475
+        },
+        "limit_price": 0.0,
+        "tif": "DAY"
+      },
+      "state": {
+        "as_of": "2026-12-13T10:37:01+00:00",
+        "status": "PreSubmitted",
+        "qty_filled": 0.0,
+        "qty_outstanding": 65.0,
+        "avg_fill_price": 0.0
+      },
+      "history": [
+        {
+          "ts": "2026-12-13T10:36:59+00:00",
+          "event": "SENT",
+          "status": "Sent",
+          "good_after": "at once / next open"
+        },
+        {
+          "ts": "2026-12-13T10:37:01+00:00",
+          "event": "ORDER_UPDATE",
+          "status": "PreSubmitted",
+          "qty_filled": 0.0,
+          "qty_outstanding": 65.0,
           "avg_fill_price": 0.0
         }
       ]
