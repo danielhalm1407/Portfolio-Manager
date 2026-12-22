@@ -25,8 +25,9 @@ import re
 
 import numpy as np
 import pandas as pd
+import plotly.graph_objects as go
 
-from portutils.strategies import scoring
+from portutils.strategies import scoring, surface
 from portutils.utils.config import PROJECT_ROOT
 from portutils.viz import theme
 
@@ -47,6 +48,10 @@ TRIGGER = ext.ROBUST_TRIGGER
 # The last bar any configuration was scored on. Everything after it played no part in the choice,
 # so it is the only out-of-sample evidence there is, and the latest chart shades it.
 LAST_SCORED = "2026-09-18"
+# The best configuration by MEAN score, which the report sets against the median's choice, and
+# the strikes its crisis comparison draws.
+MEAN_PICK = (0.75, 0.20)
+COMPARED_STRIKES = (0.80, 0.85, 0.90, 0.95)
 FRESH_START = "2026-01-02"
 
 # ============================================================================
@@ -65,7 +70,11 @@ PERIODS = {
 # Heading phrase -> figure, the same guard as the other pages: a renamed heading fails the build.
 FIGURE_AT = {
     "rolling gives back": "roll_or_sell",
-    "median score identifies": "median_grid",
+    "one window cannot settle": "strikes",
+    "a few exceptional windows": "mean_or_median",
+    "best median at every strike": "median_grid",
+    "spline through the medians": "median_spline",
+    "surface over both choices": "median_surface",
     "In the crisis": "crisis",
     "In the calm period": "calm",
     "In the mixed period": "mixed",
@@ -86,6 +95,87 @@ def rolled_run(strike):
     """The same budget at ``strike``, held to expiry and replaced, never sold early."""
     spot, iv = load_window(sweep.UNDERLYING)
     return sweep.run_config(floor=strike, monetise_drawdown=None, spot=spot, iv=iv, quiet=True)
+
+
+@functools.lru_cache(maxsize=None)
+def sold_run(strike):
+    """``strike`` under the chosen trigger, over the full history."""
+    if strike == STRIKE:
+        return standing_run()
+    spot, iv = load_window(sweep.UNDERLYING)
+    return sweep.run_config(floor=strike, monetise_drawdown=TRIGGER, spot=spot, iv=iv, quiet=True)
+
+
+def _cell(scores, strike, trigger):
+    """One configuration's score on every random window."""
+    return scores[np.isclose(scores["floor"], strike)
+                  & np.isclose(scores["monetise_drawdown"].fillna(-1), trigger)]
+
+
+def median_strikes(scores):
+    """``(medians, fit)``: the median score at each strike under the chosen trigger, and the
+    study's own P-spline fitted to those medians. Appendix C fits the same spline to every
+    individual score; the write-up quotes that fit's R2 beside this one, because medians alone
+    hide how widely the windows disagree."""
+    at = scores[np.isclose(scores["monetise_drawdown"].fillna(-1), TRIGGER)]
+    med = at.groupby("floor")["score"].median()
+    return med, surface.fit_1d(med.index.to_numpy(), med.to_numpy())
+
+
+def fig_mean_or_median(scores):
+    """Every window's score for the best configuration by mean and the best by median, with both
+    summaries marked, so a reader sees which windows the mean is made of."""
+    fig = go.Figure()
+    fig.add_vline(x=1.0, line=dict(color=theme.INK, width=1.0, dash="dash"),
+                  annotation_text="SPY = 1.0", annotation_position="top")
+    picks = ((MEAN_PICK, "Best by mean", theme.CATEGORICAL[0]),
+             ((STRIKE, TRIGGER), "Best by median", theme.CATEGORICAL[1]))
+    for i, ((strike, trig), name, colour) in enumerate(picks):
+        cell = _cell(scores, strike, trig).sort_values("score")
+        row = f"{name}:<br>{strike:.2f}x, {trig:.0%} trigger"
+        fig.add_trace(go.Scatter(
+            x=cell["score"], y=[row] * len(cell), mode="markers", name="One window",
+            showlegend=i == 0, text=cell["window"],
+            marker=dict(color=colour, size=13, opacity=0.6, line=dict(color=theme.INK, width=0.6)),
+            hovertemplate="%{text}<br>score %{x:.2f}<extra></extra>"))
+        for stat, symbol in (("Median", "line-ns"), ("Mean", "diamond-open")):
+            value = getattr(cell["score"], stat.lower())()
+            fig.add_trace(go.Scatter(
+                x=[value], y=[row], mode="markers", name=stat, legendgroup=stat,
+                showlegend=i == 0,
+                marker=dict(symbol=symbol, size=30 if stat == "Median" else 17, color=theme.INK,
+                            line=dict(color=theme.INK, width=3)),
+                hovertemplate=f"{stat.lower()} %{{x:.2f}}<extra></extra>"))
+    gridfig._set_title(fig, "Best by Mean against Best by Median",
+                       "Each dot is one of the 20 random windows.")
+    fig.update_layout(xaxis_title="Score (SPY = 1)", height=440, hovermode="closest",
+                      yaxis=dict(range=[-0.6, 1.6]))
+    gridfig.apply_bottom_legend(fig, gap=0.24, margin_b=120)
+    return gridfig._inline_theme(fig)
+
+
+def fig_median_spline(scores):
+    """The median score at each strike under the chosen trigger, with the P-spline through them."""
+    med, fit = median_strikes(scores)
+    xs = np.linspace(med.index.min(), med.index.max(), 200)
+    fig = go.Figure()
+    fig.add_hline(y=1.0, line=dict(color=theme.INK, width=1.0, dash="dash"),
+                  annotation_text="SPY = 1.0", annotation_position="bottom right")
+    fig.add_trace(go.Scatter(x=xs, y=np.asarray(fit.predict(xs), dtype=float), mode="lines",
+                             name="Penalised B-spline",
+                             line=dict(color=theme.CATEGORICAL[1], width=2.6),
+                             hovertemplate="strike %{x:.3f}<br>fitted %{y:.3f}<extra></extra>"))
+    fig.add_trace(go.Scatter(x=med.index, y=med.to_numpy(), mode="markers", name="Median score",
+                             marker=dict(color=theme.INK, size=11),
+                             hovertemplate="strike %{x:.3f}<br>median %{y:.3f}<extra></extra>"))
+    gridfig._set_title(fig, "Median Score by Strike, with a Fitted Spline",
+                       f"Trigger fixed at {TRIGGER:.0%}. Median of 20 random windows.")
+    # The axis starts just below SPY's 1.0, so the height of the curve above it can be judged.
+    fig.update_layout(xaxis_title="Strike as a Multiple of the SPY Price",
+                      yaxis_title="Median Score (SPY = 1)", height=560, hovermode="closest",
+                      yaxis=dict(range=[0.97, 1.26]))
+    gridfig.apply_bottom_legend(fig, gap=0.18, margin_b=130)
+    return gridfig._inline_theme(fig)
 
 
 def entry_volatility_legs(min_fall=0.05):
@@ -142,18 +232,31 @@ def build_figures():
         scores, trial_count=int(scores["config"].nunique()), aggfunc="median",
         title=f"Median Relative Score over {scores['window'].nunique()} Random Windows, "
               "by Strike and Trigger")}
-    # Rolling against selling, through the crisis. The near strike shows how smooth a roll can be,
-    # and the chosen strike shows why it cannot be left to expire.
+    # TWO SEPARATE CRISIS FIGURES, because they answer two questions (2026-12-22). The first varies
+    # only roll-or-sell at the chosen strike: why monetise. The second varies only the strike at the
+    # chosen trigger: why the strike matters. Neither mixes the two.
     _, start, end = PERIODS["crisis"]
-    runs = {"0.95x puts, rolled": sweep.slice_result(rolled_run(0.95), start, end),
-            f"{STRIKE:.2f}x puts, rolled": sweep.slice_result(rolled_run(STRIKE), start, end),
-            f"{STRIKE:.2f}x puts, sold at {TRIGGER:.0%}": sweep.slice_result(full, start, end)}
-    title = "Rolling a Put against Selling It: October 2007 to March 2009"
-    figs["roll_or_sell"] = gridfig.fig_moneyness_stack(
-        runs, spot.loc[start:end], title=title, reentry_iv=sweep.LADDER_REENTRY_IV,
-        colours=dict(zip(runs, (second, theme.CATEGORICAL[3], first))))
-    gridfig._set_title(figs["roll_or_sell"], title,
-                       "Rebased to the first day shown. Modelled put prices, no trading costs.")
+    crisis = lambda run: sweep.slice_result(run, start, end)  # noqa: E731
+    sub = "Rebased to the first day shown. Modelled put prices, no trading costs."
+    pairs = {
+        "roll_or_sell": (f"Rolling or Selling a {STRIKE:.2f}x Put, 2007 to 2009", {
+            "Rolled at expiry": (crisis(rolled_run(STRIKE)), theme.CATEGORICAL[3]),
+            f"Sold at an {TRIGGER:.0%} fall": (crisis(full), first)}),
+        "strikes": (f"Four Strikes, Sold at an {TRIGGER:.0%} Fall, 2007 to 2009", {
+            f"{k:.2f}x strike": (crisis(sold_run(k)), colour) for k, colour in zip(
+                COMPARED_STRIKES, (theme.CATEGORICAL[4], first, theme.CATEGORICAL[3], second))}),
+    }
+    for name, (title, spec) in pairs.items():
+        figs[name] = gridfig.fig_moneyness_stack(
+            {k: run for k, (run, _) in spec.items()}, spot.loc[start:end], title=title,
+            reentry_iv=sweep.LADDER_REENTRY_IV, colours={k: c for k, (_, c) in spec.items()})
+        gridfig._set_title(figs[name], title, sub)
+    figs["mean_or_median"] = fig_mean_or_median(scores)
+    figs["median_spline"] = fig_median_spline(scores)
+    figs["median_surface"] = gridfig.fig_pooled_contour(
+        *ext._median_contour_args(scores), trial_count=int(scores["config"].nunique()),
+        colourbar_title="Fitted<br>median score", title="Surface Fitted to the Median Score",
+        subtitle="Height is the fitted median score across the random windows (SPY = 1.0).")
     for key, (title, start, end) in PERIODS.items():
         end = end or full["series"].index[-1]
         cut = sweep.slice_result(full, start, end)
@@ -272,6 +375,32 @@ def robustness_values():
     v["roll95_full_ret"] = _pct(_stats(near)["ret"], True)
     v["roll85_loss"] = _pct(-_stats(same.loc[start:end])["ret"])
     v["sell85_loss"] = _pct(-_stats(full.loc[start:end])["ret"])
+
+    # ---- the strike, held at the chosen trigger, in the crisis and in the calm market ----
+    v["roll_spy_loss"] = _pct(-_stats(full.loc[start:end])["spy_ret"])
+    _, calm_start, calm_end = PERIODS["calm"]
+    for k in (0.80, 0.95):
+        run = sold_run(k)["series"]
+        v[f"strike{k * 100:.0f}_loss"] = _pct(-_stats(run.loc[start:end])["ret"])
+        v[f"strike{k * 100:.0f}_calm"] = _pct(_stats(run.loc[calm_start:calm_end])["ret"], True)
+
+    # ---- mean against median, the spline and the surface ----
+    scores = pd.read_csv(ext.EXT_DIR / "scores_random.csv")
+    armed = scores[~scores["blind_roll"]]
+    by_mean = armed.groupby(["floor", "monetise_drawdown"])["score"].mean().idxmax()
+    if not np.allclose(by_mean, MEAN_PICK):
+        raise ValueError(f"the best configuration by mean is now {by_mean}, not {MEAN_PICK}")
+    pick = _cell(scores, *MEAN_PICK)["score"]
+    v["mean_pick_wins"] = str(int((pick > 1).sum()))
+    v["mean_pick_mean"], v["mean_pick_median"] = f"{pick.mean():.2f}", f"{pick.median():.2f}"
+    med, fit = median_strikes(scores)
+    xs = np.linspace(med.index.min(), med.index.max(), 601)
+    v["spline_peak"] = f"{xs[int(np.argmax(fit.predict(xs)))]:.2f}"
+    _points, layers = sweep.fit_strike_layers(scores, TRIGGER)
+    v["spline_all_r2"] = f"{list(layers.values())[2]['fit'].r2:.0%}"
+    _fit, opt, _bounds, _med = ext.fit_median_surface(scores)
+    v["surface_strike"] = f"{opt.point[0]:.2f}"
+    v["surface_trigger"] = f"{opt.point[1]:.1%}"
 
     # ---- implied vol at purchase against the most the put was ever worth ----
     legs = entry_volatility_legs()

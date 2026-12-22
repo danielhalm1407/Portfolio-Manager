@@ -1523,6 +1523,8 @@ window.addEventListener("load", function () {
   document.querySelectorAll(".figure .plotly-graph-div").forEach(function (d) {
     var full = d._fullLayout;
     if (!full || !full.showlegend) return;
+    // Already laid out underneath by its own builder.
+    if (full.legend && full.legend.orientation === "h") return;
     var extra = 170;
     // Plotly's own wrapper carries a fixed height, so it has to grow too or the taller chart
     // would cover the heading that follows it.
