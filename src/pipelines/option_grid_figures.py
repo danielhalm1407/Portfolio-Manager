@@ -1030,6 +1030,11 @@ def fig_pooled_spline(fit, scores, bounds, title="", trial_count=None, n_mesh=80
 # through points they can count does a surface through 54 of them mean anything.
 # ============================================================================
 
+# One colour per market type, shared by every figure that separates windows this way.
+KIND_COLOUR = {scoring.DRAWDOWN: theme.CATEGORICAL[7], "calm": theme.CATEGORICAL[2],
+               "mixed": theme.CATEGORICAL[6]}
+
+
 def fig_strike_fit_layers(points, layers, active, title="", subtitle="", trial_count=None,
                           n_mesh=200, colour_by="window", show_median=False):
     """Scatter of the score against moneyness, one point per (strike, window), with fit layers.
@@ -1065,15 +1070,13 @@ def fig_strike_fit_layers(points, layers, active, title="", subtitle="", trial_c
                   annotation_text="SPY = 1.0", annotation_position="bottom right")
 
     windows = list(dict.fromkeys(points["window"]))
-    kind_colour = {scoring.DRAWDOWN: theme.CATEGORICAL[7], "calm": theme.CATEGORICAL[2],
-                   "mixed": theme.CATEGORICAL[6]}
     kinds_shown = set()
     for i, window in enumerate(windows):
         grp = points[points["window"] == window].sort_values("floor")
         kind = grp["kind"].iloc[0] if "kind" in grp else ""
         if colour_by == "kind":
             # One legend entry per regime: the first window of each kind carries it.
-            colour = kind_colour.get(kind, theme.MUTED)
+            colour = KIND_COLOUR.get(kind, theme.MUTED)
             extra = dict(legendgroup=f"kind-{kind}", showlegend=kind not in kinds_shown,
                          name=f"{kind} window")
             kinds_shown.add(kind)

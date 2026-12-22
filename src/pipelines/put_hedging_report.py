@@ -152,14 +152,35 @@ def fig_median_spline(scores):
     fig.add_trace(go.Scatter(x=med.index, y=med.to_numpy(), mode="markers", name="Median score",
                              marker=dict(color=theme.INK, size=11),
                              hovertemplate="strike %{x:.3f}<br>median %{y:.3f}<extra></extra>"))
+    # OPTIONAL LAYERS (2026-12-22, user): off until clicked in the legend. The y-axis is left to
+    # rescale, because the best scores are several times the medians.
+    at = scores[np.isclose(scores["monetise_drawdown"].fillna(-1), TRIGGER)]
+    for kind in ("mixed", "calm", scoring.DRAWDOWN):
+        grp = at[at["kind"] == kind]
+        by = grp.groupby("floor")["score"].median()
+        colour, n = gridfig.KIND_COLOUR[kind], grp["window"].nunique()
+        fig.add_trace(go.Scatter(
+            x=by.index, y=by.to_numpy(), mode="markers", visible="legendonly",
+            name=f"Median, {kind} windows ({n})",
+            marker=dict(color=colour, size=10, line=dict(color=colour, width=1.6),
+                        symbol="circle" if kind == scoring.DRAWDOWN else "circle-open"),
+            hovertemplate=f"{kind}<br>strike %{{x:.3f}}<br>median %{{y:.3f}}<extra></extra>"))
+    for name, pick in (("Best window", "idxmax"), ("Worst window", "idxmin")):
+        row = at.loc[getattr(at.groupby("floor")["score"], pick)()]
+        fig.add_trace(go.Scatter(
+            x=row["floor"], y=row["score"], mode="markers", visible="legendonly", name=name,
+            customdata=row[["start", "kind"]].to_numpy(),
+            # A short horizontal white line at each strike, like the end of an error bar.
+            marker=dict(symbol="line-ew", size=26, color=theme.INK,
+                        line=dict(color=theme.INK, width=2.6)),
+            hovertemplate=(f"{name.lower()}<br>strike %{{x:.3f}}<br>score %{{y:.2f}}"
+                           "<br>started %{customdata[0]} (%{customdata[1]})<extra></extra>")))
     gridfig._set_title(fig, "Median Score by Strike, with a Fitted Spline",
                        f"Trigger fixed at {TRIGGER:.0%}. Median of {scores['window'].nunique()} "
-                       "one-year hedges, one started each month.")
-    # The axis starts just below SPY's 1.0, so the height of the curve above it can be judged.
+                       "one-year hedges, one started each month. Click a legend entry to add it.")
     fig.update_layout(xaxis_title="Strike as a Multiple of the SPY Price",
-                      yaxis_title="Median Score (SPY = 1)", height=560, hovermode="closest",
-                      yaxis=dict(range=[0.97, 1.30]))
-    gridfig.apply_bottom_legend(fig, gap=0.18, margin_b=130)
+                      yaxis_title="Median Score (SPY = 1)", height=560, hovermode="closest")
+    gridfig.apply_bottom_legend(fig, gap=0.18, margin_b=150)
     return gridfig._inline_theme(fig)
 
 
@@ -381,6 +402,11 @@ def robustness_values():
     best = by_median.idxmax()
     if by_median.max() - by_median.loc[(STRIKE, TRIGGER)] > 0.03:
         raise ValueError(f"{(STRIKE, TRIGGER)} now trails {best} by more than 0.03")
+    at = grid[np.isclose(grid["monetise_drawdown"].fillna(-1), TRIGGER)]
+    for kind, grp in at.groupby("kind"):
+        by = grp.groupby("floor")["score"].median()
+        v[f"{kind}_n"], v[f"{kind}_strike"] = str(grp["window"].nunique()), f"{by.idxmax():g}"
+        v[f"{kind}_median"] = f"{by.loc[STRIKE]:.2f}"
     v["best_strike"], v["best_trigger"] = f"{best[0]:g}", f"{best[1]:.0%}"
     v["best_median"] = f"{by_median.max():.2f}"
     chosen = _cell(grid, STRIKE, TRIGGER)
@@ -510,7 +536,9 @@ def export_put_hedging_report(out_path=OUT_PATH):
     """Render the report. Returns the path."""
     return build_report(
         figures=build_figures(), write_up=WRITE_UP, out_path=out_path, figure_at=FIGURE_AT,
-        plotly_src="../assets/plotly.min.js", values=robustness_values(),
+        plotly_src="../assets/plotly.min.js", 
+        # The 2026 comparisons in Appendix C are quoted here too, from the same runs.
+        values={**ext.page_values(), **robustness_values()},
         # Every heading level is a section: the periods are h3s and each carries its own chart.
         section_levels=(2, 3),
         # This page IS the top of the research, so its up-link goes to the project's front door.
