@@ -22,6 +22,7 @@ Run as a script:  ``python -m pipelines.put_hedging_report``  (about ten seconds
 
 import functools
 import re
+from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 import pandas as pd
@@ -71,7 +72,7 @@ PERIODS = {
 FIGURE_AT = {
     "rolling gives back": "roll_or_sell",
     "one window cannot settle": "strikes",
-    "spline through the medians": "median_spline",
+    "balances time decay": "median_spline",
     "surface over strike and trigger": "median_surface",
     "In the crisis": "crisis",
     "In the calm period": "calm",
@@ -174,6 +175,66 @@ def _stats(series):
     floor = scoring.DRAWDOWN_FLOOR
     score = ((1 + ret) / (1 + spy_ret)) / (max(dd, floor) / max(spy_dd, floor))
     return {"ret": ret, "spy_ret": spy_ret, "dd": dd, "spy_dd": spy_dd, "score": score}
+
+
+ROLLING_LENGTHS = {63: "3 months", 126: "6 months", 252: "1 year", 504: "2 years"}
+
+
+def rolling_comparison(series, n):
+    """The hedge against SPY over EVERY window of ``n`` bars, one starting on each day.
+
+    Answers "over any given window, is being hedged better?" without depending on which windows
+    were drawn. Neighbouring windows share almost all their bars, so the shares are descriptive:
+    they are not independent trials and carry no significance test."""
+    view = np.lib.stride_tricks.sliding_window_view
+    eq = view(series["equity"].to_numpy(float), n)
+    spy = view(series["spot"].to_numpy(float), n)
+    drawdown = lambda w: (1 - w / np.maximum.accumulate(w, axis=1)).max(axis=1)  # noqa: E731
+    out = pd.DataFrame({"dd": drawdown(eq), "spy_dd": drawdown(spy),
+                        "ret": eq[:, -1] / eq[:, 0] - 1, "spy_ret": spy[:, -1] / spy[:, 0] - 1})
+    floor = scoring.DRAWDOWN_FLOOR
+    out["score"] = (((1 + out["ret"]) / (1 + out["spy_ret"]))
+                    / (out["dd"].clip(lower=floor) / out["spy_dd"].clip(lower=floor)))
+    return out
+
+
+FRESH_STARTS = ext.EXT_DIR / "fresh_starts.csv"
+
+
+@functools.lru_cache(maxsize=1)
+def _spy_window():
+    """SPY prices and implied volatility, read once per worker rather than once per run."""
+    return load_window("SPY")
+
+
+def _fresh_run(job):
+    """One hedge started from nothing on a window's first day. Top level so workers can import it."""
+    kind, floor, start, end = job
+    spot, iv = _spy_window()
+    series = sweep.run_config(floor=floor, monetise_drawdown=TRIGGER, spot=spot.loc[start:end],
+                              iv=iv.loc[start:end], quiet=True)["series"]
+    return {"kind": kind, "floor": floor, "start": start, "end": end, **_stats(series)}
+
+
+def fresh_starts():
+    """The hedge started afresh, against SPY: monthly starts, and the 20 random windows by strike.
+
+    A window sliced from the run that began in 2006 inherits whatever that run had accumulated.
+    Its earlier sales leave cash, so it holds less SPY and falls less for that reason alone. An
+    investor starting today has no such cash, so both comparisons are reported. Saved to CSV
+    because it is about 1,200 short simulations; delete the file to recompute."""
+    if FRESH_STARTS.exists():
+        return pd.read_csv(FRESH_STARTS)
+    index = load_window("SPY")[0].index
+    first = pd.Series(range(len(index)), index=index).groupby(index.to_period("M")).first()
+    jobs = [(str(n), STRIKE, str(index[i].date()), str(index[i + n - 1].date()))
+            for n in ROLLING_LENGTHS for i in first if i + n <= len(index)]
+    windows = pd.read_csv(ext.EXT_DIR / "random_windows.csv")
+    jobs += [("random", k, w.start, w.end) for k in ext.EXTENDED_GRID for w in windows.itertuples()]
+    with ProcessPoolExecutor(4) as pool:
+        out = pd.DataFrame(pool.map(_fresh_run, jobs, chunksize=20))
+    out.to_csv(FRESH_STARTS, index=False)
+    return out
 
 
 def _pct(x, signed=False):
@@ -291,6 +352,36 @@ def robustness_values():
     v["median_score"] = f"{each['score'].median():.2f}"
     v["median_ret_diff"] = f"{abs((each['ret'] - each['spy_ret']).median()) * 100:.1f}"
     v["median_dd_diff"] = f"{abs((each['dd'] - each['spy_dd']).median()) * 100:.1f}"
+
+    # The independent observations behind those windows, once overlaps are removed.
+    v["n_effective"] = str(scoring.effective_window_count(
+        {w.window: (w.start, w.end, w.kind) for w in windows.itertuples()}))
+
+    # ---- hedged against unhedged over every window since 2006 ----
+    points = lambda x: f"{x * 100:+.1f} points".replace("-", "−")  # noqa: E731
+    fresh = fresh_starts()
+    rows = []
+    for n, name in ROLLING_LENGTHS.items():
+        for label, key, w in (("Running since 2006", "roll", rolling_comparison(full, n)),
+                              ("Newly started", "fresh", fresh[fresh["kind"] == str(n)])):
+            gap = w["ret"] - w["spy_ret"]
+            rows.append([name, label, f"{(w['dd'] < w['spy_dd']).mean():.0%}",
+                         f"{(w['score'] > 1).mean():.0%}", points((w["dd"] - w["spy_dd"]).median()),
+                         points(gap.median())])
+            if n == 252:
+                # Three of 5,004 windows fail, so 100% would be a rounding claim, not a fact.
+                share = (w["dd"] < w["spy_dd"]).mean()
+                v[f"{key}252_dd"] = "over 99%" if 0.995 <= share < 1 else f"{share:.0%}"
+                v[f"{key}252_cost"] = f"{-gap.median() * 100:.1f}"
+                v[f"{key}252_cost_p90"] = f"{-gap.quantile(0.10) * 100:.0f}"
+    v["rolling_table"] = ext._md_table(
+        ["Window Length", "Hedge", "Smaller Drawdown", "Score above SPY",
+         "Median Change in Drawdown", "Median Change in Return"], rows)
+    by_strike = fresh[fresh["kind"] == "random"].groupby("floor")["score"]
+    best = by_strike.median().idxmax()
+    wins = by_strike.apply(lambda x: int((x > 1).sum()))
+    v["fresh85_wins"], v["fresh_best_wins"] = str(wins[STRIKE]), str(wins[best])
+    v["fresh_best_strike"] = f"{best:g}"
 
     # ---- how few days carry the long-run lead ----
     rel = _relative_log(full)

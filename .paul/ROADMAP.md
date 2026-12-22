@@ -870,6 +870,28 @@ wrong vol. Two changes to how the work is done, one to what is built:
   questions. Methodology background lives in the `obsidian_notes` vault at
   `Knowledge/Finance/Quant finance/Out-of-sample validation of strategy parameters.md`
 
+- [ ] 13-05 (PARKED 2026-12-22, user: "let's hold back on that"): Confidence bands on the spline of
+  score against strike. Return to it after the put-hedging write-up is cleaned up. Not planned yet.
+  - **Why:** the P-spline peaks near 0.85x-0.87x at the 8% trigger, but fitted to every individual
+    score it explains only 6% of the variation. The bands would show whether 0.85x can be told apart
+    from its neighbours.
+  - **How:** resample the windows, refit the spline each time, shade the middle 90% of curves.
+    Resample whole windows, never single scores, since all 13 strikes share a window's market.
+  - **Small sample, raised by the user:** the 20 random windows overlap and amount to 12 separate
+    stretches. An ordinary bootstrap treats them as 20 independent draws and gives bands that are
+    too narrow. Use blocks of non-overlapping history, and consider more windows first.
+  - **Cost:** the bootstrap needs NO new simulation, because it resamples scores already saved in
+    `data/outputs/option_grid_extended/scores_random.csv`. New windows are slices of the saved
+    runs, also without simulating. Simulating is only needed for a new strike, trigger or rule:
+    about 1 second per full-history run (measured 2026-12-22 in a cloud container). The time goes
+    on the daily loop in `PortfolioSimulator.run`, about 40% of it on repricing the puts each day.
+  - **Settle first: running or fresh start.** Scores are slices of one run begun in 2006, which
+    carries cash from earlier sales. Restarted in each of the 20 windows, 0.85x at 8% beats SPY in
+    only 10 (median 1.00), and strikes of 0.95x to 0.975x score best (found 2026-12-22,
+    `fresh_starts.csv`). Choose the basis before putting bands on the curve.
+  - **Relation to 13-03:** this measures uncertainty in the fitted curve. CPCV measures whether the
+    selection procedure holds out of sample. Neither replaces the other.
+
 ### Phase 14: Regime labelling and scenario guardrails
 
 **Goal:** Name the environments the results are claimed across, and stress the conclusion against

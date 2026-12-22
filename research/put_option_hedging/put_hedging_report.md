@@ -1,14 +1,30 @@
 # Hedging an equity portfolio with put options
 
-**Question.** For a fixed premium budget, which put option best protects a holding in SPY, the S&P 500 ETF, and when should it be sold?
+**Question.** Does holding put options against SPY, the S&P 500 ETF, improve on holding SPY alone?
 
-**Answer.** Of the 91 configurations tested, the most robust is a three-month put struck at 0.85× the price of SPY and sold once SPY falls 8% from its peak. It is chosen for drawdown-adjusted returns, and its main contribution is a smaller drawdown. Drawdown was smaller than that of SPY in {{n_dd_smaller}} of {{n_windows}} randomly drawn windows, yet return was higher in only {{n_ret_higher}}.
+**Answer.** Over most one-year windows it does, for a small cost in return. A hedge started afresh had a smaller maximum drawdown than SPY in {{fresh252_dd}} of one-year windows since 2006, and a hedge already running since 2006 did so in {{roll252_dd}}. The median cost was {{fresh252_cost}} and {{roll252_cost}} percentage points of return respectively.
+
+**The hedge.** The put is struck at 0.85× the price of SPY, lasts three months and is sold once SPY falls 8% from its peak. It has the best median score of 91 configurations when the hedge runs continuously from 2006, although a strike closer to the market does better when the hedge is started afresh.
 
 <div class="callout">
 
-**Main limitation: timing.** The reduction in drawdown is consistent across the history tested, but the gain in return is not. It depends on how long before a fall the put was bought, on how expensive volatility was at purchase, and on a few extreme days ([detail below](#the-main-limitation-is-that-the-result-depends-on-timing)). This is a research result and not a strategy ready to trade.
+**Main limitation: timing.** The size of the benefit depends on how long before a fall the put was bought, on how expensive volatility was at purchase, and on a few extreme days ([detail below](#the-main-limitation-is-that-the-result-depends-on-timing)). The sample is also small: the {{n_windows}} random windows used to choose the hedge overlap, and amount to only about {{n_effective}} separate stretches of history. This is a research result and not a strategy ready to trade.
 
 </div>
+
+## Over most windows, the hedge reduces drawdown for a small cost in return
+
+The table below compares the hedged portfolio with SPY in two ways. The first follows one hedge running since 2006, over windows starting on each trading day. The second starts a new hedge at the beginning of each month. The score divides relative wealth by relative drawdown, so a score above SPY means that the reduction in drawdown outweighed any return given up.
+
+{{rolling_table}}
+
+**The running hedge benefits from its history.** By the start of many windows, its earlier sales had built up cash, which reduces its exposure to SPY. A new hedge starts without that cash and may be bought when volatility is expensive. Its results are therefore the fairer guide for an investor starting today.
+
+**The cost is not small in every window.** In one of every ten one-year windows, a new hedge gave up more than {{fresh252_cost_p90}} percentage points of return.
+
+**The best strike also depends on the starting point.** The strike below was chosen from the running hedge. When the hedge is started afresh in each of the same {{n_windows}} random windows, 0.85× beats SPY in only {{fresh85_wins}}, and the best median score is at {{fresh_best_strike}}×, which beats SPY in {{fresh_best_wins}}.
+
+These windows overlap heavily and include the history used to choose the hedge, so the percentages describe the past rather than the probability of a future result.
 
 ## The hedge is bought quarterly and sold on an 8% drawdown
 
@@ -41,9 +57,11 @@ Each configuration receives one score, its final wealth relative to SPY divided 
 
 Configurations are ranked by their median score, because a few exceptional windows can dominate a mean. The best configuration by mean, a 0.75× strike with a 20% trigger, beat SPY in only {{mean_pick_wins}} of {{n_windows}} windows, against {{n_score_better}} for the best by median ([comparison in Appendix C](../../docs/optimisation/index.html#across-twenty-random-windows-the-robust-optimum-is-085-with-an-8-trigger)).
 
-### A spline through the medians peaks close to 0.85×
+### The strike balances time decay against the gain in a fall
 
-Below, I fix the trigger at 8% and fit a penalised B-spline to the median score at each strike. It peaks at {{spline_peak}}×, and varies little between 0.80× and 0.90×. The evidence therefore supports a range of strikes more than one exact level. The medians also hide the spread between windows: fitted to every individual score, the same method explains only {{spline_all_r2}} of the variation ([method in Appendix C](../../docs/optimisation/index.html#a-penalised-spline-lets-the-data-choose-its-smoothness)).
+A put struck close to the market keeps its value for longer, but gains by a smaller multiple when the market falls. A put struck far below can gain many times its cost, yet loses its value quickly if no fall arrives. The best strike sits between the two.
+
+Below, I fix the trigger at 8% and fit a penalised B-spline to the median score at each strike. It peaks at {{spline_peak}}×, and varies little between 0.80× and 0.90×. This is a rough relationship and not a precise optimum. Fitted to every individual score, the strike explains only {{spline_all_r2}} of the variation, as the market conditions in each window matter far more ([method in Appendix C](../../docs/optimisation/index.html#a-penalised-spline-lets-the-data-choose-its-smoothness)).
 
 ### A surface over strike and trigger peaks in the same region
 
