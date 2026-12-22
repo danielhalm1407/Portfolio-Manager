@@ -259,6 +259,16 @@ def add_contents(body, top=2, depth=2):
     passes ``top=1, depth=6``, because its outline nests six levels below the page title and
     HTML has no h7 (the page title itself is lifted out of the Markdown by ``build_report``).
     """
+    # A page that OPENS on an abstract shows it above the contents list, as a paper does (2026-12-22,
+    # user). It is then the first thing read, so it needs neither an entry nor a back link. Only an
+    # abstract at the page's own top level counts: one nested under an introduction stays there.
+    # The appendices carry a line on their data first, so text before that heading is allowed.
+    lead = re.match(rf"(?:(?!<h[1-6]>).)*<h{top}>Abstract</h{top}>.*?(?=<h{top}>|\Z)", body,
+                    flags=re.S)
+    if lead:
+        abstract = lead.group(0).replace(f"<h{top}>", f'<h{top} id="abstract" class="abstract">', 1)
+        return abstract + add_contents(body[lead.end():], top=top, depth=depth)
+
     seen = {CONTENTS_ID: 1}
     entries = []
     levels = "".join(str(n) for n in range(top, min(top + depth, 7)))
@@ -346,7 +356,8 @@ _CSS = """
   table {{ border-collapse: collapse; font-size: .92rem; min-width: 100%; }}
   th, td {{ border: 1px solid {grid}; padding: .4rem .6rem; text-align: left;
            white-space: nowrap; }}
-  th {{ background: rgba(255,255,255,.05); }}
+  /* Header cells wrap, so a table of short numbers is not widened past the page by its labels. */
+  th {{ background: rgba(255,255,255,.05); white-space: normal; }}
   /* Figures BREAK OUT of the 46rem prose measure. A chart is read across, not down: at prose
      width the legends collide with a secondary axis and the date axis compresses to unreadable.
      The negative-margin trick centres a block wider than its parent without extra wrappers. */
@@ -367,9 +378,13 @@ _CSS = """
   .math .where {{ display: block; font-family: inherit; font-size: .88rem; text-align: left;
                  color: {muted}; margin-top: .75rem; }}
   .meta {{ color: {muted}; font-size: .9rem; }}
+  /* The one point a reader must not miss, such as a report's main limitation. */
+  .callout {{ border: 1px solid #d9a441; border-left-width: 5px; border-radius: 4px;
+             background: rgba(217,164,65,.10); padding: .25rem 1.1rem; margin: 1.75rem 0; }}
   /* The contents list: a quiet block under the title, not a second heading competing with it. */
   nav.toc {{ margin: 0 0 2.5rem; }}
   nav.toc h2 {{ border-top: none; margin-top: 0; padding-top: 0; }}
+  h2.abstract {{ border-top: none; margin-top: 0; padding-top: 0; }}
   nav.toc ul {{ margin: .25rem 0; padding-left: 1.25rem; }}
   nav.toc li {{ margin: .2rem 0; }}
   nav.toc ul ul {{ font-size: .92rem; }}
@@ -384,6 +399,31 @@ _CSS = """
            border-top: 1px solid {grid}; padding-top: 1rem; }}
   @media (max-width: 40rem) {{ body {{ padding: 2rem 1rem 4rem; }} h1 {{ font-size: 1.5rem; }} }}
 """
+
+
+# On a phone, a legend beside the chart leaves almost no width for the chart itself. Below 700px it
+# moves underneath, laid out in a row, and the side margins shrink. The figure grows by the space
+# the legend needs, so its panels keep their height. Wider screens are untouched (2026-12-22).
+_NARROW_SCRIPT = """
+<script>
+window.addEventListener("load", function () {
+  if (window.innerWidth >= 700) return;
+  document.querySelectorAll(".figure .plotly-graph-div").forEach(function (d) {
+    var full = d._fullLayout;
+    if (!full || !full.showlegend) return;
+    // Already laid out underneath by its own builder.
+    if (full.legend && full.legend.orientation === "h") return;
+    var extra = 170;
+    // Plotly's own wrapper carries a fixed height, so it has to grow too or the taller chart
+    // would cover the heading that follows it.
+    d.parentElement.style.height = (full.height + extra) + "px";
+    Plotly.relayout(d, {"height": full.height + extra, "margin.l": 55, "margin.r": 12,
+      "margin.b": full.margin.b + extra, "legend.orientation": "h", "legend.x": 0,
+      "legend.xanchor": "left", "legend.yref": "container", "legend.y": 0.01,
+      "legend.yanchor": "bottom"});
+  });
+});
+</script>"""
 
 
 def _figure_divs(figures):
@@ -414,7 +454,7 @@ def build_report(figures=None, write_up=WRITE_UP, out_path=REPORT_PATH, figure_a
                  header_note=DEFAULT_HEADER_NOTE, footer_note=DEFAULT_FOOTER_NOTE,
                  source_href=None, extra_html=None, hub_href="../put-hedging/index.html",
                  hub_label="Hedging an equity portfolio with put options", values=None,
-                 section_levels=(2,), contents_top=2, contents_depth=2):
+                 section_levels=(2,), contents_top=2, contents_depth=2, appendix=None):
     """Render the write-up with its figures inline and write the report. Returns the path.
 
     SERVES TWO REPORTS (13-01 amendment, 2026-09-26). 10-01's option-overlay probe and 13-01's GFC
@@ -446,6 +486,9 @@ def build_report(figures=None, write_up=WRITE_UP, out_path=REPORT_PATH, figure_a
                      how deep the page's outline goes: the heading levels figures are placed
                      against, and the levels the contents list covers. Defaults are h2 sections
                      and an h2/h3 contents list; see ``_split_sections`` and ``add_contents``.
+    ``appendix``     this page's label as an appendix of the main put-hedging report, such as
+                     "Appendix C" (2026-12-22). Printed above the heading and in the browser title,
+                     so a reader arriving from a search knows there is a shorter report above it.
     ``values``       ``{name: text}`` substituted for ``{{name}}`` tokens in the write-up BEFORE
                      it is rendered, so a number or a whole Markdown table in the prose is filled
                      from the run that produced it (2026-11-13: "whenever we change the results,
@@ -535,6 +578,10 @@ def build_report(figures=None, write_up=WRITE_UP, out_path=REPORT_PATH, figure_a
     # The link back UP to the hub. A hub that only points down is half a hub: a reader arriving here
     # from a shared link would otherwise have no way to discover the other section.
     up = f'<p class="meta"><a href="{hub_href}">&larr; {hub_label}</a></p>' if hub_href else ""
+    # An appendix says so, and names what it is an appendix to, above its own heading.
+    if appendix:
+        up = (f'<p class="meta">{appendix} to <a href="{hub_href}">{hub_label}</a></p>')
+        title = f"{appendix}: {title}"
 
     html = f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
@@ -553,7 +600,7 @@ def build_report(figures=None, write_up=WRITE_UP, out_path=REPORT_PATH, figure_a
 </main>
 <footer>
   {footer_note}
-</footer>
+</footer>{_NARROW_SCRIPT}
 </body></html>
 """
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -562,7 +609,7 @@ def build_report(figures=None, write_up=WRITE_UP, out_path=REPORT_PATH, figure_a
 
 
 def main():
-    path = build_report()
+    path = build_report(appendix="Appendix A")
     print(f"wrote {path} ({path.stat().st_size / 1024:.0f} KB, "
           f"{len(FIGURE_AT)} figures inline, plotly.min.js shared from {PLOTLY_SRC})")
     return path

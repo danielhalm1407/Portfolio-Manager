@@ -337,6 +337,9 @@ shipped, not as evidence the loop was followed.
 
 ### Deferred Issues
 
+- **13-05, confidence bands on the strike spline: PARKED 2026-12-22 at the user's request** until the
+  put-hedging write-up is cleaned up. The 20 random windows overlap (12 separate stretches), so the
+  sample is small. Scope, method and cost are in the 13-05 entry of [ROADMAP.md](ROADMAP.md).
 - **Plotting is fragmented across three surfaces, and the Dash time-series axis is not a
   real date axis** — found 2026-09-20 while building `research/data_inspection/`.
   `panel.py` (factor/sector/PCA grid), `dash_timeseries_app.py` (generic time series +

@@ -10,7 +10,7 @@ Two lines of research run through the project. The first, hedging an equity port
 
 This research tests put option overlays as a hedge for an equity portfolio. Put options can more reliably offset drawdowns in an underlying equity index compared to diversification alone, which can suffer from assets becoming more correlated as conditions evolve. Of particular focus are the cost of protection, the structure carrying the hedge (e.g. outright put, spread, or collar), and how far out of the money the put should be struck.
 
-The three studies build on each other and read best in order. Each is published on [the site](https://danielhalm1407.github.io/Portfolio-Manager/put-hedging/).
+The [main report](https://danielhalm1407.github.io/Portfolio-Manager/put-hedging/) presents the chosen hedge, its performance across four periods and its limitations ([source](research/put_option_hedging/put_hedging_report.md)). The three studies below are its appendices. They build on each other and read best in order.
 
 | Study | What it does | Write-up | Published page |
 |---|---|---|---|
@@ -27,7 +27,7 @@ All three results are in-sample. Validating the optimal parameters out of sample
 | Option instruments, pricing and the volatility surface | [src/portutils/strategies/instruments/](src/portutils/strategies/instruments/) |
 | Option rules, scoring and attribution | [src/portutils/strategies/](src/portutils/strategies/) |
 | Study scripts and write-ups | [research/put_option_hedging/](research/put_option_hedging/) |
-| Parameter sweeps and figures | [option_grid_sweep.py](src/pipelines/option_grid_sweep.py), [option_grid_extension.py](src/pipelines/option_grid_extension.py), [option_grid_figures.py](src/pipelines/option_grid_figures.py), [option_monetisation_batch.py](src/pipelines/option_monetisation_batch.py), [option_probe_figures.py](src/pipelines/option_probe_figures.py) |
+| Parameter sweeps and figures | [option_grid_sweep.py](src/pipelines/option_grid_sweep.py), [option_grid_extension.py](src/pipelines/option_grid_extension.py), [option_grid_figures.py](src/pipelines/option_grid_figures.py), [option_monetisation_batch.py](src/pipelines/option_monetisation_batch.py), [option_probe_figures.py](src/pipelines/option_probe_figures.py), [put_hedging_report.py](src/pipelines/put_hedging_report.py) |
 | Site hubs and page builders | [research/site/](research/site/), [build_site_index.py](src/pipelines/build_site_index.py), [build_report.py](src/pipelines/build_report.py) |
 | Published pages | [docs/](docs/README.md) |
 

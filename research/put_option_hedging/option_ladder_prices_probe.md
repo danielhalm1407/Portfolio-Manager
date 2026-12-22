@@ -2,6 +2,12 @@
 
 *SPY, 250 daily bars, 2025-07-28 → 2026-07-24. Script: [`option_ladder_prices_probe.py`](option_ladder_prices_probe.py).*
 
+## Abstract
+
+Can a modelled option price stand in for a listed one when testing a put hedge? I construct an artificial options pricer for SPY and find that it reproduces the main features of an equity option market, including the higher implied volatility of strikes below the market. It also demonstrates that protection becomes much cheaper as the strike falls: rolling an at-the-money put each quarter costs roughly 14% of notional a year, against about 3.4% for a 0.90× put.
+
+A put gains only when a fall reaches its strike or raises implied volatility, and that gain is lost if the put is simply held. The model also overstates sharp volatility spikes. In the November 2026 sell-off, a modelled 0.90× put gained 283%, against 186% for the listed contract.
+
 ## Why this exists
 
 This project does not buy option prices. There is no historical chain behind it, so every option it values is **modelled** — from the underlying's price, a time to expiry, and an implied volatility read off a parametric surface. Everything downstream depends on that: if the pricer misrepresents how a put behaves in a selloff, then every hedging result built on top of it is measuring the model rather than the market.
@@ -226,6 +232,18 @@ Because both this table and the earlier one measure moneyness against each bar's
 | 1.00× | −0.9% | **+45.0%** |
 
 Sliding down the smirk makes protection cheaper by 1–6%. The volatility level rising makes it dearer by 45–258%. The two push in opposite directions and differ by roughly two orders of magnitude. **Freezing the volatility level is therefore not a small approximation**, and the rule stated earlier — never move the moneyness reference without moving the level — is doing considerably more work than it appears to.
+
+## Modelled puts gain more than listed puts in a volatility spike
+
+The pricer can be compared with listed puts over one sell-off, from 30 October to 20 November 2026. Each put below was struck at 0.90× the price of its underlying on 27 October and expires on 19 March 2027.
+
+| Put | Listed Change | Modelled Change | Listed Implied Volatility | Modelled Implied Volatility |
+|---|---|---|---|---|
+| SPY 0.90× | +186% | +283% | 22.7% | 33.6% |
+| QQQ 0.90× | +168% | +267% | 26.9% | 28.8% |
+| SMH 0.90× | +188% | +335% | 43.1% | 61.2% |
+
+The model overstated the gain in every case. It adds the skew of the surface to a 30-day volatility level that had already spiked, whereas the market did not raise the volatility of a four-month put as far. At the money, the modelled SPY put moved almost exactly as the listed one (+150% against +153%). The gap therefore lies in how far out-of-the-money volatility is marked up in a spike, and it flatters any strategy that sells such puts into one. This is one episode, and the [full comparison](../data_inspection/ibkr_options_probe.md) records its assumptions.
 
 ## Limitations
 

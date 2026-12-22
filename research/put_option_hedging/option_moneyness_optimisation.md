@@ -2,13 +2,15 @@
 
 *SPY, 5,201 daily bars, 2006-01-09 → 2026-09-18, priced with the ticker's own measured implied volatility. 63 parameter combinations, each simulated once over the full history and scored on six indicative windows, then extended to 91 combinations and twenty random windows. Every put is sized to the same premium budget. Script: [`option_moneyness_optimisation.py`](option_moneyness_optimisation.py).*
 
-# Introduction
-
-## Abstract
+# Abstract
 
 This study optimises two parameters of a put hedge on SPY: how far out of the money the put is struck, and how far the market must fall below its peak before the put is sold to bank its gain. Every configuration spends the same premium budget, is simulated once over twenty years of measured implied volatility, and is scored on its return and maximum drawdown relative to SPY.
 
 The most robust choice is a **0.85× strike with an 8% drawdown trigger**. It performs consistently well across windows spanning crises, calm markets and mixed conditions, beating SPY in 19 of 20 randomly drawn windows, and its standing does not rest on any single exceptional outcome. A 20% trigger appears best on average only because of one crash, the aftermath of March 2020, and a 6% trigger is a close second to 8%. All results are in-sample, and an out-of-sample test is the next stage.
+
+Those windows are cut from one hedge running since 2006. [Restarting the hedge in every window](#restarted-in-every-window-strikes-nearer-the-market-score-best) favours strikes nearer the market, with little to separate 0.875× from 0.975×. The [main report](../../docs/put-hedging/index.html) follows **0.90×** with the same 8% trigger.
+
+# Introduction
 
 ## Previous observations motivate this analysis
 
@@ -169,21 +171,23 @@ The hypothesis therefore holds in its strong form only for the sharp crash. With
 
 ## Deconstruction of approaches to protection in 2026, from the Iran war to the AI sell-off
 
-This part examines the current market environment in more detail. It sets the put hedge against the timing of its legs, compares two monetisation triggers, and sets the hedge against an energy diversifier funded by the same budget.
+This part examines the current market environment in more detail. It sets the put hedge against the timing of its legs, compares puts on different underlyings and two monetisation triggers, and sets the hedge against a diversifying holding in energy.
 
 ### Across the two drawdowns of 2026, each hedge paid only once a fall reached its trigger
 
 The six indicative windows all lie in the past. To see how the strategy behaves in the current market environment, I run the same rule over 2026 to date, from 2 January to {{window_end}}, the last day of available data. This window contains the sell-off around the outbreak of the Iran war on 28 February. SPY fell {{spy_fall}} from its peak on {{spy_peak}} to a trough on {{spy_trough}} and had recovered that peak by {{spy_recovered}}. QQQ, standing in for a technology-weighted portfolio, fell further over the same period, by {{qqq_fall}}. From October the window also contains a second and deeper fall, as the companies enabling AI sold off through the midterm elections, Jensen Huang's resignation as Nvidia's chief executive and Anthropic's IPO. From its peak on {{spy_ai_peak}} to {{spy_ai_trough}}, SPY fell {{spy_ai_fall}} and QQQ {{qqq_ai_fall}}, while SMH, the semiconductor ETF added here to represent the AI enablers, fell {{smh_ai_fall}}.
 
-Unlike the indicative windows, these runs start without a position on the first day of the window, so the hedge is opened in January as a new holder would open it. Four strikes are shown, 0.95×, 0.90×, 0.80× and 0.70×, each sized to the same premium budget and monetised on a {{trigger}} drawdown. The first figure below shows SPY at all four strikes. The second holds a long SPY position and hedges it in turn with 0.90× puts on SPY, QQQ and SMH, and the last two show QQQ and SMH on their own at the 0.90× strike. The vertical lines mark key events of the conflict, grouped into war and diplomacy, energy infrastructure, shipping and freight, and fuel prices, and of the autumn, grouped into AI and markets and monetary policy. Each group can be shown or hidden from the legend, and hovering over an event's marker gives its detail and date. SMH's implied volatility has stayed above 0.27 since September, well above the 0.18 at which the hedge reopens after a monetisation, so under that rule an SMH hedge sold in July would never have been bought again. For SMH the reopening level is therefore scaled to its own volatility: the hedge reopens when implied volatility is at or below the 70th percentile of its previous 252 trading days, which is where 0.18 sits in SPY's implied volatility since 2006.
+Unlike the indicative windows, these runs start without a position on the first day of the window, so the hedge is opened in January as a new holder would open it. Four strikes are shown, 0.95×, 0.90×, 0.80× and 0.70×, each sized to the same premium budget and monetised on a {{trigger}} drawdown. The first figure below shows SPY at all four strikes. The [section after it](#hedging-with-different-underlyings) compares puts on SPY, QQQ and SMH at the 0.90× strike. The vertical lines mark key events of the conflict, grouped into war and diplomacy, energy infrastructure, shipping and freight, and fuel prices, and of the autumn, grouped into AI and markets and monetary policy. Each group can be shown or hidden from the legend, and hovering over an event's marker gives its detail and date. SMH's implied volatility has stayed above 0.27 since September, well above the 0.18 at which the hedge reopens after a monetisation, so under that rule an SMH hedge sold in July would never have been bought again. For SMH the reopening level is therefore scaled to its own volatility: the hedge reopens when implied volatility is at or below the 70th percentile of its previous 252 trading days, which is where 0.18 sits in SPY's implied volatility since 2006.
 
 {{y2026_table}}
 
-For SPY, the March fall of {{spy_fall}} stopped short of the {{trigger}} trigger, so no hedge was monetised in the first half of the year, and every put was held to expiry and rolled. The November fall of {{spy_ai_fall}} reached the trigger, and every strike was sold at the trough. The 0.95× hedge {{spy_095_mon}}, and the 0.80× hedge {{spy_080_mon}}, which carried it to a return of {{spy_080_ret}} for the year against {{spy_ret}} for SPY alone. Over the whole year, the programme spent {{spy_premium_pct}} of its starting value on premium. Part of the drawdown measured for the deeper strikes comes from three days of implied volatility data that appear to be in error, as explained in the following section, and the final column measures the drawdown without them.
+#### Altering the strike of the SPY hedge
 
-For QQQ, both falls reached the trigger. The 0.95× hedge {{qqq_095_mon}}, the first sale one trading day before the March trough, and the proceeds carried it ahead of QQQ on both return and drawdown. The 0.90× hedge {{qqq_090_mon}}, which trimmed the drawdown but did not recover the cost of the protection. The 0.80× hedge {{qqq_080_mon}}, and the 0.70× hedge {{qqq_070_mon}}. In the March fall of around 10%, the strike that paid was the one near the money, which reverses the ranking the deep crises favour. In the deeper November fall, the 0.70× hedge, sold at the trough, finished the year with the highest return of the four, {{qqq_070_ret}}.
+For SPY, the March fall of {{spy_fall}} stopped short of the {{trigger}} trigger, so no hedge was monetised in the first half of the year, and every put was held to expiry and rolled. The November fall of {{spy_ai_fall}} reached the trigger, and every strike was sold at the trough. The 0.95× hedge {{spy_095_mon}}, and the 0.80× hedge {{spy_080_mon}}, which carried it to a return of {{spy_080_ret}} for the year against {{spy_ret}} for SPY alone. Over the whole year, the programme spent {{spy_premium_pct}} of its starting value on premium. Part of the drawdown measured for the deeper strikes comes from three days of implied volatility data that appear to be in error, as explained [below](#the-deep-puts-lost-their-value-because-the-trough-came-with-little-time-left-on-the-leg), and the final column measures the drawdown without them.
 
-For SMH, the hedge was sold in July, during a summer fall of {{smh_fall}}, and twice in November. The 0.95× hedge {{smh_095_mon}}, and returned {{smh_095_ret}} with a drawdown of {{smh_095_dd_all}}, against {{smh_ret}} and {{smh_dd}} for SMH alone. The deeper strikes were sold on the same days at similar multiples and left the drawdown close to that of SMH alone. The protection came at a high price, as the programme spent {{smh_premium_pct}} of its starting value on premium over the year. SMH's implied volatility makes each put expensive, and every monetisation was followed by a new purchase once the hedge reopened.
+### Hedging with different underlyings
+
+#### Summary comparison
 
 The choice of underlying for the puts may matter as much as the strike or the trigger. To isolate it, I hold a long SPY position and hedge it in turn with 0.90× puts on SPY, QQQ and SMH, each monetised on the same {{trigger}} drawdown. Each programme is scaled so that it spends the same total premium over the year as the SPY programme, so the comparison is of one hedge budget spent on different puts. The QQQ programme is scaled by {{cross_qqq_scale}} and the SMH programme by {{cross_smh_scale}}, as SMH puts cost far more. The figure's second panel shows each put's value as a multiple of its premium, and the third the implied volatility of each underlying.
 
@@ -191,7 +195,23 @@ The choice of underlying for the puts may matter as much as the strike or the tr
 
 The SMH puts were sold more often, {{cross_smh_n_mon}} times against {{cross_spy_n_mon}} for SPY's own puts, yet they rose to at most {{cross_smh_peak_mult}} times their premium, against {{cross_spy_peak_mult}} times for the SPY put sold at the November trough. SMH's implied volatility already stood well above SPY's before the sell-off, so its puts were expensive when bought and gained less relative to their cost as the market fell. At an equal budget, SPY's own puts therefore protected the SPY position best, returning {{cross_spy_ret}} with a drawdown of {{cross_spy_dd}}, while the SMH puts trimmed the drawdown to {{cross_smh_dd}} but returned {{cross_smh_ret}}, slightly below SPY alone. These results rest on synthetic option prices, and a comparison with listed puts at IBKR suggests the synthetic pricer overstates the rise of a three-month put in a volatility spike, so the multiples could be smaller in practice.
 
-The two drawdowns illustrate how closely the strategy depends on the depth of each fall relative to the trigger. In March, falls of {{spy_fall}} and {{qqq_fall}} produced opposite outcomes for an otherwise identical hedge, and in November a fall of {{spy_ai_fall}} took SPY's hedge past the trigger as well. For the semiconductor exposure, the near-the-money hedge reduced a fall of {{smh_year_fall}} by around four percentage points, at a cost that a portfolio would need to weigh against the size of its semiconductor holding.
+#### Individual comparisons of each underlying
+
+Below, each underlying is held on its own and hedged with 0.90× puts on itself, monetised on the same {{trigger}} drawdown. The two drawdowns illustrate how closely the strategy depends on the depth of each fall relative to the trigger. In March, falls of {{spy_fall}} and {{qqq_fall}} produced opposite outcomes for an otherwise identical hedge, and in November a fall of {{spy_ai_fall}} took SPY's hedge past the trigger as well.
+
+##### SPY hedged with SPY puts
+
+The 0.90× hedge {{spy_090_mon}}, and returned {{spy_090_ret}} with a drawdown of {{spy_090_dd_all}}, against {{spy_ret}} and {{spy_dd}} for SPY alone. The other SPY strikes are shown [above](#altering-the-strike-of-the-spy-hedge).
+
+##### QQQ hedged with QQQ puts
+
+For QQQ, both falls reached the trigger. The 0.95× hedge {{qqq_095_mon}}, the first sale one trading day before the March trough, and the proceeds carried it ahead of QQQ on both return and drawdown. The 0.90× hedge {{qqq_090_mon}}, which trimmed the drawdown but did not recover the cost of the protection. The 0.80× hedge {{qqq_080_mon}}, and the 0.70× hedge {{qqq_070_mon}}. In the March fall of around 10%, the strike that paid was the one near the money, which reverses the ranking the deep crises favour. In the deeper November fall, the 0.70× hedge, sold at the trough, finished the year with the highest return of the four, {{qqq_070_ret}}.
+
+##### SMH hedged with SMH puts
+
+For SMH, the hedge was sold in July, during a summer fall of {{smh_fall}}, and twice in November. The 0.95× hedge {{smh_095_mon}}, and returned {{smh_095_ret}} with a drawdown of {{smh_095_dd_all}}, against {{smh_ret}} and {{smh_dd}} for SMH alone. The deeper strikes were sold on the same days at similar multiples and left the drawdown close to that of SMH alone. The protection came at a high price, as the programme spent {{smh_premium_pct}} of its starting value on premium over the year. SMH's implied volatility makes each put expensive, and every monetisation was followed by a new purchase once the hedge reopened.
+
+For the semiconductor exposure, the near-the-money hedge reduced a fall of {{smh_year_fall}} by around four percentage points, at a cost that a portfolio would need to weigh against the size of its semiconductor holding.
 
 ### The deep puts lost their value because the trough came with little time left on the leg
 
@@ -215,7 +235,9 @@ For SPY, the 8% trigger fired in March, where the 10% trigger did not, and both 
 
 A shallower trigger gives up part of each monetisation in exchange for a higher chance of firing at all. In March that exchange favoured the 8% trigger on SPY, where the fall stopped just short of 10%, and the 10% trigger on QQQ, where the fall was deep enough for both to fire. In November, when every fall passed 10%, the 10% trigger did as well or better on SPY's 0.90× strike and on both SMH strikes. Across the persisted grids, the 8% trigger outscored the 10% trigger in {{t_beats_ind}} of {{t_cells_ind}} combinations of indicative window and strike, and in {{t_beats_rnd}} of {{t_cells_rnd}} over the twenty random windows. The 2026 window adds cases on both sides of that preference, and the out-of-sample stage will test it on windows the trigger was not chosen from.
 
-### An energy diversifier funded by the same budget fell behind the put hedge on SPY and QQQ once the AI sell-off arrived
+### Using an energy diversifier
+
+#### An energy diversifier funded by the same budget fell behind the put hedge on SPY and QQQ once the AI sell-off arrived
 
 A put hedge is one way to spend a risk budget. Another is to hold an asset that tends to rise when the portfolio falls. Below, I compare the two over the same 2026 window. Each time the 0.95× put programme opens a hedge, the diversified portfolio instead spends exactly the same premium on XLE, the S&P 500 energy sector ETF, and holds it to the end of the window. The cash leaving the portfolio is identical on every date, so the only difference is what that cash buys. Triangles on the diversifier's line mark each purchase of XLE, and the deeper strikes are available in each figure's legend.
 
@@ -229,7 +251,7 @@ Two qualifications apply. First, the effect is small in absolute terms because t
 
 A deliberate allocation shows what the diversifier can do at a meaningful size. A portfolio of {{mix_core}} SPY and {{mix_weight}} XLE, bought on 2 January and held, returned {{spy_mix_ret}} with a maximum drawdown of {{spy_mix_dd}}, against {{spy_ret}} and {{spy_dd}} for SPY alone. The equivalent QQQ portfolio returned {{qqq_mix_ret}} with a drawdown of {{qqq_mix_dd}}, and the SMH portfolio {{smh_mix_ret}} with {{smh_mix_dd}}, against {{smh_dd}} for SMH alone. A diversifier can justify a larger weight than a hedge because it is not a pure cost, as it can earn a return of its own when markets are calm. Second, the result depends on the nature of the shock. A conflict that drives energy prices higher is the case in which an energy position is most likely to rise as equities fall, and the same position may offer little protection in a crash with a different cause. The comparison therefore needs the full set of windows before it can support a conclusion, and a refiners ETF is the intended diversifier for that test.
 
-### A fixed allocation to energy reduced drawdown only where energy drove the fall
+#### A fixed allocation to energy reduced drawdown only where energy drove the fall
 
 The first half of the 2026 window is an oil shock, the one kind of fall in which an energy position is most likely to rise. To test whether the result carries over to other conditions, I hold the same {{mix_core}} SPY and {{mix_weight}} XLE portfolio over each of the six indicative windows, bought on the first day of each window and held to its end. Below, I compare its maximum drawdown and return with SPY and XLE held alone, with 2026 shown last for reference.
 
@@ -447,6 +469,41 @@ A single extreme window can dominate an average, so I rank configurations by the
 - **The blind roll confirms the earlier ordering.** Held blindly, the score rises steadily towards the money, from 0.56 at 0.70× to 1.18 at 1.00×, and the strikes below 0.80× are the weakest configurations in the grid.
 
 At the 8% trigger the P-spline peaks at 0.86× and the median at 0.85×, yet the fit explains only 6% of the variation in the score, because the variation between windows still dwarfs the variation along the strike axis. The median grid is the more reliable read, and a surface fitted to it peaks at 0.86× with a 7.3% trigger, between the 6% and 8% grid points. Together with the six-window analysis, it identifies 0.85× with an 8% trigger as the robust choice: it performs well in crisis, calm and mixed windows alike, and unlike the 20% trigger that tops the mean, its standing does not depend on the timing of one exceptional crash. Every number here remains in-sample.
+
+### Restarted in every window, strikes nearer the market score best
+
+Every score above is a slice of one hedge begun in 2006. By the start of a later window, that hedge has usually built up cash from earlier sales, so it holds less SPY than an investor starting on that day. This flatters its drawdown. Here I start each hedge from nothing on the first day of its own window.
+
+**The twenty random windows cannot settle the question once restarted.** {{n_short}} of the {{n_windows}} last no longer than a single put, so the selling rule is barely tested. On those windows, with the 8% trigger, the 0.85× strike scores above SPY in only {{random85_wins}}, and the best median is at {{random_best_strike}}×, which does so in {{random_best_wins}}.
+
+I therefore start every configuration at the beginning of each month and hold it for one year, giving {{grid_n}} windows. They overlap, and amount to about {{grid_effective}} separate years. The strikes, triggers and score are unchanged.
+
+- **Strikes nearer the market score best.** With the 8% trigger, the medians from 0.875× to 0.975× lie between {{plateau_lo}} and {{plateau_hi}}, against 1.20 at 0.85× and 1.02 at 0.70×.
+- **The best trigger depends on the strike.** An 8% trigger has the highest median from 0.85× to 0.925×, and a 6% trigger is marginally ahead for most deeper strikes. From 0.95× upwards, a deep trigger or no early sale at all scores slightly higher.
+- **Selling matters less close to the money.** Held to expiry, the 0.90× put scores above SPY in {{roll_grid_wins}} windows, against {{grid_wins}} when it is sold at 8%. At 0.95×, the medians are {{roll95_grid_median}} rolled and {{sell95_grid_median}} sold.
+- **No single configuration stands out.** The highest median is {{best_median}}, at {{best_strike}}× with a {{best_trigger}} trigger. The main report follows 0.90× with an 8% trigger, at {{grid_median}}, and the difference is small relative to the sample.
+
+Two choices here were made after seeing earlier results, so this evidence is also in-sample. I moved to one-year windows after restarting the twenty random ones, and from quarterly to monthly starts after a first grid of 79 windows, which had placed 0.90× with an 8% trigger at the top with a median of 1.32. That the top moved with the start dates confirms that the strike is only loosely identified. The figure below gives the median score of every configuration.
+
+### The chosen hedge reduces drawdown in most years, yet its long-run lead rests on a few days
+
+The [main report](../../docs/put-hedging/index.html) follows the 0.90× strike with an 8% trigger through four periods, starting the hedge on the first day of each. The crisis and calm periods are two of the six indicative windows, and the mixed period, June 2020 to June 2021, is one of the twenty random windows. The latest period runs to {{last_day}}, beyond the last day used in scoring.
+
+**The score is earned through drawdown rather than return.** Across the {{grid_n}} one-year windows, the hedge scored above SPY in {{grid_wins}} and had the smaller drawdown in {{grid_dd_smaller}}, yet returned more in only {{grid_ret_higher}}.
+
+**The long-run lead depends on a few days.** The table below takes one hedge held from 2006 to {{last_day}}, and removes the days on which it gained most relative to SPY. Without the best three ({{best_days}}), the hedge finishes behind SPY. Each fell in a volatility spike, when the modelled price of an out-of-the-money put is least reliable ([Appendix A](../../docs/probing/index.html#modelled-puts-gain-more-than-listed-puts-in-a-volatility-spike)).
+
+{{days_table}}
+
+**The outcome is sensitive to the strike and to the trigger.** Below, I start the hedge on 2 January 2026 and vary the trigger, then the strike. Neighbouring choices returned between {{y26_90_12_ret}} and {{y26_90_10_ret}}, against {{latest_spy_ret}} for SPY, depending on whether and on which day the put was sold.
+
+{{y26_table}}
+
+**A put bought at high volatility gains less.** I follow every 0.90× put in the blind roll that was held through a fall in SPY of more than 5%, and compare the highest value each reached with its implied volatility at purchase. This isolates the effect of the purchase date from the rule for selling. Across the {{entry_n}} puts, the rank correlation between the two is {{entry_corr}}.
+
+{{entry_table}}
+
+**The unseen period is short.** From 18 September to {{last_day}}, SPY returned {{unseen_spy}} and the hedge started in January {{unseen_ret}}. This is one sell-off, and is too little evidence to confirm the choice.
 
 ### Additional analysis is needed to validate the strategy's out-of-sample performance and the robustness of its optimal parameters
 

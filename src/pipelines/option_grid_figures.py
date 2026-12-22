@@ -391,7 +391,7 @@ def _numeric(frame, column):
 
 
 def fig_moneyness_stack(results, spot, title="", reentry_iv=None, underlying="SPY",
-                        colours=None, show_events=True, events=None):
+                        colours=None, show_events=True, events=None, styles=None):
     """Three stacked panels, several moneyness levels at once, one shared x-axis.
 
     Parameters
@@ -429,7 +429,12 @@ def fig_moneyness_stack(results, spot, title="", reentry_iv=None, underlying="SP
     event_lines = events
     # Opacity and dash per label (2026-11-13): a blind roll beside an armed line on the same
     # strike shares its colour and is faded; two armed triggers on one strike differ by dash.
-    styles = moneyness_styles(labels) if colours is None else None
+    # A caller with plain-English labels ("Rolled at expiry") passes the ``styles`` itself, since
+    # the strike and trigger cannot be read from those names (2026-12-22).
+    if styles is not None:
+        colours = {lab: styles[lab]["colour"] for lab in labels}
+    else:
+        styles = moneyness_styles(labels) if colours is None else None
     colours = moneyness_colours(labels) if colours is None else colours
     opacity = {lab: (styles[lab]["opacity"] if styles else 1.0) for lab in labels}
     dash = {lab: (styles[lab]["dash"] if styles else "solid") for lab in labels}
@@ -1025,6 +1030,11 @@ def fig_pooled_spline(fit, scores, bounds, title="", trial_count=None, n_mesh=80
 # through points they can count does a surface through 54 of them mean anything.
 # ============================================================================
 
+# One colour per market type, shared by every figure that separates windows this way.
+KIND_COLOUR = {scoring.DRAWDOWN: theme.CATEGORICAL[7], "calm": theme.CATEGORICAL[2],
+               "mixed": theme.CATEGORICAL[6]}
+
+
 def fig_strike_fit_layers(points, layers, active, title="", subtitle="", trial_count=None,
                           n_mesh=200, colour_by="window", show_median=False):
     """Scatter of the score against moneyness, one point per (strike, window), with fit layers.
@@ -1060,15 +1070,13 @@ def fig_strike_fit_layers(points, layers, active, title="", subtitle="", trial_c
                   annotation_text="SPY = 1.0", annotation_position="bottom right")
 
     windows = list(dict.fromkeys(points["window"]))
-    kind_colour = {scoring.DRAWDOWN: theme.CATEGORICAL[7], "calm": theme.CATEGORICAL[2],
-                   "mixed": theme.CATEGORICAL[6]}
     kinds_shown = set()
     for i, window in enumerate(windows):
         grp = points[points["window"] == window].sort_values("floor")
         kind = grp["kind"].iloc[0] if "kind" in grp else ""
         if colour_by == "kind":
             # One legend entry per regime: the first window of each kind carries it.
-            colour = kind_colour.get(kind, theme.MUTED)
+            colour = KIND_COLOUR.get(kind, theme.MUTED)
             extra = dict(legendgroup=f"kind-{kind}", showlegend=kind not in kinds_shown,
                          name=f"{kind} window")
             kinds_shown.add(kind)

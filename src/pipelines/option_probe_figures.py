@@ -962,7 +962,7 @@ def main(out_dir=DOCS_FIGURES):
     # module's build_all — deferring breaks the cycle. The already-built (and already
     # export-themed) figures are passed straight in, so nothing is priced or rendered twice.
     from pipelines.build_report import build_report
-    report = build_report(figures=figures)
+    report = build_report(figures=figures, appendix="Appendix A")
     print(f"wrote {len(figures)} HTML figures to {out_dir}")
     print(f"wrote the narrative report to {report} ({report.stat().st_size / 1024:.0f} KB)")
     return figures

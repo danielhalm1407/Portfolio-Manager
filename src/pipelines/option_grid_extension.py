@@ -750,13 +750,21 @@ FIGURE_AT = {
     # Order set 2026-11-14: mean grid, median grid, the strike scatter, then the pooled surface.
     "twenty random windows": ["ext_random_heatmap", "ext_random_median", "ext_random_fit",
                               "ext_random_contour"],
+    # The restarted grid behind the main report's surface (2026-12-22).
+    "Restarted in every window": "ext_fresh_median",
     # Not "Iran war": since 2026-11-14 that phrase is also in the parent section's heading.
     # Heading phrase updated 2026-12-06 with the section's rewrite for the AI sell-off (13-04);
     # SMH added as the third figure of each 2026 set.
     # 2026-12-06 (user): SPY's four strikes, then the cross-hedge comparison, then QQQ and SMH
     # at the 0.90x strike alone, so the section opens on fewer lines.
-    "two drawdowns of 2026": ["y2026_spy", "y2026_cross", "y2026_qqq", "y2026_smh"],
-    "energy diversifier": ["y2026_energy_spy", "y2026_energy_qqq", "y2026_energy_smh"],
+    # 2026-12-22 (user): the strike, the comparison across underlyings and each underlying have a
+    # heading each, so the main report can link to the one it means.
+    "Altering the strike of the SPY hedge": "y2026_spy",
+    "Summary comparison": "y2026_cross",
+    "SPY hedged with SPY puts": "y2026_spy_alone",
+    "QQQ hedged with QQQ puts": "y2026_qqq",
+    "SMH hedged with SMH puts": "y2026_smh",
+    "energy diversifier funded by": ["y2026_energy_spy", "y2026_energy_qqq", "y2026_energy_smh"],
     "fixed allocation to energy": ["energy_mix_windows"],
     "time left on the leg": ["y2026_attribution"],
     # Not "8% trigger": the random-window heading also carries that phrase, which inserted these
@@ -801,6 +809,13 @@ def build_extension_figures(trigger=sweep.LADDER_MONETISE_DRAWDOWN):
             subtitle=("Height is the fitted median relative score across the random windows "
                       "(SPY = 1.0).")),
     }
+    # Deferred: that module imports this one. It owns the restarted grid because it owns the choice.
+    from pipelines.put_hedging_report import fresh_grid
+    fresh = fresh_grid()
+    figs["ext_fresh_median"] = gridfig.fig_grid_heatmap(
+        fresh, trial_count=int(fresh["config"].nunique()), aggfunc="median",
+        title=f"Median Relative Score of {fresh['window'].nunique()} One-Year Hedges, Each "
+              "Started Afresh")
     energy = load_energy()
     events = load_events()
     budget_label = sweep.config_label(sweep.BUDGET_MONEYNESS, trigger)
@@ -819,6 +834,14 @@ def build_extension_figures(trigger=sweep.LADDER_MONETISE_DRAWDOWN):
             events=events,
             title=(f"{symbol}, 2026 to Date: Monetise at a {trigger:.0%} Drawdown, {strikes_txt} "
                    f"Sized to the {sweep.BUDGET_MONEYNESS:.2f}x Premium"))
+        if symbol == CROSS_BOOK:
+            # SPY at the cross-hedge strike alone, to sit beside QQQ and SMH (2026-12-22).
+            figs[f"y2026_{key}_alone"] = gridfig.fig_moneyness_stack(
+                illustrative_runs(symbol, trigger, strikes=(CROSS_STRIKE,)), spot,
+                reentry_iv=sweep.LADDER_REENTRY_IV, underlying=symbol, events=events,
+                title=(f"{symbol}, 2026 to Date: Monetise at a {trigger:.0%} Drawdown, the "
+                       f"{CROSS_STRIKE:.2f}x Strike Sized to the {sweep.BUDGET_MONEYNESS:.2f}x "
+                       "Premium"))
         # The 8% against the 10% trigger on the two nearest strikes. Same strike, same colour;
         # the shallower trigger is dashed (option_grid_figures.moneyness_styles).
         pair = {}

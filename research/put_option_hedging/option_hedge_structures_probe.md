@@ -2,6 +2,12 @@
 
 *SPY, 377 trading bars, 2007-10-01 → 2009-03-31, priced with the ticker's own measured implied volatility. Script: [`option_hedge_structures_probe.py`](option_hedge_structures_probe.py).*
 
+## Abstract
+
+Does selling a hedge during a fall improve on holding it to expiry? I test this over the 2007 to 2009 crisis, closing the hedge once SPY falls 10% from its peak and buying again once implied volatility has declined. A 0.90× put managed in this way lost 43.8%, against 50.8% for the same put rolled at every expiry.
+
+I then apply the same policy to a put spread and a collar. They lost slightly more than the outright put, as the protection or upside they gave up outweighed the premium they saved. The three structures were sold at the same points, which suggests that when to sell can be studied separately from which structure to use. This is one window, chosen because it is extreme.
+
 ## Why this exists
 
 The [pricing work](../../docs/probing/index.html) ended on an uncomfortable result. A rolled protective put reached **1.97× the premium paid** at the bottom of a drawdown and then expired worthless, because the rule holding it had no instruction to do anything other than wait for expiry. Rolling determines *where* a strike sits; it says nothing about *when* to take a gain.
@@ -71,6 +77,10 @@ This is the comparison the page is built to support. Same rule, same strike, sam
 <!--TABLE:summary-->
 
 `rolls` counts closed legs immediately replaced; `monetisations` counts times the policy banked a hedge's value and went flat; `best_multiple` is the richest such exit, value over premium paid; `flat_share` is the fraction of the window spent with no hedge in place. The control's `best_multiple` is blank because a hedge that is never closed early has no exit to measure.
+
+## The chosen hedge keeps this policy and changes its levels
+
+The [main report](../../docs/put-hedging/index.html) carries this policy forward at the same 0.90× strike, with three changes: the drawdown trigger moves from 10% to 8%, every purchase spends the same premium rather than buying one put per unit of SPY, and a put is sold only if it is worth at least what it cost. Over this same window, the chosen hedge returned {{crisis_ret}} with a maximum drawdown of {{crisis_dd}}, against {{crisis_spy_ret}} and {{crisis_spy_dd}} for SPY. That hedge was selected with this window in view, so the improvement on the table above is in-sample.
 
 ## What this supports, and what it does not
 

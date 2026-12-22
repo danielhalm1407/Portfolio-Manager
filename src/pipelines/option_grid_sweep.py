@@ -968,6 +968,14 @@ def export_optimisation_analysis(out_dir=DOCS_DIR, figures_dir=None):
         # The numbers and tables the 2026 sections of the write-up quote, computed from the same
         # runs the figures draw, so the commentary cannot fall behind the results (2026-11-13).
         values = ext.page_values()
+        # The chosen hedge's robustness section, from the run the main report draws (2026-12-22).
+        # Deferred for the same reason as the import above: that module imports this one.
+        from pipelines.put_hedging_report import robustness_values
+        shared = robustness_values()
+        clash = {k for k in shared.keys() & values.keys() if shared[k] != values[k]}
+        if clash:
+            raise KeyError(f"tokens defined twice with different values: {sorted(clash)}")
+        values = {**values, **shared}
 
     # One standalone page per figure, so a chart can be opened by double-clicking a file with no
     # kernel and no report around it. The SAME figure objects are then handed to build_report, so
@@ -1036,7 +1044,7 @@ def export_optimisation_analysis(out_dir=DOCS_DIR, figures_dir=None):
                      "Priced with measured implied volatility, not a synthetic surface. "
                      f"IN-SAMPLE across {trials} trials on the windows the parameters were read "
                      "on — see the section on out-of-sample validation above."),
-        values=values,
+        values=values, appendix="Appendix C",
         # The outline nests six levels below the page title (2026-11-14), so sections are cut and
         # listed at every level, with the six main sections as body h1s.
         section_levels=(1, 2, 3, 4, 5, 6), contents_top=1, contents_depth=6,

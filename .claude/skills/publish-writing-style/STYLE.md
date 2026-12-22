@@ -144,6 +144,11 @@ Words and phrases Daniel reaches for. Prefer these to plainer or more casual equ
   kept, as a metadata flag outside the body text.
 - **Project description**: states the aim, then the defining principle, then what the site
   publishes. Example: the opening of research/site/portfolio_manager_hub.md.
+- **Abstract**: ordinary paragraphs under an "Abstract" heading. It may open on the research question
+  itself, answered straight away in the first person ("I find that over most one-year periods it
+  does, for a small cost in return"), then gives the sample size and share behind the claim, then
+  what the strategy does. Never bold labels such as "Question.", "Answer." or "The hedge."
+  Direct instruction, 2026-12-22.
 - **Recap of earlier studies**: impersonal subject, links the earlier page on its descriptive name
   ("A preceding analysis in [pricing the hedge](...) demonstrated that ..."), gives one concrete
   number as an example ("For instance, ...").
@@ -168,7 +173,8 @@ Words and phrases Daniel reaches for. Prefer these to plainer or more casual equ
 
 | Write-up | Command (from the repo root) |
 |---|---|
-| research/site/*.md (both hubs) | `python -m pipelines.build_site_index` |
+| research/site/portfolio_manager_hub.md | `python -m pipelines.build_site_index` |
+| research/put_option_hedging/put_hedging_report.md (the main report) | `python -m pipelines.put_hedging_report` |
 | research/put_option_hedging/option_ladder_prices_probe.md | `python -m pipelines.build_report` |
 | research/put_option_hedging/option_hedge_structures_probe.md | `python -m research.put_option_hedging.option_hedge_structures_probe --publish` |
 | research/put_option_hedging/option_moneyness_optimisation.md | `python -m pipelines.option_grid_sweep --publish-only` |
@@ -187,3 +193,4 @@ Words and phrases Daniel reaches for. Prefer these to plainer or more casual equ
 | 2026-11-12 | Direct instruction | "Replace we with I" across the write-ups, figure lead-ins included |
 | 2026-12-05 | Hand edit, README.md (1c4ed90) | "I seek to find structural hedges (e.g. put options) that can ballast a portfolio"; rationale hedged with "To the extent that ... may be insufficient"; "themes that complement each other"; "individual and portfolio-level risk" |
 | 2026-12-05 | Direct instruction, README.md | Meta sentence ("the distinction between them is the first thing to understand") rejected as "AI slop"; concise yet insightful over detail that adds nothing; Title Case table headers and row labels; "Where to start"; style applies to the README |
+| 2026-12-22 | Direct instruction, put_hedging_report.md | Labelled "Question / Answer / The hedge" opening rejected as "AI slop"; a normal abstract that asks the question, answers it with "I find that", and states the sample |
