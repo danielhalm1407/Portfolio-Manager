@@ -872,7 +872,7 @@ wrong vol. Two changes to how the work is done, one to what is built:
 
 - [ ] 13-05 (PARKED 2026-12-22, user: "let's hold back on that"): Confidence bands on the spline of
   score against strike. Return to it after the put-hedging write-up is cleaned up. Not planned yet.
-  - **Why:** the P-spline peaks near 0.88x at the 8% trigger, but fitted to every individual score it
+  - **Why:** the P-spline peaks near 0.91x at the 8% trigger, but fitted to every individual score it
     explains only 1% of the variation. The bands would show whether 0.90x can be told apart from
     its neighbours.
   - **How:** resample the windows, refit the spline each time, shade the middle 90% of curves.
@@ -882,11 +882,12 @@ wrong vol. Two changes to how the work is done, one to what is built:
     too narrow. Use blocks of non-overlapping history, and consider more windows first.
   - **Cost:** the bootstrap needs NO new simulation, because it resamples scores already saved in
     `data/outputs/option_grid_extended/fresh_grid.csv`. New fresh-start windows do need simulating:
-    the whole 7,189-run grid takes about 2 minutes on four cores (measured 2026-12-22). The time goes
+    the whole 21,567-run grid takes about 5 minutes on four cores (measured 2026-12-22). The time goes
     on the daily loop in `PortfolioSimulator.run`, about 40% of it on repricing the puts each day.
-  - **Basis, settled 2026-12-22:** hedges now start afresh each quarter and run for one year
-    (`fresh_grid.csv`, 79 windows, about 17 separate years), and the choice moved from 0.85x to
-    0.90x at 8%. Bands go on that curve. Strike explains 1% of the variation in individual scores.
+  - **Basis, settled 2026-12-22:** hedges start afresh each month and run for one year
+    (`fresh_grid.csv`, 237 windows, about 19 separate years). At 8% the medians are flat from
+    0.875x to 0.975x; the report follows 0.90x, within 0.02 of the top cell (0.975x at 20%). A first
+    grid with 79 quarterly starts had 0.90x at 8% on top. Bands go on the monthly curve.
   - **Relation to 13-03:** this measures uncertainty in the fitted curve. CPCV measures whether the
     selection procedure holds out of sample. Neither replaces the other.
 

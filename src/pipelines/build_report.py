@@ -259,6 +259,16 @@ def add_contents(body, top=2, depth=2):
     passes ``top=1, depth=6``, because its outline nests six levels below the page title and
     HTML has no h7 (the page title itself is lifted out of the Markdown by ``build_report``).
     """
+    # A page that OPENS on an abstract shows it above the contents list, as a paper does (2026-12-22,
+    # user). It is then the first thing read, so it needs neither an entry nor a back link. Only an
+    # abstract at the page's own top level counts: one nested under an introduction stays there.
+    # The appendices carry a line on their data first, so text before that heading is allowed.
+    lead = re.match(rf"(?:(?!<h[1-6]>).)*<h{top}>Abstract</h{top}>.*?(?=<h{top}>|\Z)", body,
+                    flags=re.S)
+    if lead:
+        abstract = lead.group(0).replace(f"<h{top}>", f'<h{top} id="abstract" class="abstract">', 1)
+        return abstract + add_contents(body[lead.end():], top=top, depth=depth)
+
     seen = {CONTENTS_ID: 1}
     entries = []
     levels = "".join(str(n) for n in range(top, min(top + depth, 7)))
@@ -374,6 +384,7 @@ _CSS = """
   /* The contents list: a quiet block under the title, not a second heading competing with it. */
   nav.toc {{ margin: 0 0 2.5rem; }}
   nav.toc h2 {{ border-top: none; margin-top: 0; padding-top: 0; }}
+  h2.abstract {{ border-top: none; margin-top: 0; padding-top: 0; }}
   nav.toc ul {{ margin: .25rem 0; padding-left: 1.25rem; }}
   nav.toc li {{ margin: .2rem 0; }}
   nav.toc ul ul {{ font-size: .92rem; }}

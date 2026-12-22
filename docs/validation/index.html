@@ -62,6 +62,7 @@
   /* The contents list: a quiet block under the title, not a second heading competing with it. */
   nav.toc { margin: 0 0 2.5rem; }
   nav.toc h2 { border-top: none; margin-top: 0; padding-top: 0; }
+  h2.abstract { border-top: none; margin-top: 0; padding-top: 0; }
   nav.toc ul { margin: .25rem 0; padding-left: 1.25rem; }
   nav.toc li { margin: .2rem 0; }
   nav.toc ul ul { font-size: .92rem; }
@@ -84,9 +85,12 @@
   <p class="meta">Figures are fully interactive — hover, zoom and legend toggles all work, with no server. Generated from <a href="https://github.com/danielhalm1407/Portfolio-Manager/blob/master/research/put_option_hedging/option_hedge_structures_probe.md">research/put_option_hedging/option_hedge_structures_probe.md</a> by <code>python -m research.put_option_hedging.option_hedge_structures_probe --publish</code> on 2026-12-22.</p>
 </header>
 <main>
+<p><em>SPY, 377 trading bars, 2007-10-01 → 2009-03-31, priced with the ticker's own measured implied volatility. Script: <a href="https://github.com/danielhalm1407/Portfolio-Manager/blob/master/research/put_option_hedging/option_hedge_structures_probe.py"><code>option_hedge_structures_probe.py</code></a>.</em></p>
+<h2 id="abstract" class="abstract">Abstract</h2>
+<p>Does selling a hedge during a fall improve on holding it to expiry? I test this over the 2007 to 2009 crisis, closing the hedge once SPY falls 10% from its peak and buying again once implied volatility has declined. A 0.90× put managed in this way lost 43.8%, against 50.8% for the same put rolled at every expiry.</p>
+<p>I then apply the same policy to a put spread and a collar. They lost slightly more than the outright put, as the protection or upside they gave up outweighed the premium they saved. The three structures were sold at the same points, which suggests that when to sell can be studied separately from which structure to use. This is one window, chosen because it is extreme.</p>
 <nav class="toc"><h2 id="contents">Contents</h2>
 <ul><li><a href="#why-this-exists">Why this exists</a></li><li><a href="#reading-the-panels">Reading the panels</a></li><li><a href="#protective-put--the-baseline-structure">Protective put — the baseline structure</a></li><li><a href="#put-spread-090080--part-financed-protection">Put spread 0.90/0.80 — part-financed protection</a></li><li><a href="#rolling-collar-090128--financed-by-capping-upside">Rolling collar 0.90/1.28 — financed by capping upside</a></li><li><a href="#blind-roll--the-control-with-monetisation-switched-off">Blind roll — the control, with monetisation switched off</a></li><li><a href="#summary">Summary</a></li><li><a href="#the-chosen-hedge-keeps-this-policy-and-changes-its-levels">The chosen hedge keeps this policy and changes its levels</a></li><li><a href="#what-this-supports-and-what-it-does-not">What this supports, and what it does not</a></li></ul></nav>
-<p><em>SPY, 377 trading bars, 2007-10-01 → 2009-03-31, priced with the ticker's own measured implied volatility. Script: <a href="https://github.com/danielhalm1407/Portfolio-Manager/blob/master/research/put_option_hedging/option_hedge_structures_probe.py"><code>option_hedge_structures_probe.py</code></a>.</em></p>
 <h2 id="why-this-exists">Why this exists</h2><p class="back"><a href="#contents">&uarr; Back to contents</a></p>
 <p>The <a href="../probing/index.html">pricing work</a> ended on an uncomfortable result. A rolled protective put reached <strong>1.97× the premium paid</strong> at the bottom of a drawdown and then expired worthless, because the rule holding it had no instruction to do anything other than wait for expiry. Rolling determines <em>where</em> a strike sits; it says nothing about <em>when</em> to take a gain.</p>
 <p>That suggests an obvious addition — close the hedge once the market has fallen far enough, bank the proceeds, and wait for insurance to get cheap again before re-opening. It also raises the obvious objection: a policy that goes <strong>unhedged</strong> after a crash begins is doing exactly the wrong thing if the crash continues.</p>

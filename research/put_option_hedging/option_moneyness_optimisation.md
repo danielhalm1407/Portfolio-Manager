@@ -2,15 +2,15 @@
 
 *SPY, 5,201 daily bars, 2006-01-09 → 2026-09-18, priced with the ticker's own measured implied volatility. 63 parameter combinations, each simulated once over the full history and scored on six indicative windows, then extended to 91 combinations and twenty random windows. Every put is sized to the same premium budget. Script: [`option_moneyness_optimisation.py`](option_moneyness_optimisation.py).*
 
-# Introduction
-
-## Abstract
+# Abstract
 
 This study optimises two parameters of a put hedge on SPY: how far out of the money the put is struck, and how far the market must fall below its peak before the put is sold to bank its gain. Every configuration spends the same premium budget, is simulated once over twenty years of measured implied volatility, and is scored on its return and maximum drawdown relative to SPY.
 
 The most robust choice is a **0.85× strike with an 8% drawdown trigger**. It performs consistently well across windows spanning crises, calm markets and mixed conditions, beating SPY in 19 of 20 randomly drawn windows, and its standing does not rest on any single exceptional outcome. A 20% trigger appears best on average only because of one crash, the aftermath of March 2020, and a 6% trigger is a close second to 8%. All results are in-sample, and an out-of-sample test is the next stage.
 
-Those windows are cut from one hedge running since 2006. [Restarting the hedge in every window](#restarted-in-every-window-the-best-strike-moves-to-090) keeps the 8% trigger and moves the strike to **0.90×**, which is the hedge the [main report](../../docs/put-hedging/index.html) follows.
+Those windows are cut from one hedge running since 2006. [Restarting the hedge in every window](#restarted-in-every-window-strikes-nearer-the-market-score-best) favours strikes nearer the market, with little to separate 0.875× from 0.975×. The [main report](../../docs/put-hedging/index.html) follows **0.90×** with the same 8% trigger.
+
+# Introduction
 
 ## Previous observations motivate this analysis
 
@@ -450,19 +450,20 @@ A single extreme window can dominate an average, so I rank configurations by the
 
 At the 8% trigger the P-spline peaks at 0.86× and the median at 0.85×, yet the fit explains only 6% of the variation in the score, because the variation between windows still dwarfs the variation along the strike axis. The median grid is the more reliable read, and a surface fitted to it peaks at 0.86× with a 7.3% trigger, between the 6% and 8% grid points. Together with the six-window analysis, it identifies 0.85× with an 8% trigger as the robust choice: it performs well in crisis, calm and mixed windows alike, and unlike the 20% trigger that tops the mean, its standing does not depend on the timing of one exceptional crash. Every number here remains in-sample.
 
-### Restarted in every window, the best strike moves to 0.90×
+### Restarted in every window, strikes nearer the market score best
 
 Every score above is a slice of one hedge begun in 2006. By the start of a later window, that hedge has usually built up cash from earlier sales, so it holds less SPY than an investor starting on that day. This flatters its drawdown. Here I start each hedge from nothing on the first day of its own window.
 
 **The twenty random windows cannot settle the question once restarted.** {{n_short}} of the {{n_windows}} last no longer than a single put, so the selling rule is barely tested. On those windows, with the 8% trigger, the 0.85× strike scores above SPY in only {{random85_wins}}, and the best median is at {{random_best_strike}}×, which does so in {{random_best_wins}}.
 
-I therefore start every configuration at the beginning of each quarter and hold it for one year, giving {{grid_n}} windows. They overlap, and amount to about {{grid_effective}} separate years. The strikes, triggers and score are unchanged.
+I therefore start every configuration at the beginning of each month and hold it for one year, giving {{grid_n}} windows. They overlap, and amount to about {{grid_effective}} separate years. The strikes, triggers and score are unchanged.
 
-- **The 8% trigger remains the best choice.** It has the highest median at every strike from 0.70× to 0.90×, tied with the 10% trigger at 0.90×.
-- **The strike moves nearer the market.** The best median is {{grid_median}} at 0.90×, and the strikes from 0.85× to 0.95× lie between {{plateau_lo}} and {{plateau_hi}}. The data therefore support a range more than one level.
-- **Selling matters less close to the money.** Held to expiry, the 0.90× put scores above SPY in {{roll_grid_wins}} windows, against {{grid_wins}} when it is sold at 8%. At 0.95×, the medians are {{roll95_grid_median}} and {{sell95_grid_median}}.
+- **Strikes nearer the market score best.** With the 8% trigger, the medians from 0.875× to 0.975× lie between {{plateau_lo}} and {{plateau_hi}}, against 1.20 at 0.85× and 1.02 at 0.70×.
+- **The best trigger depends on the strike.** An 8% trigger has the highest median from 0.85× to 0.925×, and a 6% trigger is marginally ahead for most deeper strikes. From 0.95× upwards, a deep trigger or no early sale at all scores slightly higher.
+- **Selling matters less close to the money.** Held to expiry, the 0.90× put scores above SPY in {{roll_grid_wins}} windows, against {{grid_wins}} when it is sold at 8%. At 0.95×, the medians are {{roll95_grid_median}} rolled and {{sell95_grid_median}} sold.
+- **No single configuration stands out.** The highest median is {{best_median}}, at {{best_strike}}× with a {{best_trigger}} trigger. The main report follows 0.90× with an 8% trigger, at {{grid_median}}, and the difference is small relative to the sample.
 
-Moving to longer windows was decided after seeing the restarted results on the twenty random windows, so this selection is also in-sample. The figure below gives the median score of every configuration.
+Two choices here were made after seeing earlier results, so this evidence is also in-sample. I moved to one-year windows after restarting the twenty random ones, and from quarterly to monthly starts after a first grid of 79 windows, which had placed 0.90× with an 8% trigger at the top with a median of 1.32. That the top moved with the start dates confirms that the strike is only loosely identified. The figure below gives the median score of every configuration.
 
 ### The chosen hedge reduces drawdown in most years, yet its long-run lead rests on a few days
 

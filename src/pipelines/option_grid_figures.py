@@ -391,7 +391,7 @@ def _numeric(frame, column):
 
 
 def fig_moneyness_stack(results, spot, title="", reentry_iv=None, underlying="SPY",
-                        colours=None, show_events=True, events=None):
+                        colours=None, show_events=True, events=None, styles=None):
     """Three stacked panels, several moneyness levels at once, one shared x-axis.
 
     Parameters
@@ -429,7 +429,12 @@ def fig_moneyness_stack(results, spot, title="", reentry_iv=None, underlying="SP
     event_lines = events
     # Opacity and dash per label (2026-11-13): a blind roll beside an armed line on the same
     # strike shares its colour and is faded; two armed triggers on one strike differ by dash.
-    styles = moneyness_styles(labels) if colours is None else None
+    # A caller with plain-English labels ("Rolled at expiry") passes the ``styles`` itself, since
+    # the strike and trigger cannot be read from those names (2026-12-22).
+    if styles is not None:
+        colours = {lab: styles[lab]["colour"] for lab in labels}
+    else:
+        styles = moneyness_styles(labels) if colours is None else None
     colours = moneyness_colours(labels) if colours is None else colours
     opacity = {lab: (styles[lab]["opacity"] if styles else 1.0) for lab in labels}
     dash = {lab: (styles[lab]["dash"] if styles else "solid") for lab in labels}

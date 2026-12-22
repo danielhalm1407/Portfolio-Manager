@@ -4,7 +4,7 @@
 
 Does holding put options against SPY, the S&P 500 ETF, improve on holding SPY alone? I find that over most one-year periods it does, for a small cost in return. Of {{year_n}} one-year periods between 2006 and 2026, one starting each month, the hedged portfolio had a smaller maximum drawdown than SPY in {{year_dd_n}} ({{year_dd_share}}). The median drawdown was {{year_dd}} against {{year_spy_dd}} for SPY, at a median cost of {{year_cost}} percentage points of return.
 
-The strategy monetises its puts during drawdowns rather than always holding them to expiry, which contributes most for strikes further below the market. I buy three-month puts, sell them once SPY falls 8% from its peak, and repurchase either when a put expires or, after a sale, once implied volatility has fallen. The exact strike matters less, as strikes between 0.85× and 0.95× of the SPY price perform similarly, and I follow the 0.90× strike throughout.
+The strategy monetises its puts during drawdowns rather than always holding them to expiry, which contributes most for strikes further below the market. I buy three-month puts, sell them once SPY falls 8% from its peak, and repurchase either when a put expires or, after a sale, once implied volatility has fallen. The exact strike matters less, as strikes between 0.875× and 0.975× of the SPY price perform similarly, and I follow the 0.90× strike throughout.
 
 <div class="callout">
 
@@ -39,7 +39,7 @@ Buying and rolling a put, without ever selling it early, can give a smoother pat
 
 Those gains are unrealised, however, and decay if the put is held. The 0.95× roll still lost {{roll95_loss}} through the crisis, and over the full history it returned {{roll95_full_ret}}, against {{full_spy_ret}} for SPY. At 0.90×, rolling lost {{roll_loss}}, more than SPY itself. Selling the same put on an 8% drawdown reduced that loss to {{sell_loss}}.
 
-The advantage of selling depends on the strike. Over one-year periods, selling raises the median score of the 0.90× put from {{roll_grid_median}} to {{grid_median}}. At 0.95×, rolling and selling score almost the same, at {{roll95_grid_median}} and {{sell95_grid_median}} ([grid in Appendix C](../../docs/optimisation/index.html#restarted-in-every-window-the-best-strike-moves-to-090)).
+The advantage of selling depends on the strike. Over one-year periods, selling raises the median score of the 0.90× put from {{roll_grid_median}} to {{grid_median}}. At 0.95×, rolling and selling score almost the same, at {{roll95_grid_median}} and {{sell95_grid_median}} ([grid in Appendix C](../../docs/optimisation/index.html#restarted-in-every-window-strikes-nearer-the-market-score-best)).
 
 A sale also provides cash when prices are low. Over the medium to long term, this could be reinvested in SPY as others sell, adding exposure ahead of a recovery. These results do not include that step, as proceeds are held in cash.
 
@@ -51,25 +51,27 @@ The next figure holds the 8% trigger fixed through the same crisis and changes o
 
 In the calm market of 2013 to 2015, no put was sold and every strike spent the same premium. The strike therefore made almost no difference, with a return of {{strike80_calm}} at 0.80× and {{strike95_calm}} at 0.95×. One crisis would favour the deepest strike, so the choice rests on many periods.
 
-## The median score supports strikes from 0.85× to 0.95× with an 8% trigger
+## The median score supports a range of strikes just below the market
 
-Each configuration receives one score, its final wealth relative to SPY divided by its maximum drawdown relative to SPY. SPY therefore scores 1, and a higher score represents a better balance of return and drawdown ([derivation in Appendix C](../../docs/optimisation/index.html#the-relative-score-measures-performance-against-spy-on-a-common-scale)). I score 13 strikes and seven selling rules. Each hedge is started at the beginning of a quarter and held for one year, giving {{grid_n}} periods.
+Each configuration receives one score, its final wealth relative to SPY divided by its maximum drawdown relative to SPY. SPY therefore scores 1, and a higher score represents a better balance of return and drawdown ([derivation in Appendix C](../../docs/optimisation/index.html#the-relative-score-measures-performance-against-spy-on-a-common-scale)). I score 13 strikes and seven selling rules. Each hedge is started at the beginning of a month and held for one year, giving {{grid_n}} periods.
 
-Configurations are ranked by their median score, because a few exceptional periods can dominate a mean ([example in Appendix C](../../docs/optimisation/index.html#across-twenty-random-windows-the-robust-optimum-is-085-with-an-8-trigger)). With the 8% trigger, strikes from 0.85× to 0.95× have median scores between {{plateau_lo}} and {{plateau_hi}}, too close to separate. I follow 0.90×, the middle of that range, which scores above SPY in {{grid_wins}} of {{grid_n}} periods.
+Configurations are ranked by their median score, because a few exceptional periods can dominate a mean ([example in Appendix C](../../docs/optimisation/index.html#across-twenty-random-windows-the-robust-optimum-is-085-with-an-8-trigger)). With the 8% trigger, strikes from 0.875× to 0.975× have median scores between {{plateau_lo}} and {{plateau_hi}}, too close to separate.
 
-The choice of periods also affects the result. Over {{n_windows}} random windows of two months to two years, with each hedge again started afresh, the best median at the 8% trigger is at {{random_best_strike}}×. {{n_short}} of those windows last no longer than a single put, however, so they barely test the rule for selling ([comparison in Appendix C](../../docs/optimisation/index.html#restarted-in-every-window-the-best-strike-moves-to-090)).
+I follow 0.90× with an 8% trigger, which has a median of {{grid_median}} and scores above SPY in {{grid_wins}} of {{grid_n}} periods. It is not the single best configuration. A {{best_strike}}× strike with a {{best_trigger}} trigger scores {{best_median}}, a difference too small to rely on given about {{grid_effective}} separate years of history.
+
+The choice of periods also affects the result. Over {{n_windows}} random windows of two months to two years, with each hedge again started afresh, the best median at the 8% trigger is at {{random_best_strike}}×. {{n_short}} of those windows last no longer than a single put, however, so they barely test the rule for selling ([comparison in Appendix C](../../docs/optimisation/index.html#restarted-in-every-window-strikes-nearer-the-market-score-best)).
 
 ### The strike balances time decay against the gain in a fall
 
 A put struck close to the market keeps its value for longer, but gains by a smaller multiple when the market falls. A put struck far below can gain many times its cost, yet loses its value quickly if no fall arrives. The best strike sits between the two.
 
-Below, I fix the trigger at 8% and fit a penalised B-spline to the median score at each strike. It peaks at {{spline_peak}}× and is nearly flat on either side. This is a rough relationship and not a precise optimum. Fitted to every individual score, the strike explains only {{spline_all_r2}} of the variation, as the market conditions in each period matter far more ([method in Appendix C](../../docs/optimisation/index.html#a-penalised-spline-lets-the-data-choose-its-smoothness)).
+Below, I fix the trigger at 8% and fit a penalised B-spline to the median score at each strike. It peaks at {{spline_peak}}× and is nearly flat from 0.875× to 0.975×. This is a rough relationship and not a precise optimum. Fitted to every individual score, the strike explains only {{spline_all_r2}} of the variation, as the market conditions in each period matter far more ([method in Appendix C](../../docs/optimisation/index.html#a-penalised-spline-lets-the-data-choose-its-smoothness)).
 
 A strike nearer the market is also more dependable. At-the-money puts scored above SPY more often, in {{grid_wins100}} of {{grid_n}} periods, but by a smaller margin.
 
-### A surface over strike and trigger peaks in the same region
+### A surface over strike and trigger shows that deeper strikes need an early sale
 
-The figure below extends the fit to both choices, using the median score of every strike and drawdown trigger tested. It peaks at a {{surface_strike}}× strike with a {{surface_trigger}} trigger, beside the chosen 0.90× and 8%. Deeper strikes need an early sale, whereas strikes near the market score well with almost any trigger. The grid of scores behind the surface is in [Appendix C](../../docs/optimisation/index.html#restarted-in-every-window-the-best-strike-moves-to-090).
+The figure below extends the fit to both choices, using the median score of every strike and drawdown trigger tested. It shows two routes to a similar score. A put close to the market scores well whether it is sold early or simply rolled, and the highest point of the surface is there, at {{surface_strike}}× with a {{surface_trigger}} trigger. A put further below the market needs an early sale, and its score falls away once the trigger is deeper than about 10%. The chosen 0.90× and 8% sits where the two regions meet. The grid of scores behind the surface is in [Appendix C](../../docs/optimisation/index.html#restarted-in-every-window-strikes-nearer-the-market-score-best).
 
 ## The hedge helps most in a crisis, at a cost in rising markets
 

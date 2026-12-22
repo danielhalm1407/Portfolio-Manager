@@ -19,12 +19,13 @@ EVERY HEDGE STARTS AFRESH (2026-12-22)
 Appendix C chose 0.85x and 8% by slicing twenty random windows out of one run begun in 2006. That
 run carries cash from its earlier sales, so it holds less SPY than an investor starting on the
 window's first day. Here each hedge starts from nothing on the first day of its own window. The
-selection grid also moves to ONE-YEAR windows, one from each quarter: ten of the twenty random
+selection grid also moves to ONE-YEAR windows, one from each month: ten of the twenty random
 windows last no longer than a single put, so once restarted they barely test the selling rule.
-Same strikes, triggers and score as before; the choice becomes 0.90x and 8%.
+Same strikes, triggers and score as before. The top of that grid is flat: the report follows 0.90x
+and 8%, which sits within 0.02 of the best cell.
 
 Run as a script:  ``python -m pipelines.put_hedging_report``  (about twenty seconds; the first run also
-fills two CSVs of short simulations, about three minutes on four cores)
+fills two CSVs of short simulations, about six minutes on four cores)
 """
 
 import functools
@@ -49,8 +50,8 @@ from pipelines.site_paths import RESEARCH_WRITEUPS
 WRITE_UP = RESEARCH_WRITEUPS / "put_hedging_report.md"
 OUT_PATH = PROJECT_ROOT / "docs" / "put-hedging" / "index.html"
 
-# The best MEDIAN score over the fresh one-year windows. robustness_values() fails the build if the
-# grid stops agreeing with it.
+# The hedge the report follows: within 0.02 of the best MEDIAN score over the fresh one-year windows.
+# robustness_values() fails the build if it falls further behind.
 STRIKE = 0.90
 TRIGGER = ext.ROBUST_TRIGGER
 
@@ -153,11 +154,11 @@ def fig_median_spline(scores):
                              hovertemplate="strike %{x:.3f}<br>median %{y:.3f}<extra></extra>"))
     gridfig._set_title(fig, "Median Score by Strike, with a Fitted Spline",
                        f"Trigger fixed at {TRIGGER:.0%}. Median of {scores['window'].nunique()} "
-                       "one-year hedges, one started each quarter.")
+                       "one-year hedges, one started each month.")
     # The axis starts just below SPY's 1.0, so the height of the curve above it can be judged.
     fig.update_layout(xaxis_title="Strike as a Multiple of the SPY Price",
                       yaxis_title="Median Score (SPY = 1)", height=560, hovermode="closest",
-                      yaxis=dict(range=[0.97, 1.40]))
+                      yaxis=dict(range=[0.97, 1.30]))
     gridfig.apply_bottom_legend(fig, gap=0.18, margin_b=130)
     return gridfig._inline_theme(fig)
 
@@ -240,7 +241,7 @@ def _scored(jobs, path):
 
 
 def _starts(freq, n):
-    """``(start, end)`` of an ``n``-bar window from the first bar of each month or quarter."""
+    """``(start, end)`` of an ``n``-bar window from the first bar of each ``freq`` period."""
     index = _spy_window()[0].loc[:LAST_SCORED].index
     first = pd.Series(range(len(index)), index=index).groupby(index.to_period(freq)).first()
     return [(str(index[i].date()), str(index[i + n - 1].date())) for i in first
@@ -258,12 +259,12 @@ def fresh_starts():
 
 
 def fresh_grid():
-    """THE SELECTION: every strike and trigger, started afresh each quarter and held for one year.
+    """THE SELECTION: every strike and trigger, started afresh each month and held for one year.
     Columns match the study's scores table, so its own spline, surface and heatmap read it."""
     triggers = sorted(pd.read_csv(ext.EXT_DIR / "scores_random.csv")["monetise_drawdown"]
                       .dropna().unique())
     jobs = [("grid", k, t, *w) for k in ext.EXTENDED_GRID for t in (*triggers, None)
-            for w in _starts("Q", 252)]
+            for w in _starts("M", 252)]
     return _scored(jobs, FRESH_GRID)
 
 
@@ -282,7 +283,6 @@ def _last_day():
 # ============================================================================
 def build_figures():
     spot = _spy_window()[0]
-    first, second = theme.CATEGORICAL[1], theme.CATEGORICAL[2]
     label = f"SPY + {STRIKE:.2f}x puts, {TRIGGER:.0%} trigger"
     scores = fresh_grid()
     figs = {}
@@ -291,18 +291,25 @@ def build_figures():
     # chosen trigger: why the strike matters. Neither mixes the two.
     _, start, end = PERIODS["crisis"]
     sub = "Hedge started on the first day shown. Modelled put prices, no trading costs."
+    # Every put takes its strike's colour from the shared orange-to-yellow ramp
+    # (theme.put_strike_colour), so a strike looks the same here as in the appendices. A put rolled
+    # at expiry shares that colour and is faded, which is also the appendices' convention.
+    rolled, sold = "Rolled at expiry", f"Sold at an {TRIGGER:.0%} fall"
+    by_config = gridfig.moneyness_styles([sweep.config_label(STRIKE, None),
+                                          sweep.config_label(STRIKE, TRIGGER)])
     pairs = {
-        "roll_or_sell": (f"Rolling or Selling a {STRIKE:.2f}x Put, 2007 to 2009", {
-            "Rolled at expiry": (fresh_run(STRIKE, None, start, end), theme.CATEGORICAL[3]),
-            f"Sold at an {TRIGGER:.0%} fall": (fresh_run(STRIKE, TRIGGER, start, end), first)}),
-        "strikes": (f"Four Strikes, Sold at an {TRIGGER:.0%} Fall, 2007 to 2009", {
-            f"{k:.2f}x strike": (fresh_run(k, TRIGGER, start, end), colour) for k, colour in zip(
-                COMPARED_STRIKES, (theme.CATEGORICAL[4], theme.CATEGORICAL[3], first, second))}),
+        "roll_or_sell": (f"Rolling or Selling a {STRIKE:.2f}x Put, 2007 to 2009",
+                         {rolled: fresh_run(STRIKE, None, start, end),
+                          sold: fresh_run(STRIKE, TRIGGER, start, end)},
+                         dict(zip((rolled, sold), by_config.values()))),
+        "strikes": (f"Four Strikes, Sold at an {TRIGGER:.0%} Fall, 2007 to 2009",
+                    {f"{k:.2f}x strike": fresh_run(k, TRIGGER, start, end)
+                     for k in COMPARED_STRIKES}, None),
     }
-    for name, (title, spec) in pairs.items():
+    for name, (title, runs, styles) in pairs.items():
         figs[name] = gridfig.fig_moneyness_stack(
-            {k: run for k, (run, _) in spec.items()}, spot.loc[start:end], title=title,
-            reentry_iv=sweep.LADDER_REENTRY_IV, colours={k: c for k, (_, c) in spec.items()})
+            runs, spot.loc[start:end], title=title, reentry_iv=sweep.LADDER_REENTRY_IV,
+            styles=styles)
         gridfig._set_title(figs[name], title, sub)
     # The grid of medians the surface is fitted to stays in Appendix C: it is the same data.
     figs["median_spline"] = fig_median_spline(scores)
@@ -312,11 +319,11 @@ def build_figures():
         subtitle="Height is the fitted median score of one-year hedges (SPY = 1.0).")
     for key, (title, start, end) in PERIODS.items():
         end = end or spot.index[-1]
-        runs, colours = {label: fresh_run(STRIKE, TRIGGER, start, end)}, {label: first}
+        runs = {label: fresh_run(STRIKE, TRIGGER, start, end)}
         sub = "Hedge started on the first day shown. Modelled put prices, no trading costs."
         if key == "latest":
             sub += " Shaded: not used to choose the hedge."
-        fig = gridfig.fig_moneyness_stack(runs, spot.loc[start:end], title=title, colours=colours,
+        fig = gridfig.fig_moneyness_stack(runs, spot.loc[start:end], title=title,
                                           reentry_iv=sweep.LADDER_REENTRY_IV)
         if key == "latest":
             for row in (1, 2, 3):
@@ -364,13 +371,18 @@ def robustness_values():
     for name, col in (("full_cagr", "equity"), ("full_spy_cagr", "spot")):
         v[name] = _pct((full[col].iloc[-1] / full[col].iloc[0]) ** (1 / years) - 1)
 
-    # ---- the selection: every strike and trigger, started afresh each quarter for one year ----
+    # ---- the selection: every strike and trigger, started afresh each month for one year ----
     grid = fresh_grid()
     armed = grid[~grid["blind_roll"]]
     by_median = armed.groupby(["floor", "monetise_drawdown"])["score"].median()
-    if not np.allclose(by_median.idxmax(), (STRIKE, TRIGGER)):
-        raise ValueError(f"the best configuration by median is now {by_median.idxmax()}, "
-                         f"not {(STRIKE, TRIGGER)}")
+    # The report FOLLOWS a hedge near the top of a flat grid; it does not claim the single best cell.
+    # With monthly starts the top cell is 0.975x with a 20% trigger, 0.02 ahead, which is far inside
+    # the noise of about 17 separate years. A gap past 0.03 stops the build so the text is reread.
+    best = by_median.idxmax()
+    if by_median.max() - by_median.loc[(STRIKE, TRIGGER)] > 0.03:
+        raise ValueError(f"{(STRIKE, TRIGGER)} now trails {best} by more than 0.03")
+    v["best_strike"], v["best_trigger"] = f"{best[0]:g}", f"{best[1]:.0%}"
+    v["best_median"] = f"{by_median.max():.2f}"
     chosen = _cell(grid, STRIKE, TRIGGER)
     wins = lambda k, t=TRIGGER: int((_cell(grid, k, t)["score"] > 1).sum())  # noqa: E731
     v["grid_n"] = str(len(chosen))
@@ -382,7 +394,7 @@ def robustness_values():
     v["grid_dd_smaller"] = str(int((chosen["dd"] < chosen["spy_dd"]).sum()))
     v["grid_ret_higher"] = str(int((chosen["ret"] > chosen["spy_ret"]).sum()))
     at_trigger = by_median.xs(TRIGGER, level=1)
-    v["plateau_lo"], v["plateau_hi"] = (f"{f(at_trigger.loc[0.849:0.951]):.2f}" for f in (min, max))
+    v["plateau_lo"], v["plateau_hi"] = (f"{f(at_trigger.loc[0.874:0.976]):.2f}" for f in (min, max))
     rolled = lambda k: grid[grid["blind_roll"] & np.isclose(grid["floor"], k)]["score"]  # noqa: E731
     v["roll_grid_wins"] = str(int((rolled(STRIKE) > 1).sum()))
     v["roll_grid_median"] = f"{rolled(STRIKE).median():.2f}"

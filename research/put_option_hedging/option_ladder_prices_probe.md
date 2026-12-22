@@ -2,6 +2,12 @@
 
 *SPY, 250 daily bars, 2025-07-28 → 2026-07-24. Script: [`option_ladder_prices_probe.py`](option_ladder_prices_probe.py).*
 
+## Abstract
+
+Can a modelled option price stand in for a listed one when testing a put hedge? I construct an artificial options pricer for SPY and find that it reproduces the main features of an equity option market, including the higher implied volatility of strikes below the market. It also demonstrates that protection becomes much cheaper as the strike falls: rolling an at-the-money put each quarter costs roughly 14% of notional a year, against about 3.4% for a 0.90× put.
+
+A put gains only when a fall reaches its strike or raises implied volatility, and that gain is lost if the put is simply held. The model also overstates sharp volatility spikes. In the November 2026 sell-off, a modelled 0.90× put gained 283%, against 186% for the listed contract.
+
 ## Why this exists
 
 This project does not buy option prices. There is no historical chain behind it, so every option it values is **modelled** — from the underlying's price, a time to expiry, and an implied volatility read off a parametric surface. Everything downstream depends on that: if the pricer misrepresents how a put behaves in a selloff, then every hedging result built on top of it is measuring the model rather than the market.

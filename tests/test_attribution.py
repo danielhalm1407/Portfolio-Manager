@@ -82,3 +82,12 @@ def test_add_contents_nests_every_level_and_balances_tags():
     assert toc.count("<ul") == toc.count("</ul>") and toc.count("<li>") == toc.count("</li>") == 6
     # Back links sit under each top-level heading only.
     assert out.count('<p class="back">') == 4  # two under h1s, two closing their sections
+
+
+def test_an_opening_abstract_sits_above_the_contents():
+    from pipelines.build_report import add_contents
+    out = add_contents("<h2>Abstract</h2><p>x</p><h2>One</h2><h2>Two</h2>")
+    assert out.index("<p>x</p>") < out.index('<nav class="toc">') < out.index('id="one"')
+    assert "Abstract" not in out[out.index("<nav"):]
+    # An abstract that does not open the page stays where it is.
+    assert add_contents("<h2>One</h2><h2>Abstract</h2>").startswith('<nav class="toc">')
