@@ -51,17 +51,19 @@ The next figure holds the 8% trigger fixed through the same crisis and changes o
 
 In the calm market of 2013 to 2015, no put was sold and every strike spent the same premium. The strike therefore made almost no difference, with a return of {{strike80_calm}} at 0.80× and {{strike95_calm}} at 0.95×. One crisis would favour the deepest strike, so the choice rests on many periods.
 
-## The median score identifies a 0.90× strike with an 8% trigger
+## The median score supports strikes from 0.85× to 0.95× with an 8% trigger
 
 Each configuration receives one score, its final wealth relative to SPY divided by its maximum drawdown relative to SPY. SPY therefore scores 1, and a higher score represents a better balance of return and drawdown ([derivation in Appendix C](../../docs/optimisation/index.html#the-relative-score-measures-performance-against-spy-on-a-common-scale)). I score 13 strikes and seven selling rules. Each hedge is started at the beginning of a quarter and held for one year, giving {{grid_n}} periods.
 
-Configurations are ranked by their median score, because a few exceptional periods can dominate a mean ([example in Appendix C](../../docs/optimisation/index.html#across-twenty-random-windows-the-robust-optimum-is-085-with-an-8-trigger)). The best is a 0.90× strike with an 8% trigger. Its median score is {{grid_median}}, and it scores above SPY in {{grid_wins}} of {{grid_n}} periods.
+Configurations are ranked by their median score, because a few exceptional periods can dominate a mean ([example in Appendix C](../../docs/optimisation/index.html#across-twenty-random-windows-the-robust-optimum-is-085-with-an-8-trigger)). With the 8% trigger, strikes from 0.85× to 0.95× have median scores between {{plateau_lo}} and {{plateau_hi}}, too close to separate. I follow 0.90×, the middle of that range, which scores above SPY in {{grid_wins}} of {{grid_n}} periods.
+
+The choice of periods also affects the result. Over {{n_windows}} random windows of two months to two years, with each hedge again started afresh, the best median at the 8% trigger is at {{random_best_strike}}×. {{n_short}} of those windows last no longer than a single put, however, so they barely test the rule for selling ([comparison in Appendix C](../../docs/optimisation/index.html#restarted-in-every-window-the-best-strike-moves-to-090)).
 
 ### The strike balances time decay against the gain in a fall
 
 A put struck close to the market keeps its value for longer, but gains by a smaller multiple when the market falls. A put struck far below can gain many times its cost, yet loses its value quickly if no fall arrives. The best strike sits between the two.
 
-Below, I fix the trigger at 8% and fit a penalised B-spline to the median score at each strike. It peaks at {{spline_peak}}×, and the medians between 0.85× and 0.95× all lie between {{plateau_lo}} and {{plateau_hi}}. This is a rough relationship and not a precise optimum. Fitted to every individual score, the strike explains only {{spline_all_r2}} of the variation, as the market conditions in each period matter far more ([method in Appendix C](../../docs/optimisation/index.html#a-penalised-spline-lets-the-data-choose-its-smoothness)).
+Below, I fix the trigger at 8% and fit a penalised B-spline to the median score at each strike. It peaks at {{spline_peak}}× and is nearly flat on either side. This is a rough relationship and not a precise optimum. Fitted to every individual score, the strike explains only {{spline_all_r2}} of the variation, as the market conditions in each period matter far more ([method in Appendix C](../../docs/optimisation/index.html#a-penalised-spline-lets-the-data-choose-its-smoothness)).
 
 A strike nearer the market is also more dependable. At-the-money puts scored above SPY more often, in {{grid_wins100}} of {{grid_n}} periods, but by a smaller margin.
 
