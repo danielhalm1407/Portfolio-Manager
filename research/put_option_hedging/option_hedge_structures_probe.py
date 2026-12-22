@@ -757,6 +757,11 @@ GFC_FIGURE_AT = {
 }
 
 
+def _main_report_values():
+    from pipelines.put_hedging_report import robustness_values
+    return robustness_values()
+
+
 def export_gfc_analysis(out_dir=DOCS_DIR, window=GFC, show=False, figures_dir=None):
     """Run every GFC configuration, write a figure per configuration plus an index.
 
@@ -889,6 +894,9 @@ def export_gfc_analysis(out_dir=DOCS_DIR, window=GFC, show=False, figures_dir=No
                      "Priced with REAL implied vol from IBKR, not a synthetic surface. "
                      "IN-SAMPLE, one window, illustrative levels — see the section on what this "
                      "supports above for what that does and does not carry."),
+        # The closing section quotes the hedge the main report chose, filled from the same run that
+        # page draws (2026-12-22). Imported here because it is only needed when publishing.
+        values=_main_report_values(), appendix="Appendix B",
         extra_html={"<!--TABLE:summary-->": f'<div class="table-wrap">{table.to_html()}</div>',
                    **financing_html},
     )

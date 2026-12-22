@@ -448,6 +448,26 @@ A single extreme window can dominate an average, so I rank configurations by the
 
 At the 8% trigger the P-spline peaks at 0.86× and the median at 0.85×, yet the fit explains only 6% of the variation in the score, because the variation between windows still dwarfs the variation along the strike axis. The median grid is the more reliable read, and a surface fitted to it peaks at 0.86× with a 7.3% trigger, between the 6% and 8% grid points. Together with the six-window analysis, it identifies 0.85× with an 8% trigger as the robust choice: it performs well in crisis, calm and mixed windows alike, and unlike the 20% trigger that tops the mean, its standing does not depend on the timing of one exceptional crash. Every number here remains in-sample.
 
+### The chosen hedge reduces drawdown consistently, yet its lead in return rests on a few days
+
+The [main report](../../docs/put-hedging/index.html) follows the 0.85× strike with an 8% trigger through four periods. The crisis and calm periods are two of the six indicative windows. The mixed period, June 2020 to June 2021, is one of the twenty random windows: of the one-year mixed windows, its score is the closest to the overall median, so it is typical rather than favourable. The latest period runs to {{last_day}}, beyond the last day used in scoring.
+
+**The score is earned through drawdown rather than return.** Across the {{n_windows}} random windows, the hedge scored above SPY in {{n_score_better}} and had the smaller drawdown in {{n_dd_smaller}}, yet returned more in only {{n_ret_higher}}. The median window gave up {{median_ret_diff}} percentage points of return for a drawdown {{median_dd_diff}} points smaller.
+
+**The long-run lead depends on a few days.** The table below removes the days on which the hedged portfolio gained most relative to SPY. Without the best three ({{best_days}}), the hedge finishes behind SPY. Each fell in a volatility spike, when the modelled price of an out-of-the-money put is least reliable ([Appendix A](../../docs/probing/index.html#modelled-puts-gain-more-than-listed-puts-in-a-volatility-spike)).
+
+{{days_table}}
+
+**The outcome is sensitive to the start date and to the trigger.** Below, I start the same 0.85× hedge on 2 January 2026 and vary only the trigger. At 8% it returned {{fresh08_ret}}, against {{latest_ret}} for the hedge running since 2006, which was sold in March at {{march_mult}} times its cost. The new hedge held a put close to expiry at that point, and missed the sale. Its {{fresh08_dd}} drawdown is measured from a peak set by suspect implied volatility readings, and is {{fresh_dd_clean}} without them.
+
+{{fresh_table}}
+
+**A put bought at high volatility gains less.** I follow every 0.85× put in the blind roll that was held through a fall in SPY of more than 5%, and compare the highest value each reached with its implied volatility at purchase. This isolates the effect of the purchase date from the rule for selling. Across the {{entry_n}} puts, the rank correlation between the two is {{entry_corr}}.
+
+{{entry_table}}
+
+**The unseen period is short.** From 18 September to {{last_day}}, SPY returned {{unseen_spy}}, the running hedge {{unseen_ret}} and the newly started hedge {{unseen_fresh}}. This is one sell-off, and is too little evidence to confirm the choice.
+
 ### Additional analysis is needed to validate the strategy's out-of-sample performance and the robustness of its optimal parameters
 
 **Established.** Holding the premium budget fixed changes the answer. Deep out-of-the-money puts, bought in quantity and monetised on a drawdown trigger, beat nearer strikes in two of three crises and reduce drawdowns relative to SPY in all three, and the trade-off between crisis and calm performance that appeared fundamental under one-put-per-unit sizing largely disappears. Deep strikes still bleed more to time decay in calm markets. The remaining regime dependence lies in the trigger, which crises want deep and calm markets want shallow, and the trigger response is uneven enough that a robust choice (8%) is preferable to the in-sample optimum (20%). A monetisation rule is not optional for deep strikes: held blindly, they are worse than no hedge.

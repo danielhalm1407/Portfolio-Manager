@@ -168,7 +168,8 @@ Words and phrases Daniel reaches for. Prefer these to plainer or more casual equ
 
 | Write-up | Command (from the repo root) |
 |---|---|
-| research/site/*.md (both hubs) | `python -m pipelines.build_site_index` |
+| research/site/portfolio_manager_hub.md | `python -m pipelines.build_site_index` |
+| research/put_option_hedging/put_hedging_report.md (the main report) | `python -m pipelines.put_hedging_report` |
 | research/put_option_hedging/option_ladder_prices_probe.md | `python -m pipelines.build_report` |
 | research/put_option_hedging/option_hedge_structures_probe.md | `python -m research.put_option_hedging.option_hedge_structures_probe --publish` |
 | research/put_option_hedging/option_moneyness_optimisation.md | `python -m pipelines.option_grid_sweep --publish-only` |

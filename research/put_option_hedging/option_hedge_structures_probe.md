@@ -72,6 +72,10 @@ This is the comparison the page is built to support. Same rule, same strike, sam
 
 `rolls` counts closed legs immediately replaced; `monetisations` counts times the policy banked a hedge's value and went flat; `best_multiple` is the richest such exit, value over premium paid; `flat_share` is the fraction of the window spent with no hedge in place. The control's `best_multiple` is blank because a hedge that is never closed early has no exit to measure.
 
+## The chosen hedge keeps this policy and changes its levels
+
+The [main report](../../docs/put-hedging/index.html) carries this policy forward with four changes: the strike moves from 0.90× to 0.85×, the drawdown trigger from 10% to 8%, every purchase spends the same premium rather than buying one put per unit of SPY, and a put is sold only if it is worth at least what it cost. Over this same window, the chosen hedge returned {{crisis_ret}} with a maximum drawdown of {{crisis_dd}}, against {{crisis_spy_ret}} and {{crisis_spy_dd}} for SPY. That hedge had been running since 2006 and was selected with this window in view, so the improvement on the table above is in-sample.
+
 ## What this supports, and what it does not
 
 **Supported.** A monetisation policy can be seen deciding, on real data, over the window a hedge exists for. It opens near the top, survives several rolls, closes at multiples of its cost, and waits for cheaper insurance before re-opening. Against an otherwise identical blind roll it left the book materially better off here — and it did so in the window most hostile to it, where going flat meant standing aside during a historic decline. The objection that monetising must be self-defeating in a sustained crash is not supported by this run.

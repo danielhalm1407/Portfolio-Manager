@@ -227,6 +227,18 @@ Because both this table and the earlier one measure moneyness against each bar's
 
 Sliding down the smirk makes protection cheaper by 1–6%. The volatility level rising makes it dearer by 45–258%. The two push in opposite directions and differ by roughly two orders of magnitude. **Freezing the volatility level is therefore not a small approximation**, and the rule stated earlier — never move the moneyness reference without moving the level — is doing considerably more work than it appears to.
 
+## Modelled puts gain more than listed puts in a volatility spike
+
+The pricer can be compared with listed puts over one sell-off, from 30 October to 20 November 2026. Each put below was struck at 0.90× the price of its underlying on 27 October and expires on 19 March 2027.
+
+| Put | Listed Change | Modelled Change | Listed Implied Volatility | Modelled Implied Volatility |
+|---|---|---|---|---|
+| SPY 0.90× | +186% | +283% | 22.7% | 33.6% |
+| QQQ 0.90× | +168% | +267% | 26.9% | 28.8% |
+| SMH 0.90× | +188% | +335% | 43.1% | 61.2% |
+
+The model overstated the gain in every case. It adds the skew of the surface to a 30-day volatility level that had already spiked, whereas the market did not raise the volatility of a four-month put as far. At the money, the modelled SPY put moved almost exactly as the listed one (+150% against +153%). The gap therefore lies in how far out-of-the-money volatility is marked up in a spike, and it flatters any strategy that sells such puts into one. This is one episode, and the [full comparison](../data_inspection/ibkr_options_probe.md) records its assumptions.
+
 ## Limitations
 
 **The surface is uncalibrated.** Coefficients are plausible rather than fitted. Price *levels* from the synthetic surface should not be read as market levels; the dynamics and the orderings are what this page supports.

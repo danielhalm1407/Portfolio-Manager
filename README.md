@@ -90,7 +90,7 @@ Portfolio-Manager/
 │   ├── assets/               shared Plotly bundle
 │   ├── optimisation/         optimising put option moneyness
 │   ├── probing/              option price dynamics over recent drawdowns
-│   ├── put-hedging/          the put-hedging hub
+│   ├── put-hedging/          the main put-hedging report
 │   └── validation/           option hedge structures over the GFC
 ├── src/
 │   ├── pipelines/            eighteen runnable scripts, two of which trade

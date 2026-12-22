@@ -21,6 +21,9 @@ front door, and that page is about the whole project. There are now two levels â
   the standalone link. The three study pages link back up to it rather than to the front door
   (``build_report``'s ``hub_href`` default), and it links up to the front door in turn.
 
+SINCE 2026-12-22 the second page is the condensed put-hedging REPORT, not a card hub, and is
+written by ``pipelines/put_hedging_report.py``. This module now builds the front door only.
+
 THE PROSE LIVES IN MARKDOWN, NOT HERE (2026-11-10)
 ----------------------------------------------------
 Each hub's text was a Python string in this file, so editing a sentence meant editing code. Both
@@ -39,7 +42,7 @@ write-up resolves the same way as one written in a study write-up. ``theme.page_
 the shared stylesheet, so the hubs and the pages they link to are one surface rather than several
 that happen to share a colour.
 
-Run as a script:  ``python -m pipelines.build_site_index``  (rebuilds BOTH hubs)
+Run as a script:  ``python -m pipelines.build_site_index``  (rebuilds the front door)
 """
 
 import re
@@ -73,11 +76,9 @@ HUBS = [
         "out_path": INDEX_PATH,
         "up": None,
     },
-    {
-        "write_up": SITE_WRITE_UPS / "put_hedging_hub.md",
-        "out_path": DOCS / "put-hedging" / "index.html",
-        "up": ("../index.html", "Portfolio Manager"),
-    },
+    # docs/put-hedging/ is no longer a hub (2026-12-22): it is the condensed report, written by
+    # pipelines/put_hedging_report.py, with the three studies as its appendices. The hub's card
+    # text moved into that report's Appendices section.
 ]
 
 
