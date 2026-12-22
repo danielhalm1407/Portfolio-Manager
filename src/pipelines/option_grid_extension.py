@@ -750,6 +750,8 @@ FIGURE_AT = {
     # Order set 2026-11-14: mean grid, median grid, the strike scatter, then the pooled surface.
     "twenty random windows": ["ext_random_heatmap", "ext_random_median", "ext_random_fit",
                               "ext_random_contour"],
+    # The restarted grid behind the main report's surface (2026-12-22).
+    "Restarted in every window": "ext_fresh_median",
     # Not "Iran war": since 2026-11-14 that phrase is also in the parent section's heading.
     # Heading phrase updated 2026-12-06 with the section's rewrite for the AI sell-off (13-04);
     # SMH added as the third figure of each 2026 set.
@@ -801,6 +803,13 @@ def build_extension_figures(trigger=sweep.LADDER_MONETISE_DRAWDOWN):
             subtitle=("Height is the fitted median relative score across the random windows "
                       "(SPY = 1.0).")),
     }
+    # Deferred: that module imports this one. It owns the restarted grid because it owns the choice.
+    from pipelines.put_hedging_report import fresh_grid
+    fresh = fresh_grid()
+    figs["ext_fresh_median"] = gridfig.fig_grid_heatmap(
+        fresh, trial_count=int(fresh["config"].nunique()), aggfunc="median",
+        title=f"Median Relative Score of {fresh['window'].nunique()} One-Year Hedges, Each "
+              "Started Afresh")
     energy = load_energy()
     events = load_events()
     budget_label = sweep.config_label(sweep.BUDGET_MONEYNESS, trigger)

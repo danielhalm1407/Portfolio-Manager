@@ -74,7 +74,7 @@ This is the comparison the page is built to support. Same rule, same strike, sam
 
 ## The chosen hedge keeps this policy and changes its levels
 
-The [main report](../../docs/put-hedging/index.html) carries this policy forward with four changes: the strike moves from 0.90× to 0.85×, the drawdown trigger from 10% to 8%, every purchase spends the same premium rather than buying one put per unit of SPY, and a put is sold only if it is worth at least what it cost. Over this same window, the chosen hedge returned {{crisis_ret}} with a maximum drawdown of {{crisis_dd}}, against {{crisis_spy_ret}} and {{crisis_spy_dd}} for SPY. That hedge had been running since 2006 and was selected with this window in view, so the improvement on the table above is in-sample.
+The [main report](../../docs/put-hedging/index.html) carries this policy forward at the same 0.90× strike, with three changes: the drawdown trigger moves from 10% to 8%, every purchase spends the same premium rather than buying one put per unit of SPY, and a put is sold only if it is worth at least what it cost. Over this same window, the chosen hedge returned {{crisis_ret}} with a maximum drawdown of {{crisis_dd}}, against {{crisis_spy_ret}} and {{crisis_spy_dd}} for SPY. That hedge was selected with this window in view, so the improvement on the table above is in-sample.
 
 ## What this supports, and what it does not
 

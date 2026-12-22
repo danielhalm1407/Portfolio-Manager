@@ -10,6 +10,8 @@ This study optimises two parameters of a put hedge on SPY: how far out of the mo
 
 The most robust choice is a **0.85× strike with an 8% drawdown trigger**. It performs consistently well across windows spanning crises, calm markets and mixed conditions, beating SPY in 19 of 20 randomly drawn windows, and its standing does not rest on any single exceptional outcome. A 20% trigger appears best on average only because of one crash, the aftermath of March 2020, and a 6% trigger is a close second to 8%. All results are in-sample, and an out-of-sample test is the next stage.
 
+Those windows are cut from one hedge running since 2006. [Restarting the hedge in every window](#restarted-in-every-window-the-best-strike-moves-to-090) keeps the 8% trigger and moves the strike to **0.90×**, which is the hedge the [main report](../../docs/put-hedging/index.html) follows.
+
 ## Previous observations motivate this analysis
 
 A preceding analysis in [pricing the hedge](../../docs/probing/index.html) demonstrateted that the cost of protection is steeply convex and increasing with respect to the strike. For instance, an at-the-money put costs roughly 14% of notional a year, a 0.90× put about 3.4%, and a 0.80× put almost nothing. It also served to exhibit that a hedge leg can reach multiples of its initial value at one or more points along its path, yet still expire worthless.
@@ -448,25 +450,39 @@ A single extreme window can dominate an average, so I rank configurations by the
 
 At the 8% trigger the P-spline peaks at 0.86× and the median at 0.85×, yet the fit explains only 6% of the variation in the score, because the variation between windows still dwarfs the variation along the strike axis. The median grid is the more reliable read, and a surface fitted to it peaks at 0.86× with a 7.3% trigger, between the 6% and 8% grid points. Together with the six-window analysis, it identifies 0.85× with an 8% trigger as the robust choice: it performs well in crisis, calm and mixed windows alike, and unlike the 20% trigger that tops the mean, its standing does not depend on the timing of one exceptional crash. Every number here remains in-sample.
 
-### The chosen hedge reduces drawdown consistently, yet its lead in return rests on a few days
+### Restarted in every window, the best strike moves to 0.90×
 
-The [main report](../../docs/put-hedging/index.html) follows the 0.85× strike with an 8% trigger through four periods. The crisis and calm periods are two of the six indicative windows. The mixed period, June 2020 to June 2021, is one of the twenty random windows: of the one-year mixed windows, its score is the closest to the overall median, so it is typical rather than favourable. The latest period runs to {{last_day}}, beyond the last day used in scoring.
+Every score above is a slice of one hedge begun in 2006. By the start of a later window, that hedge has usually built up cash from earlier sales, so it holds less SPY than an investor starting on that day. This flatters its drawdown. Here I start each hedge from nothing on the first day of its own window.
 
-**The score is earned through drawdown rather than return.** Across the {{n_windows}} random windows, the hedge scored above SPY in {{n_score_better}} and had the smaller drawdown in {{n_dd_smaller}}, yet returned more in only {{n_ret_higher}}. The median window gave up {{median_ret_diff}} percentage points of return for a drawdown {{median_dd_diff}} points smaller.
+**The twenty random windows cannot settle the question once restarted.** {{n_short}} of the {{n_windows}} last no longer than a single put, so the selling rule is barely tested. On those windows, with the 8% trigger, the 0.85× strike scores above SPY in only {{random85_wins}}, and the best median is at {{random_best_strike}}×, which does so in {{random_best_wins}}.
 
-**The long-run lead depends on a few days.** The table below removes the days on which the hedged portfolio gained most relative to SPY. Without the best three ({{best_days}}), the hedge finishes behind SPY. Each fell in a volatility spike, when the modelled price of an out-of-the-money put is least reliable ([Appendix A](../../docs/probing/index.html#modelled-puts-gain-more-than-listed-puts-in-a-volatility-spike)).
+I therefore start every configuration at the beginning of each quarter and hold it for one year, giving {{grid_n}} windows. They overlap, and amount to about {{grid_effective}} separate years. The strikes, triggers and score are unchanged.
+
+- **The 8% trigger remains the best choice.** It has the highest median at every strike from 0.70× to 0.90×, tied with the 10% trigger at 0.90×.
+- **The strike moves nearer the market.** The best median is {{grid_median}} at 0.90×, and the strikes from 0.85× to 0.95× lie between {{plateau_lo}} and {{plateau_hi}}. The data therefore support a range more than one level.
+- **Selling matters less close to the money.** Held to expiry, the 0.90× put scores above SPY in {{roll_grid_wins}} windows, against {{grid_wins}} when it is sold at 8%. At 0.95×, the medians are {{roll95_grid_median}} and {{sell95_grid_median}}.
+
+Moving to longer windows was decided after seeing the restarted results on the twenty random windows, so this selection is also in-sample. The figure below gives the median score of every configuration.
+
+### The chosen hedge reduces drawdown in most years, yet its long-run lead rests on a few days
+
+The [main report](../../docs/put-hedging/index.html) follows the 0.90× strike with an 8% trigger through four periods, starting the hedge on the first day of each. The crisis and calm periods are two of the six indicative windows, and the mixed period, June 2020 to June 2021, is one of the twenty random windows. The latest period runs to {{last_day}}, beyond the last day used in scoring.
+
+**The score is earned through drawdown rather than return.** Across the {{grid_n}} one-year windows, the hedge scored above SPY in {{grid_wins}} and had the smaller drawdown in {{grid_dd_smaller}}, yet returned more in only {{grid_ret_higher}}.
+
+**The long-run lead depends on a few days.** The table below takes one hedge held from 2006 to {{last_day}}, and removes the days on which it gained most relative to SPY. Without the best three ({{best_days}}), the hedge finishes behind SPY. Each fell in a volatility spike, when the modelled price of an out-of-the-money put is least reliable ([Appendix A](../../docs/probing/index.html#modelled-puts-gain-more-than-listed-puts-in-a-volatility-spike)).
 
 {{days_table}}
 
-**The outcome is sensitive to the start date and to the trigger.** Below, I start the same 0.85× hedge on 2 January 2026 and vary only the trigger. At 8% it returned {{fresh08_ret}}, against {{latest_ret}} for the hedge running since 2006, which was sold in March at {{march_mult}} times its cost. The new hedge held a put close to expiry at that point, and missed the sale. Its {{fresh08_dd}} drawdown is measured from a peak set by suspect implied volatility readings, and is {{fresh_dd_clean}} without them.
+**The outcome is sensitive to the strike and to the trigger.** Below, I start the hedge on 2 January 2026 and vary the trigger, then the strike. Neighbouring choices returned between {{y26_90_12_ret}} and {{y26_90_10_ret}}, against {{latest_spy_ret}} for SPY, depending on whether and on which day the put was sold.
 
-{{fresh_table}}
+{{y26_table}}
 
-**A put bought at high volatility gains less.** I follow every 0.85× put in the blind roll that was held through a fall in SPY of more than 5%, and compare the highest value each reached with its implied volatility at purchase. This isolates the effect of the purchase date from the rule for selling. Across the {{entry_n}} puts, the rank correlation between the two is {{entry_corr}}.
+**A put bought at high volatility gains less.** I follow every 0.90× put in the blind roll that was held through a fall in SPY of more than 5%, and compare the highest value each reached with its implied volatility at purchase. This isolates the effect of the purchase date from the rule for selling. Across the {{entry_n}} puts, the rank correlation between the two is {{entry_corr}}.
 
 {{entry_table}}
 
-**The unseen period is short.** From 18 September to {{last_day}}, SPY returned {{unseen_spy}}, the running hedge {{unseen_ret}} and the newly started hedge {{unseen_fresh}}. This is one sell-off, and is too little evidence to confirm the choice.
+**The unseen period is short.** From 18 September to {{last_day}}, SPY returned {{unseen_spy}} and the hedge started in January {{unseen_ret}}. This is one sell-off, and is too little evidence to confirm the choice.
 
 ### Additional analysis is needed to validate the strategy's out-of-sample performance and the robustness of its optimal parameters
 

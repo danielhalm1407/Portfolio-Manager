@@ -14,10 +14,17 @@ The write-up (research/put_option_hedging/put_hedging_report.md) carries ``{{tok
 from the same runs the figures draw. ``robustness_values`` also fills the matching, longer section
 of the optimisation appendix, so the condensed page and its appendix cannot disagree.
 
-NOTHING HERE IS A NEW SELECTION. The strike and trigger are the robust choice the optimisation
-study already made (0.85x, 8%), read on the twenty random windows. This module only illustrates it.
+EVERY HEDGE STARTS AFRESH (2026-12-22)
+--------------------------------------
+Appendix C chose 0.85x and 8% by slicing twenty random windows out of one run begun in 2006. That
+run carries cash from its earlier sales, so it holds less SPY than an investor starting on the
+window's first day. Here each hedge starts from nothing on the first day of its own window. The
+selection grid also moves to ONE-YEAR windows, one from each quarter: ten of the twenty random
+windows last no longer than a single put, so once restarted they barely test the selling rule.
+Same strikes, triggers and score as before; the choice becomes 0.90x and 8%.
 
-Run as a script:  ``python -m pipelines.put_hedging_report``  (about ten seconds)
+Run as a script:  ``python -m pipelines.put_hedging_report``  (about twenty seconds; the first run also
+fills two CSVs of short simulations, about three minutes on four cores)
 """
 
 import functools
@@ -42,24 +49,22 @@ from pipelines.site_paths import RESEARCH_WRITEUPS
 WRITE_UP = RESEARCH_WRITEUPS / "put_hedging_report.md"
 OUT_PATH = PROJECT_ROOT / "docs" / "put-hedging" / "index.html"
 
-# The robust choice from the optimisation study: the best MEDIAN score over the random windows.
-STRIKE = 0.85
+# The best MEDIAN score over the fresh one-year windows. robustness_values() fails the build if the
+# grid stops agreeing with it.
+STRIKE = 0.90
 TRIGGER = ext.ROBUST_TRIGGER
 
 # The last bar any configuration was scored on. Everything after it played no part in the choice,
 # so it is the only out-of-sample evidence there is, and the latest chart shades it.
 LAST_SCORED = "2026-09-18"
-# The best configuration by MEAN score, which the report sets against the median's choice, and
-# the strikes its crisis comparison draws.
-MEAN_PICK = (0.75, 0.20)
+# The strikes the crisis comparison draws.
 COMPARED_STRIKES = (0.80, 0.85, 0.90, 0.95)
 FRESH_START = "2026-01-02"
 
 # ============================================================================
 # THE FOUR PERIODS, one chart each. Crisis and calm are two of the study's six indicative
-# windows. Mixed is one of its twenty random windows: of the one-year mixed ones, the window whose
-# score for the chosen hedge sits closest to the overall median, so it is typical rather than
-# flattering. Latest runs to the last cached bar (end None).
+# windows. Mixed is one of its twenty random windows. The four were fixed before the hedge was
+# restarted in each, and are kept so that no period is picked for its new result. Latest runs to the last cached bar (end None).
 # ============================================================================
 PERIODS = {
     "crisis": ("Crisis: October 2007 to March 2009", "2007-10", "2009-03"),
@@ -81,44 +86,55 @@ FIGURE_AT = {
 }
 
 
+@functools.lru_cache(maxsize=1)
+def _spy_window():
+    """SPY prices and implied volatility, read once per process rather than once per run."""
+    return load_window("SPY")
+
+
 @functools.lru_cache(maxsize=None)
+def fresh_run(strike, trigger, start=None, end=None):
+    """One hedge started from nothing on ``start``. ``trigger=None`` holds every put to expiry."""
+    spot, iv = _spy_window()
+    return sweep.run_config(floor=strike, monetise_drawdown=trigger, spot=spot.loc[start:end],
+                            iv=iv.loc[start:end], quiet=True)
+
+
 def standing_run():
-    """The chosen hedge over the full history, extended past the persisted sweep to the last
-    cached bar. Cached so the figures and the tokens read one run."""
-    spot, iv = load_window(sweep.UNDERLYING)
-    return sweep.run_config(floor=STRIKE, monetise_drawdown=TRIGGER, spot=spot, iv=iv, quiet=True)
-
-
-@functools.lru_cache(maxsize=None)
-def rolled_run(strike):
-    """The same budget at ``strike``, held to expiry and replaced, never sold early."""
-    spot, iv = load_window(sweep.UNDERLYING)
-    return sweep.run_config(floor=strike, monetise_drawdown=None, spot=spot, iv=iv, quiet=True)
-
-
-@functools.lru_cache(maxsize=None)
-def sold_run(strike):
-    """``strike`` under the chosen trigger, over the full history."""
-    if strike == STRIKE:
-        return standing_run()
-    spot, iv = load_window(sweep.UNDERLYING)
-    return sweep.run_config(floor=strike, monetise_drawdown=TRIGGER, spot=spot, iv=iv, quiet=True)
+    """The chosen hedge started in January 2006 and never restarted."""
+    return fresh_run(STRIKE, TRIGGER)
 
 
 def _cell(scores, strike, trigger):
-    """One configuration's score on every random window."""
+    """One configuration's score on every window."""
     return scores[np.isclose(scores["floor"], strike)
                   & np.isclose(scores["monetise_drawdown"].fillna(-1), trigger)]
 
 
 def median_strikes(scores):
     """``(medians, fit)``: the median score at each strike under the chosen trigger, and the
-    study's own P-spline fitted to those medians. Appendix C fits the same spline to every
-    individual score; the write-up quotes that fit's R2 beside this one, because medians alone
-    hide how widely the windows disagree."""
+    study's own P-spline fitted to those medians."""
     at = scores[np.isclose(scores["monetise_drawdown"].fillna(-1), TRIGGER)]
     med = at.groupby("floor")["score"].median()
     return med, surface.fit_1d(med.index.to_numpy(), med.to_numpy())
+
+
+def median_surface(scores):
+    """``(fit, design points, optimum, bounds)`` for the contour, fitted to the medians on the LOG
+    of the trigger.
+
+    The triggers are unevenly spaced (6, 8, 10, 12, 16, 20%). On the raw axis the smoother swings
+    freely across the wide gaps, and invented its peak near 18%, a trigger nobody tested. In logs
+    the spacing is close to even, so the fit is held by a tested point throughout. A peak well above
+    every tested median would mean that has failed, so it stops the build."""
+    _raw, _opt, bounds, med = ext.fit_median_surface(scores)
+    log_fit = surface.fit_2d(med["floor"], np.log(med["monetise_drawdown"]), med["score"])
+    fit = log_fit._replace(
+        predict=lambda x, y: log_fit.predict(x, np.log(np.asarray(y, dtype=float))))
+    opt = surface.optimum(fit, bounds)
+    if opt.value > med["score"].max() + 0.02:
+        raise ValueError(f"the surface peaks at {opt.value:.2f}, above every tested median")
+    return fit, med, opt, bounds
 
 
 def fig_median_spline(scores):
@@ -136,21 +152,22 @@ def fig_median_spline(scores):
                              marker=dict(color=theme.INK, size=11),
                              hovertemplate="strike %{x:.3f}<br>median %{y:.3f}<extra></extra>"))
     gridfig._set_title(fig, "Median Score by Strike, with a Fitted Spline",
-                       f"Trigger fixed at {TRIGGER:.0%}. Median of 20 random windows.")
+                       f"Trigger fixed at {TRIGGER:.0%}. Median of {scores['window'].nunique()} "
+                       "one-year hedges, one started each quarter.")
     # The axis starts just below SPY's 1.0, so the height of the curve above it can be judged.
     fig.update_layout(xaxis_title="Strike as a Multiple of the SPY Price",
                       yaxis_title="Median Score (SPY = 1)", height=560, hovermode="closest",
-                      yaxis=dict(range=[0.97, 1.26]))
+                      yaxis=dict(range=[0.97, 1.40]))
     gridfig.apply_bottom_legend(fig, gap=0.18, margin_b=130)
     return gridfig._inline_theme(fig)
 
 
 def entry_volatility_legs(min_fall=0.05):
-    """One row per put of the 0.85x roll held through a fall of more than ``min_fall``: implied vol
+    """One row per put of the chosen strike's roll held through a fall of more than ``min_fall``: implied vol
     at purchase, and the highest multiple of its premium the put reached. Read on the ROLL so the
     answer is about the purchase date alone, not about when the policy happened to sell."""
-    run = rolled_run(STRIKE)
-    spot, iv = load_window(sweep.UNDERLYING)
+    run = fresh_run(STRIKE, None)
+    spot, iv = _spy_window()
     mult = pd.to_numeric(run["series"]["multiple"], errors="coerce")
     blot = run["blotter"]
     buys = blot[blot["symbol"].str.contains(" P ") & (blot["qty"] > 0)]
@@ -181,7 +198,7 @@ ROLLING_LENGTHS = {63: "3 months", 126: "6 months", 252: "1 year", 504: "2 years
 
 
 def rolling_comparison(series, n):
-    """The hedge against SPY over EVERY window of ``n`` bars, one starting on each day.
+    """A hedge already running against SPY, over EVERY window of ``n`` bars, one from each day.
 
     Answers "over any given window, is being hedged better?" without depending on which windows
     were drawn. Neighbouring windows share almost all their bars, so the shares are descriptive:
@@ -199,42 +216,55 @@ def rolling_comparison(series, n):
 
 
 FRESH_STARTS = ext.EXT_DIR / "fresh_starts.csv"
+FRESH_GRID = ext.EXT_DIR / "fresh_grid.csv"
 
 
-@functools.lru_cache(maxsize=1)
-def _spy_window():
-    """SPY prices and implied volatility, read once per worker rather than once per run."""
-    return load_window("SPY")
-
-
-def _fresh_run(job):
-    """One hedge started from nothing on a window's first day. Top level so workers can import it."""
-    kind, floor, start, end = job
+def _fresh_score(job):
+    """Score one fresh hedge. Top level so worker processes can import it."""
+    kind, strike, trigger, start, end = job
     spot, iv = _spy_window()
-    series = sweep.run_config(floor=floor, monetise_drawdown=TRIGGER, spot=spot.loc[start:end],
-                              iv=iv.loc[start:end], quiet=True)["series"]
-    return {"kind": kind, "floor": floor, "start": start, "end": end, **_stats(series)}
+    seg = spot.loc[start:end]
+    res = sweep.run_config(floor=strike, monetise_drawdown=trigger, spot=seg, iv=iv.loc[start:end],
+                           quiet=True)
+    return {"set": kind, "config": sweep.config_label(strike, trigger), "window": f"F {start}",
+            "kind": scoring.window_kind(seg), "floor": strike, "monetise_drawdown": trigger,
+            "blind_roll": trigger is None, "start": start, "end": end, **_stats(res["series"])}
+
+
+def _scored(jobs, path):
+    # Saved because each file is hundreds or thousands of short simulations; delete it to recompute.
+    if not path.exists():
+        with ProcessPoolExecutor(4) as pool:
+            pd.DataFrame(pool.map(_fresh_score, jobs, chunksize=20)).to_csv(path, index=False)
+    return pd.read_csv(path)
+
+
+def _starts(freq, n):
+    """``(start, end)`` of an ``n``-bar window from the first bar of each month or quarter."""
+    index = _spy_window()[0].loc[:LAST_SCORED].index
+    first = pd.Series(range(len(index)), index=index).groupby(index.to_period(freq)).first()
+    return [(str(index[i].date()), str(index[i + n - 1].date())) for i in first
+            if i + n <= len(index)]
 
 
 def fresh_starts():
-    """The hedge started afresh, against SPY: monthly starts, and the 20 random windows by strike.
-
-    A window sliced from the run that began in 2006 inherits whatever that run had accumulated.
-    Its earlier sales leave cash, so it holds less SPY and falls less for that reason alone. An
-    investor starting today has no such cash, so both comparisons are reported. Saved to CSV
-    because it is about 1,200 short simulations; delete the file to recompute."""
-    if FRESH_STARTS.exists():
-        return pd.read_csv(FRESH_STARTS)
-    index = load_window("SPY")[0].index
-    first = pd.Series(range(len(index)), index=index).groupby(index.to_period("M")).first()
-    jobs = [(str(n), STRIKE, str(index[i].date()), str(index[i + n - 1].date()))
-            for n in ROLLING_LENGTHS for i in first if i + n <= len(index)]
+    """The CHOSEN hedge started each month, over each length, and in the 20 random windows at every
+    strike, so the page can say what those shorter windows would have chosen."""
+    jobs = [(str(n), STRIKE, TRIGGER, *w) for n in ROLLING_LENGTHS for w in _starts("M", n)]
     windows = pd.read_csv(ext.EXT_DIR / "random_windows.csv")
-    jobs += [("random", k, w.start, w.end) for k in ext.EXTENDED_GRID for w in windows.itertuples()]
-    with ProcessPoolExecutor(4) as pool:
-        out = pd.DataFrame(pool.map(_fresh_run, jobs, chunksize=20))
-    out.to_csv(FRESH_STARTS, index=False)
-    return out
+    jobs += [("random", k, TRIGGER, w.start, w.end)
+             for k in ext.EXTENDED_GRID for w in windows.itertuples()]
+    return _scored(jobs, FRESH_STARTS)
+
+
+def fresh_grid():
+    """THE SELECTION: every strike and trigger, started afresh each quarter and held for one year.
+    Columns match the study's scores table, so its own spline, surface and heatmap read it."""
+    triggers = sorted(pd.read_csv(ext.EXT_DIR / "scores_random.csv")["monetise_drawdown"]
+                      .dropna().unique())
+    jobs = [("grid", k, t, *w) for k in ext.EXTENDED_GRID for t in (*triggers, None)
+            for w in _starts("Q", 252)]
+    return _scored(jobs, FRESH_GRID)
 
 
 def _pct(x, signed=False):
@@ -251,24 +281,23 @@ def _last_day():
 # FIGURES — the study's own three-panel builder (equity, put value over premium, implied vol).
 # ============================================================================
 def build_figures():
-    full, spot = standing_run(), standing_run()["series"]["spot"]
+    spot = _spy_window()[0]
     first, second = theme.CATEGORICAL[1], theme.CATEGORICAL[2]
     label = f"SPY + {STRIKE:.2f}x puts, {TRIGGER:.0%} trigger"
-    scores = pd.read_csv(ext.EXT_DIR / "scores_random.csv")
+    scores = fresh_grid()
     figs = {}
     # TWO SEPARATE CRISIS FIGURES, because they answer two questions (2026-12-22). The first varies
     # only roll-or-sell at the chosen strike: why monetise. The second varies only the strike at the
     # chosen trigger: why the strike matters. Neither mixes the two.
     _, start, end = PERIODS["crisis"]
-    crisis = lambda run: sweep.slice_result(run, start, end)  # noqa: E731
-    sub = "Rebased to the first day shown. Modelled put prices, no trading costs."
+    sub = "Hedge started on the first day shown. Modelled put prices, no trading costs."
     pairs = {
         "roll_or_sell": (f"Rolling or Selling a {STRIKE:.2f}x Put, 2007 to 2009", {
-            "Rolled at expiry": (crisis(rolled_run(STRIKE)), theme.CATEGORICAL[3]),
-            f"Sold at an {TRIGGER:.0%} fall": (crisis(full), first)}),
+            "Rolled at expiry": (fresh_run(STRIKE, None, start, end), theme.CATEGORICAL[3]),
+            f"Sold at an {TRIGGER:.0%} fall": (fresh_run(STRIKE, TRIGGER, start, end), first)}),
         "strikes": (f"Four Strikes, Sold at an {TRIGGER:.0%} Fall, 2007 to 2009", {
-            f"{k:.2f}x strike": (crisis(sold_run(k)), colour) for k, colour in zip(
-                COMPARED_STRIKES, (theme.CATEGORICAL[4], first, theme.CATEGORICAL[3], second))}),
+            f"{k:.2f}x strike": (fresh_run(k, TRIGGER, start, end), colour) for k, colour in zip(
+                COMPARED_STRIKES, (theme.CATEGORICAL[4], theme.CATEGORICAL[3], first, second))}),
     }
     for name, (title, spec) in pairs.items():
         figs[name] = gridfig.fig_moneyness_stack(
@@ -278,20 +307,14 @@ def build_figures():
     # The grid of medians the surface is fitted to stays in Appendix C: it is the same data.
     figs["median_spline"] = fig_median_spline(scores)
     figs["median_surface"] = gridfig.fig_pooled_contour(
-        *ext._median_contour_args(scores), trial_count=int(scores["config"].nunique()),
+        *median_surface(scores), trial_count=int(scores["config"].nunique()),
         colourbar_title="Fitted<br>median score", title="Surface Fitted to the Median Score",
-        subtitle="Height is the fitted median score across the random windows (SPY = 1.0).")
+        subtitle="Height is the fitted median score of one-year hedges (SPY = 1.0).")
     for key, (title, start, end) in PERIODS.items():
-        end = end or full["series"].index[-1]
-        cut = sweep.slice_result(full, start, end)
-        runs, colours = {label: cut}, {label: first}
-        sub = "Rebased to the first day shown. Modelled put prices, no trading costs."
+        end = end or spot.index[-1]
+        runs, colours = {label: fresh_run(STRIKE, TRIGGER, start, end)}, {label: first}
+        sub = "Hedge started on the first day shown. Modelled put prices, no trading costs."
         if key == "latest":
-            # The same rules started fresh, beside the hedge already running: the start-date
-            # dependence is the point of this chart.
-            runs = {"Running since 2006": cut,
-                    "Started 2 January 2026": ext._run_2026(sweep.UNDERLYING, STRIKE, TRIGGER)}
-            colours = dict(zip(runs, (first, second)))
             sub += " Shaded: not used to choose the hedge."
         fig = gridfig.fig_moneyness_stack(runs, spot.loc[start:end], title=title, colours=colours,
                                           reentry_iv=sweep.LADDER_REENTRY_IV)
@@ -318,12 +341,13 @@ def robustness_values():
     """``{token: text}``, shared by the report and its appendices."""
     full = standing_run()["series"]
     v = {"last_day": _last_day()}
+    points = lambda x: f"{x * 100:+.1f} points".replace("-", "−")  # noqa: E731
 
-    # ---- the period table ----
+    # ---- the period table: a hedge started on each period's first day ----
     rows = []
     spans = {**PERIODS, "full": ("Full history: 2006 to 2026", None, None)}
     for key, (title, start, end) in spans.items():
-        s = _stats(full.loc[start:end])
+        s = _stats(fresh_run(STRIKE, TRIGGER, start, end)["series"])
         v.update({f"{key}_ret": _pct(s["ret"], True), f"{key}_spy_ret": _pct(s["spy_ret"], True),
                   f"{key}_dd": _pct(s["dd"]), f"{key}_spy_dd": _pct(s["spy_dd"]),
                   f"{key}_score": f"{s['score']:.2f}",
@@ -340,48 +364,69 @@ def robustness_values():
     for name, col in (("full_cagr", "equity"), ("full_spy_cagr", "spot")):
         v[name] = _pct((full[col].iloc[-1] / full[col].iloc[0]) ** (1 / years) - 1)
 
-    # ---- the random windows: how often each half of the score is won ----
-    # Recomputed from the standing run rather than read from the scores table, so a window's
-    # return and drawdown are measured exactly as the period table above measures them.
-    windows = pd.read_csv(ext.EXT_DIR / "random_windows.csv")
-    each = pd.DataFrame([_stats(full.loc[w.start:w.end]) for w in windows.itertuples()])
-    v["n_windows"] = str(len(each))
-    v["n_dd_smaller"] = str(int((each["dd"] < each["spy_dd"]).sum()))
-    v["n_ret_higher"] = str(int((each["ret"] > each["spy_ret"]).sum()))
-    v["n_score_better"] = str(int((each["score"] > 1).sum()))
-    v["median_score"] = f"{each['score'].median():.2f}"
-    v["median_ret_diff"] = f"{abs((each['ret'] - each['spy_ret']).median()) * 100:.1f}"
-    v["median_dd_diff"] = f"{abs((each['dd'] - each['spy_dd']).median()) * 100:.1f}"
+    # ---- the selection: every strike and trigger, started afresh each quarter for one year ----
+    grid = fresh_grid()
+    armed = grid[~grid["blind_roll"]]
+    by_median = armed.groupby(["floor", "monetise_drawdown"])["score"].median()
+    if not np.allclose(by_median.idxmax(), (STRIKE, TRIGGER)):
+        raise ValueError(f"the best configuration by median is now {by_median.idxmax()}, "
+                         f"not {(STRIKE, TRIGGER)}")
+    chosen = _cell(grid, STRIKE, TRIGGER)
+    wins = lambda k, t=TRIGGER: int((_cell(grid, k, t)["score"] > 1).sum())  # noqa: E731
+    v["grid_n"] = str(len(chosen))
+    v["grid_effective"] = str(scoring.effective_window_count(
+        {w.window: (w.start, w.end, w.kind) for w in chosen.itertuples()}))
+    v["grid_median"] = f"{chosen['score'].median():.2f}"
+    v["grid_wins"], v["grid_wins95"], v["grid_wins100"] = (
+        str(wins(STRIKE)), str(wins(0.95)), str(wins(1.00)))
+    v["grid_dd_smaller"] = str(int((chosen["dd"] < chosen["spy_dd"]).sum()))
+    v["grid_ret_higher"] = str(int((chosen["ret"] > chosen["spy_ret"]).sum()))
+    at_trigger = by_median.xs(TRIGGER, level=1)
+    v["plateau_lo"], v["plateau_hi"] = (f"{f(at_trigger.loc[0.849:0.951]):.2f}" for f in (min, max))
+    rolled = lambda k: grid[grid["blind_roll"] & np.isclose(grid["floor"], k)]["score"]  # noqa: E731
+    v["roll_grid_wins"] = str(int((rolled(STRIKE) > 1).sum()))
+    v["roll_grid_median"] = f"{rolled(STRIKE).median():.2f}"
+    v["roll95_grid_median"] = f"{rolled(0.95).median():.2f}"
+    v["sell95_grid_median"] = f"{at_trigger.loc[0.949:0.951].iloc[0]:.2f}"
+    med, fit = median_strikes(grid)
+    xs = np.linspace(med.index.min(), med.index.max(), 601)
+    v["spline_peak"] = f"{xs[int(np.argmax(fit.predict(xs)))]:.2f}"
+    _points, layers = sweep.fit_strike_layers(grid, TRIGGER)
+    v["spline_all_r2"] = f"{list(layers.values())[2]['fit'].r2:.0%}"
+    opt = median_surface(grid)[2]
+    v["surface_strike"] = f"{opt.point[0]:.2f}"
+    v["surface_trigger"] = f"{opt.point[1]:.1%}"
 
-    # The independent observations behind those windows, once overlaps are removed.
-    v["n_effective"] = str(scoring.effective_window_count(
-        {w.window: (w.start, w.end, w.kind) for w in windows.itertuples()}))
-
-    # ---- hedged against unhedged over every window since 2006 ----
-    points = lambda x: f"{x * 100:+.1f} points".replace("-", "−")  # noqa: E731
+    # ---- hedged against unhedged, by length, one new hedge each month ----
     fresh = fresh_starts()
     rows = []
     for n, name in ROLLING_LENGTHS.items():
-        for label, key, w in (("Running since 2006", "roll", rolling_comparison(full, n)),
-                              ("Newly started", "fresh", fresh[fresh["kind"] == str(n)])):
-            gap = w["ret"] - w["spy_ret"]
-            rows.append([name, label, f"{(w['dd'] < w['spy_dd']).mean():.0%}",
-                         f"{(w['score'] > 1).mean():.0%}", points((w["dd"] - w["spy_dd"]).median()),
-                         points(gap.median())])
-            if n == 252:
-                # Three of 5,004 windows fail, so 100% would be a rounding claim, not a fact.
-                share = (w["dd"] < w["spy_dd"]).mean()
-                v[f"{key}252_dd"] = "over 99%" if 0.995 <= share < 1 else f"{share:.0%}"
-                v[f"{key}252_cost"] = f"{-gap.median() * 100:.1f}"
-                v[f"{key}252_cost_p90"] = f"{-gap.quantile(0.10) * 100:.0f}"
-    v["rolling_table"] = ext._md_table(
-        ["Window Length", "Hedge", "Smaller Drawdown", "Score above SPY",
-         "Median Change in Drawdown", "Median Change in Return"], rows)
-    by_strike = fresh[fresh["kind"] == "random"].groupby("floor")["score"]
+        w = fresh[fresh["set"] == str(n)]
+        gap = w["ret"] - w["spy_ret"]
+        rows.append([name, f"{(w['dd'] < w['spy_dd']).mean():.0%}", f"{(w['score'] > 1).mean():.0%}",
+                     points((w["dd"] - w["spy_dd"]).median()), points(gap.median())])
+        if n == 252:
+            v["year_dd_share"] = f"{(w['dd'] < w['spy_dd']).mean():.0%}"
+            v["year_score_share"] = f"{(w['score'] > 1).mean():.0%}"
+            v["year_dd"], v["year_spy_dd"] = _pct(w["dd"].median()), _pct(w["spy_dd"].median())
+            v["year_cost"] = f"{-gap.median() * 100:.1f}"
+            v["year_cost_p90"] = f"{-gap.quantile(0.10) * 100:.0f}"
+    v["length_table"] = ext._md_table(
+        ["Length", "Smaller Drawdown", "Score above SPY", "Median Change in Drawdown",
+         "Median Change in Return"], rows)
+    # The same hedge already running, whose cash flatters it: the reason everything here restarts.
+    running = rolling_comparison(full, 252)
+    v["running_dd_share"] = f"{(running['dd'] < running['spy_dd']).mean():.0%}"
+
+    # ---- what the twenty random windows would have chosen, restarted ----
+    windows = pd.read_csv(ext.EXT_DIR / "random_windows.csv")
+    by_strike = fresh[fresh["set"] == "random"].groupby("floor")["score"]
     best = by_strike.median().idxmax()
-    wins = by_strike.apply(lambda x: int((x > 1).sum()))
-    v["fresh85_wins"], v["fresh_best_wins"] = str(wins[STRIKE]), str(wins[best])
-    v["fresh_best_strike"] = f"{best:g}"
+    v["n_windows"] = str(len(windows))
+    v["n_short"] = str(int((windows["window"].str.extract(r"\((\d+)d\)")[0].astype(int) <= 63).sum()))
+    v["random85_wins"], v["random_best_wins"] = (
+        str(int((by_strike.get_group(k) > 1).sum())) for k in (0.85, best))
+    v["random_best_strike"] = f"{best:g}"
 
     # ---- how few days carry the long-run lead ----
     rel = _relative_log(full)
@@ -393,67 +438,40 @@ def robustness_values():
         ["Best Days Removed", "Final Value Relative to SPY"],
         [["None" if k == 0 else str(k), _pct(lead(k), True)] for k in (0, 1, 3, 5, 10)])
 
-    # ---- the same rules started on 2 January 2026, by trigger ----
+    # ---- the hedge started on 2 January 2026, by trigger and at the next strike down ----
     rows = []
-    for trig in (0.06, 0.08, 0.10, 0.12):
-        run = ext._run_2026(sweep.UNDERLYING, STRIKE, trig)
+    for strike, trig in ((STRIKE, 0.06), (STRIKE, 0.08), (STRIKE, 0.10), (STRIKE, 0.12),
+                         (0.85, TRIGGER)):
+        run = fresh_run(strike, trig, FRESH_START)
         s = _stats(run["series"])
         sold = ext.monetisations(run, sweep.UNDERLYING)
-        rows.append([f"{trig:.0%}", _pct(s["ret"], True), _pct(s["dd"]), f"{s['score']:.2f}",
+        rows.append([f"{strike:.2f}×", f"{trig:.0%}", _pct(s["ret"], True), _pct(s["dd"]),
+                     f"{s['score']:.2f}",
                      ", ".join(f"{d.day} {d:%B} at {m:.1f}×" for d, m in sold) or "Not sold"])
-        k = f"fresh{int(round(trig * 100)):02d}"
-        v.update({f"{k}_ret": _pct(s["ret"], True), f"{k}_dd": _pct(s["dd"]),
-                  f"{k}_score": f"{s['score']:.2f}"})
-        if sold:
-            v[f"{k}_sold"] = f"{sold[-1][0].day} {sold[-1][0]:%B}"
-            v[f"{k}_mult"] = f"{sold[-1][1]:.1f}"
-    v["fresh_table"] = ext._md_table(["Trigger", "Return", "Max Drawdown", "Score",
-                                      "Hedge Sold, as a Multiple of Cost"], rows)
-    fresh = ext._run_2026(sweep.UNDERLYING, STRIKE, TRIGGER)["series"]
-    # Three suspect implied-vol prints set the fresh hedge's running peak, so its drawdown is
-    # also quoted without them, as the optimisation page does for every 2026 row.
-    clean = fresh["equity"].astype(float).drop(pd.DatetimeIndex(ext.IV_ANOMALY_DAYS),
-                                               errors="ignore")
-    v["fresh_dd_clean"] = _pct(scoring.max_drawdown(clean))
-    march = [m for d, m in ext.monetisations(standing_run(), sweep.UNDERLYING)
-             if d.year == 2026 and d.month == 3]
-    v["march_mult"] = f"{march[0]:.1f}"
+        k = f"y26_{strike * 100:.0f}_{trig * 100:.0f}"
+        v[f"{k}_ret"] = _pct(s["ret"], True)
+        for i, (day, mult) in enumerate(sold, 1):
+            v[f"{k}_sold{i}"], v[f"{k}_mult{i}"] = f"{day.day} {day:%B}", f"{mult:.1f}"
+    v["y26_table"] = ext._md_table(["Strike", "Trigger", "Return", "Max Drawdown", "Score",
+                                    "Hedge Sold, as a Multiple of Cost"], rows)
 
     # ---- rolling against selling, through the crisis ----
     _, start, end = PERIODS["crisis"]
-    vol = lambda s: float(s.astype(float).pct_change().std() * np.sqrt(252))  # noqa: E731
-    near, same = rolled_run(0.95)["series"], rolled_run(STRIKE)["series"]
-    v["roll_spy_vol"] = f"{vol(full['spot'].loc[start:end]):.0%}"
-    v["roll95_vol"] = f"{vol(near['equity'].loc[start:end]):.0%}"
-    v["roll95_loss"] = _pct(-_stats(near.loc[start:end])["ret"])
-    v["roll95_full_ret"] = _pct(_stats(near)["ret"], True)
-    v["roll85_loss"] = _pct(-_stats(same.loc[start:end])["ret"])
-    v["sell85_loss"] = _pct(-_stats(full.loc[start:end])["ret"])
+    vol = lambda x: float(x.astype(float).pct_change().std() * np.sqrt(252))  # noqa: E731
+    loss = lambda k, t: _pct(-_stats(fresh_run(k, t, start, end)["series"])["ret"])  # noqa: E731
+    near = fresh_run(0.95, None, start, end)["series"]
+    v["roll_spy_vol"], v["roll95_vol"] = f"{vol(near['spot']):.0%}", f"{vol(near['equity']):.0%}"
+    v["roll_spy_loss"] = _pct(-_stats(near)["spy_ret"])
+    v["roll95_loss"], v["roll_loss"], v["sell_loss"] = (
+        loss(0.95, None), loss(STRIKE, None), loss(STRIKE, TRIGGER))
+    v["roll95_full_ret"] = _pct(_stats(fresh_run(0.95, None)["series"])["ret"], True)
 
     # ---- the strike, held at the chosen trigger, in the crisis and in the calm market ----
-    v["roll_spy_loss"] = _pct(-_stats(full.loc[start:end])["spy_ret"])
     _, calm_start, calm_end = PERIODS["calm"]
     for k in (0.80, 0.95):
-        run = sold_run(k)["series"]
-        v[f"strike{k * 100:.0f}_loss"] = _pct(-_stats(run.loc[start:end])["ret"])
-        v[f"strike{k * 100:.0f}_calm"] = _pct(_stats(run.loc[calm_start:calm_end])["ret"], True)
-
-    # ---- mean against median, the spline and the surface ----
-    scores = pd.read_csv(ext.EXT_DIR / "scores_random.csv")
-    armed = scores[~scores["blind_roll"]]
-    by_mean = armed.groupby(["floor", "monetise_drawdown"])["score"].mean().idxmax()
-    if not np.allclose(by_mean, MEAN_PICK):
-        raise ValueError(f"the best configuration by mean is now {by_mean}, not {MEAN_PICK}")
-    pick = _cell(scores, *MEAN_PICK)["score"]
-    v["mean_pick_wins"] = str(int((pick > 1).sum()))
-    med, fit = median_strikes(scores)
-    xs = np.linspace(med.index.min(), med.index.max(), 601)
-    v["spline_peak"] = f"{xs[int(np.argmax(fit.predict(xs)))]:.2f}"
-    _points, layers = sweep.fit_strike_layers(scores, TRIGGER)
-    v["spline_all_r2"] = f"{list(layers.values())[2]['fit'].r2:.0%}"
-    _fit, opt, _bounds, _med = ext.fit_median_surface(scores)
-    v["surface_strike"] = f"{opt.point[0]:.2f}"
-    v["surface_trigger"] = f"{opt.point[1]:.1%}"
+        v[f"strike{k * 100:.0f}_loss"] = loss(k, TRIGGER)
+        v[f"strike{k * 100:.0f}_calm"] = _pct(
+            _stats(fresh_run(k, TRIGGER, calm_start, calm_end)["series"])["ret"], True)
 
     # ---- implied vol at purchase against the most the put was ever worth ----
     legs = entry_volatility_legs()
@@ -470,9 +488,8 @@ def robustness_values():
     v["entry_corr"] = f"{legs['iv'].corr(legs['peak'], method='spearman'):.2f}".replace("-", "−")
 
     # ---- the only bars that played no part in the choice ----
-    seen = _stats(full.loc[LAST_SCORED:])
+    seen = _stats(fresh_run(STRIKE, TRIGGER, FRESH_START)["series"].loc[LAST_SCORED:])
     v["unseen_spy"], v["unseen_ret"] = _pct(seen["spy_ret"], True), _pct(seen["ret"], True)
-    v["unseen_fresh"] = _pct(_stats(fresh.loc[LAST_SCORED:])["ret"], True)
     return v
 
 
