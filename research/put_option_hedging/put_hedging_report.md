@@ -1,10 +1,10 @@
 # Hedging an equity portfolio with put options
 
-**Question.** Does holding put options against SPY, the S&P 500 ETF, improve on holding SPY alone?
+## Abstract
 
-**Answer.** Over most one-year periods it does, for a small cost in return. Started at the beginning of any month since 2006 and held for a year, the hedge had a smaller maximum drawdown than SPY in {{year_dd_share}} of cases. The median drawdown was {{year_dd}}, against {{year_spy_dd}} for SPY, and the median cost was {{year_cost}} percentage points of return.
+Does holding put options against SPY, the S&P 500 ETF, improve on holding SPY alone? I find that over most one-year periods it does, for a small cost in return. Of {{year_n}} one-year periods between 2006 and 2026, one starting each month, the hedged portfolio had a smaller maximum drawdown than SPY in {{year_dd_n}} ({{year_dd_share}}). The median drawdown was {{year_dd}} against {{year_spy_dd}} for SPY, at a median cost of {{year_cost}} percentage points of return.
 
-**The hedge.** The put is struck at 0.90× the price of SPY, lasts three months and is sold once SPY falls 8% from its peak. It has the best median score of the configurations tested, although strikes from 0.85× to 0.95× perform almost as well.
+The strategy monetises its puts during drawdowns rather than always holding them to expiry, which contributes most for strikes further below the market. I buy three-month puts, sell them once SPY falls 8% from its peak, and repurchase either when a put expires or, after a sale, once implied volatility has fallen. The exact strike matters less, as strikes between 0.85× and 0.95× of the SPY price perform similarly, and I follow the 0.90× strike throughout.
 
 <div class="callout">
 

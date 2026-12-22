@@ -407,6 +407,7 @@ def robustness_values():
                      points((w["dd"] - w["spy_dd"]).median()), points(gap.median())])
         if n == 252:
             v["year_dd_share"] = f"{(w['dd'] < w['spy_dd']).mean():.0%}"
+            v["year_n"], v["year_dd_n"] = str(len(w)), str(int((w["dd"] < w["spy_dd"]).sum()))
             v["year_score_share"] = f"{(w['score'] > 1).mean():.0%}"
             v["year_dd"], v["year_spy_dd"] = _pct(w["dd"].median()), _pct(w["spy_dd"].median())
             v["year_cost"] = f"{-gap.median() * 100:.1f}"
