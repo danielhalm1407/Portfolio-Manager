@@ -71,10 +71,8 @@ PERIODS = {
 FIGURE_AT = {
     "rolling gives back": "roll_or_sell",
     "one window cannot settle": "strikes",
-    "a few exceptional windows": "mean_or_median",
-    "best median at every strike": "median_grid",
     "spline through the medians": "median_spline",
-    "surface over both choices": "median_surface",
+    "surface over strike and trigger": "median_surface",
     "In the crisis": "crisis",
     "In the calm period": "calm",
     "In the mixed period": "mixed",
@@ -120,38 +118,6 @@ def median_strikes(scores):
     at = scores[np.isclose(scores["monetise_drawdown"].fillna(-1), TRIGGER)]
     med = at.groupby("floor")["score"].median()
     return med, surface.fit_1d(med.index.to_numpy(), med.to_numpy())
-
-
-def fig_mean_or_median(scores):
-    """Every window's score for the best configuration by mean and the best by median, with both
-    summaries marked, so a reader sees which windows the mean is made of."""
-    fig = go.Figure()
-    fig.add_vline(x=1.0, line=dict(color=theme.INK, width=1.0, dash="dash"),
-                  annotation_text="SPY = 1.0", annotation_position="top")
-    picks = ((MEAN_PICK, "Best by mean", theme.CATEGORICAL[0]),
-             ((STRIKE, TRIGGER), "Best by median", theme.CATEGORICAL[1]))
-    for i, ((strike, trig), name, colour) in enumerate(picks):
-        cell = _cell(scores, strike, trig).sort_values("score")
-        row = f"{name}:<br>{strike:.2f}x, {trig:.0%} trigger"
-        fig.add_trace(go.Scatter(
-            x=cell["score"], y=[row] * len(cell), mode="markers", name="One window",
-            showlegend=i == 0, text=cell["window"],
-            marker=dict(color=colour, size=13, opacity=0.6, line=dict(color=theme.INK, width=0.6)),
-            hovertemplate="%{text}<br>score %{x:.2f}<extra></extra>"))
-        for stat, symbol in (("Median", "line-ns"), ("Mean", "diamond-open")):
-            value = getattr(cell["score"], stat.lower())()
-            fig.add_trace(go.Scatter(
-                x=[value], y=[row], mode="markers", name=stat, legendgroup=stat,
-                showlegend=i == 0,
-                marker=dict(symbol=symbol, size=30 if stat == "Median" else 17, color=theme.INK,
-                            line=dict(color=theme.INK, width=3)),
-                hovertemplate=f"{stat.lower()} %{{x:.2f}}<extra></extra>"))
-    gridfig._set_title(fig, "Best by Mean against Best by Median",
-                       "Each dot is one of the 20 random windows.")
-    fig.update_layout(xaxis_title="Score (SPY = 1)", height=440, hovermode="closest",
-                      yaxis=dict(range=[-0.6, 1.6]))
-    gridfig.apply_bottom_legend(fig, gap=0.24, margin_b=120)
-    return gridfig._inline_theme(fig)
 
 
 def fig_median_spline(scores):
@@ -228,10 +194,7 @@ def build_figures():
     first, second = theme.CATEGORICAL[1], theme.CATEGORICAL[2]
     label = f"SPY + {STRIKE:.2f}x puts, {TRIGGER:.0%} trigger"
     scores = pd.read_csv(ext.EXT_DIR / "scores_random.csv")
-    figs = {"median_grid": gridfig.fig_grid_heatmap(
-        scores, trial_count=int(scores["config"].nunique()), aggfunc="median",
-        title=f"Median Relative Score over {scores['window'].nunique()} Random Windows, "
-              "by Strike and Trigger")}
+    figs = {}
     # TWO SEPARATE CRISIS FIGURES, because they answer two questions (2026-12-22). The first varies
     # only roll-or-sell at the chosen strike: why monetise. The second varies only the strike at the
     # chosen trigger: why the strike matters. Neither mixes the two.
@@ -251,7 +214,7 @@ def build_figures():
             {k: run for k, (run, _) in spec.items()}, spot.loc[start:end], title=title,
             reentry_iv=sweep.LADDER_REENTRY_IV, colours={k: c for k, (_, c) in spec.items()})
         gridfig._set_title(figs[name], title, sub)
-    figs["mean_or_median"] = fig_mean_or_median(scores)
+    # The grid of medians the surface is fitted to stays in Appendix C: it is the same data.
     figs["median_spline"] = fig_median_spline(scores)
     figs["median_surface"] = gridfig.fig_pooled_contour(
         *ext._median_contour_args(scores), trial_count=int(scores["config"].nunique()),
@@ -392,7 +355,6 @@ def robustness_values():
         raise ValueError(f"the best configuration by mean is now {by_mean}, not {MEAN_PICK}")
     pick = _cell(scores, *MEAN_PICK)["score"]
     v["mean_pick_wins"] = str(int((pick > 1).sum()))
-    v["mean_pick_mean"], v["mean_pick_median"] = f"{pick.mean():.2f}", f"{pick.median():.2f}"
     med, fit = median_strikes(scores)
     xs = np.linspace(med.index.min(), med.index.max(), 601)
     v["spline_peak"] = f"{xs[int(np.argmax(fit.predict(xs)))]:.2f}"

@@ -39,21 +39,17 @@ In the calm market of 2013 to 2015, the order reverses by a small margin, with a
 
 Each configuration receives one score, its final wealth relative to SPY divided by its maximum drawdown relative to SPY. SPY therefore scores 1, and a higher score represents a better balance of return and drawdown ([derivation in Appendix C](../../docs/optimisation/index.html#the-relative-score-measures-performance-against-spy-on-a-common-scale)). I score 13 strikes and seven selling rules over {{n_windows}} random windows between 2006 and 2026.
 
-### The mean rewards a few exceptional windows, and the median does not
-
-The figure below shows all {{n_windows}} scores for two configurations: the best by mean and the best by median. The best by mean, a 0.75× strike with a 20% trigger, beat SPY in only {{mean_pick_wins}} of {{n_windows}} windows. Its mean of {{mean_pick_mean}} is lifted by the March 2020 crash and its aftermath, while its median is {{mean_pick_median}}. The best by median beat SPY in {{n_score_better}} ([Appendix C](../../docs/optimisation/index.html#across-twenty-random-windows-the-robust-optimum-is-085-with-an-8-trigger)).
-
-### The 8% trigger has the best median at every strike from 0.70× to 0.95×
-
-The trigger is the clearer finding. The strike is less exact, as 0.875× and 0.90× score within 0.02 of the {{median_score}} at 0.85×. The figure below shows the median score for every strike and trigger.
+Configurations are ranked by their median score, because a few exceptional windows can dominate a mean. The best configuration by mean, a 0.75× strike with a 20% trigger, beat SPY in only {{mean_pick_wins}} of {{n_windows}} windows, against {{n_score_better}} for the best by median ([comparison in Appendix C](../../docs/optimisation/index.html#across-twenty-random-windows-the-robust-optimum-is-085-with-an-8-trigger)).
 
 ### A spline through the medians peaks close to 0.85×
 
 Below, I fix the trigger at 8% and fit a penalised B-spline to the median score at each strike. It peaks at {{spline_peak}}×, and varies little between 0.80× and 0.90×. The evidence therefore supports a range of strikes more than one exact level. The medians also hide the spread between windows: fitted to every individual score, the same method explains only {{spline_all_r2}} of the variation ([method in Appendix C](../../docs/optimisation/index.html#a-penalised-spline-lets-the-data-choose-its-smoothness)).
 
-### A surface over both choices peaks in the same region
+### A surface over strike and trigger peaks in the same region
 
-The final step fits a surface to the median score across strike and trigger together. It peaks at a {{surface_strike}}× strike with a {{surface_trigger}} trigger, beside the chosen grid point. The dark red band near an 18% trigger is an artefact of the fit: no configuration was tested there, and the medians at 16% and 20% lie well above it.
+The figure below extends the fit to both choices, using the median score of every strike and drawdown trigger tested. It peaks at a {{surface_strike}}× strike with a {{surface_trigger}} trigger, beside the chosen 0.85× and 8%. The 8% trigger is the clearer finding, with the best median at every strike from 0.70× to 0.95×. The grid of scores behind the surface is in [Appendix C](../../docs/optimisation/index.html#across-twenty-random-windows-the-robust-optimum-is-085-with-an-8-trigger).
+
+The dark red band near an 18% trigger is an artefact of the fit: no configuration was tested there, and the medians at 16% and 20% lie well above it.
 
 ## The hedge reduces drawdown in every period, at a cost in rising markets
 
