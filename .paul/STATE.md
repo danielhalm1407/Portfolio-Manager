@@ -21,6 +21,8 @@ rules into the order ledger). Phase 4 — reopened 2026-08-03 for plan 04-05 (ex
 
 ## Current Position
 
+**2026-12-22 put hedge V1 published, V2 handed off:** resume from `.paul/HANDOFF-2026-12-22-put-hedge-v2.md`. First step: fix premium funding in the simulator, then restate V1.
+
 **2026-12-07 dashboard controls follow-up (direct user request):** Right-hand row menus now
 follow the left-hand chart mode. P&L offers Realised / Unrealised / Both presets and a shared
 Stacked / Compare lines presentation, retained in the existing pop-out sync state. Selecting a
