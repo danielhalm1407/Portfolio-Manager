@@ -1,0 +1,49 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python 'C:\\Users\\danie\\OneDrive\\Desktop\\Github_Pages\\Portfolio-Manager\\.codex\\hooks\\scripts/detect-hand-edits.py' pre"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash 'C:\\Users\\danie\\OneDrive\\Desktop\\Github_Pages\\Portfolio-Manager\\.codex\\hooks\\scripts/post-edit-lint.sh' \"$CLAUDE_FILE_PATH\""
+          },
+          {
+            "type": "command",
+            "command": "python 'C:\\Users\\danie\\OneDrive\\Desktop\\Github_Pages\\Portfolio-Manager\\.codex\\hooks\\scripts/detect-hand-edits.py' record"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python 'C:\\Users\\danie\\OneDrive\\Desktop\\Github_Pages\\Portfolio-Manager\\.codex\\hooks\\scripts/detect-hand-edits.py' post"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python 'C:\\Users\\danie\\OneDrive\\Desktop\\Github_Pages\\Portfolio-Manager\\.codex\\hooks\\scripts/detect-hand-edits.py' check"
+          }
+        ]
+      }
+    ]
+  }
+}
