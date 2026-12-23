@@ -1,0 +1,30 @@
+# Reference series for converting stated LEVEL targets into implied returns
+# (portutils.research.targets; PAUL phase 17, user spec 2026-12-14).
+#
+# A ledger outcome whose unit contains `match` (case-insensitive) is converted against `ticker`:
+# the return from the close on the call date to the target, and from the latest close to the
+# target. Yahoo tickers, because these are indices and futures the IBKR price store does not hold.
+# The closes are cached by src/pipelines/fetch_reference_levels.py into
+# data/processed/theme_scores/reference_levels.csv.
+#
+# Yields (plan 17-11, user 2026-12-18): a `kind: yield` reference turns a stated yield into an
+# expected BOND RETURN over the horizon, ~ yield x years - duration x (target - yield then), in %.
+# `duration` is the modified duration of a par bond of that tenor at today's rates (a 10-year
+# Treasury near 4% is about 8.2). ^TNX quotes the US 10-year yield in percent. Growth rates and
+# credit yields stay unconverted: no single series or duration fits them.
+#
+# Read it via portutils.utils.config (OUTCOME_REFERENCES), never by opening it directly.
+
+references:
+  - {match: "KOSPI", ticker: "^KS11", name: "KOSPI"}
+  # Morgan Stanley's oil calls are Brent unless they say WTI.
+  - {match: "WTI", ticker: "CL=F", name: "WTI"}
+  - {match: "$/bbl", ticker: "BZ=F", name: "Brent"}
+  - {match: "S&P 500 level", ticker: "^GSPC", name: "S&P 500"}
+  - {match: "Nasdaq 100 level", ticker: "^NDX", name: "Nasdaq 100"}
+  - {match: "Nikkei", ticker: "^N225", name: "Nikkei 225"}
+  - {match: "gold", ticker: "GC=F", name: "Gold"}
+  # Yield targets -> 10y Treasury return (17-11). Listed last so equity/oil matches win first.
+  - {match: "10-year treasury yield", ticker: "^TNX", name: "US 10y yield", kind: yield, duration: 8.2}
+  - {match: "10-year yield", ticker: "^TNX", name: "US 10y yield", kind: yield, duration: 8.2}
+  - {match: "10y yield", ticker: "^TNX", name: "US 10y yield", kind: yield, duration: 8.2}

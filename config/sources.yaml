@@ -1,0 +1,127 @@
+# Commentary sources for the research half (Phase 9: themes to tilts).
+#
+# WHAT THIS FILE IS
+# -----------------
+# One entry per podcast feed the ingestion pipeline (src/pipelines/ingest_podcasts.py) reads.
+# Each entry says WHERE the feed is, WHICH episodes to take, and HOW to get a transcript.
+# Adding a podcast is a YAML edit here, not a code change.
+#
+# Read it via portutils.utils.config (PODCAST_SOURCES), never by opening it directly.
+#
+# HOW A TRANSCRIPT IS OBTAINED — `transcript:` is an ORDERED list of methods, cheapest first.
+# The pipeline tries each in turn and keeps the first that yields text:
+#   feed_tag   : the feed's own <podcast:transcript> link (Podcasting 2.0 standard). Free,
+#                exact, speaker-labelled where the host provides it. Bloomberg's host (Omny)
+#                publishes one for every Surveillance episode.
+#   show_notes : the transcript is pasted into the episode description after a marker line.
+#                Morgan Stanley does this for Thoughts on the Market. `marker:` names the line.
+#   whisper    : download the MP3, convert it to raw audio with ffmpeg, transcribe locally with
+#                faster-whisper. The fallback: costs ~2 min of CPU per 12 min of audio, and
+#                needs the `transcribe` extra installed (pip install -e .[transcribe]) plus an
+#                ffmpeg binary on PATH.
+#
+# HOW EPISODES ARE SELECTED — `select.mode`:
+#   latest     : the newest `count` episodes, after any title exclusions.
+#   daily_pair : per US-Eastern calendar day, the episode whose title starts with `tv_prefix`
+#                plus the EARLIEST other episode that day (the pre-open radio edition). Taken
+#                for the newest `days` days that have a TV episode. Specials that land on the
+#                same day (Fed reactions, interviews) are therefore skipped, not double-counted.
+#
+# FEED URLS were resolved through Apple's public lookup API
+# (https://itunes.apple.com/lookup?id=<apple id>), which returns each show's RSS address.
+# The Apple id is kept beside each URL so a moved feed can be re-resolved the same way.
+
+podcasts:
+  bloomberg_surveillance:
+    name: "Bloomberg Surveillance"
+    apple_id: 296237493
+    feed_url: "https://www.omnycontent.com/d/playlist/e73c998e-6e60-432f-8610-ae210140c5b1/8e704079-ca57-4eac-9741-ae27003e2b7f/9739700c-72c3-4176-ae55-ae27003e2b96/podcast.rss"
+    select:
+      mode: daily_pair
+      tv_prefix: "Bloomberg Surveillance TV:"
+      days: 3
+      # The same feed carries Bloomberg's weekend personal-finance show; never a candidate for
+      # the "earliest other episode" slot even if it is the only other item that day.
+      exclude_title_prefixes: ["Bloomberg Money"]
+    transcript: [feed_tag, whisper]
+
+  thoughts_on_the_market:
+    name: "Thoughts on the Market (Morgan Stanley)"
+    apple_id: 1466686717
+    feed_url: "https://rss.art19.com/thoughts-on-the-market"
+    select:
+      mode: latest
+      count: 10
+    transcript: [show_notes, whisper]
+    # Morgan Stanley pastes the full transcript into the show notes below this line.
+    marker: "----- Transcript -----"
+
+  gs_the_markets:
+    name: "The Markets (Goldman Sachs)"
+    apple_id: 1683802600
+    feed_url: "https://feeds.megaphone.fm/GLD9322922848"
+    select:
+      mode: latest
+      count: 2
+    # No transcript in the feed or the notes; Goldman's site offers them on request only.
+    transcript: [whisper]
+
+  # ---- Added 2026-12-18 (PAUL plan 17-10, Task 0), user's list. Feeds resolved through Apple's
+  # public search API (itunes.apple.com/search?media=podcast). Transcript methods are cheapest
+  # first, as above; run src/pipelines/check_sources.py after any edit here to see which works.
+
+  gs_exchanges:
+    name: "Exchanges (Goldman Sachs)"
+    apple_id: 948913991
+    feed_url: "https://feeds.megaphone.fm/GLD9218176758"
+    select:
+      mode: latest
+      count: 2
+    # Same Megaphone host as The Markets: no transcript tag expected, so whisper is the fallback.
+    transcript: [feed_tag, whisper]
+
+  hsbc_macro_brief:
+    name: "The Macro Brief (HSBC Global Research)"
+    apple_id: 1690393154
+    feed_url: "https://feeds.acast.com/public/shows/6476e27317ed970011e62580"
+    select:
+      mode: latest
+      count: 2
+    transcript: [feed_tag, whisper]
+
+  hsbc_banyan_tree:
+    name: "Under the Banyan Tree (HSBC Global Research)"
+    apple_id: 1702829388
+    feed_url: "https://feeds.acast.com/public/shows/64db93c01796c400110e0ce3"
+    select:
+      mode: latest
+      count: 2
+    transcript: [feed_tag, whisper]
+
+  barclays_brief:
+    name: "Barclays Brief (Barclays Investment Bank)"
+    apple_id: 1844623855
+    feed_url: "https://feeds.captivate.fm/barclays-brief/"
+    select:
+      mode: latest
+      count: 3
+    transcript: [feed_tag, whisper]
+
+  reuters_morning_bid:
+    name: "Reuters Morning Bid"
+    apple_id: 1854858291
+    feed_url: "https://feeds.megaphone.fm/THRH7907651499"
+    select:
+      mode: latest
+      count: 3
+    transcript: [feed_tag, whisper]
+
+# faster-whisper settings for the `whisper` method.
+#   model        : "small.en" transcribed a 12-minute episode in ~110 s on 4 CPU cores with
+#                  clean output. "base.en" is ~2x faster and noticeably sloppier on names and
+#                  jargon; "medium.en" is better and ~3x slower.
+#   compute_type : int8 quantisation — the main reason faster-whisper is fast on a CPU.
+whisper:
+  model: "small.en"
+  compute_type: "int8"
+  beam_size: 1

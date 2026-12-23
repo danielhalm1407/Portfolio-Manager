@@ -15,20 +15,20 @@ status = "in_progress"
 phases = 5
 
 [phase]
-number = 11
-name = "Long-history data foundation"
-status = "planning"
-plans_completed = 0
+number = 13
+name = "Walk-forward validation harness"
+status = "in_progress"
+plans_completed = 2
 
 [loop]
-position = "PLAN"
-plan = "11-01"
-plan_path = "phases/11-long-history-data/11-01-PLAN.md"
+position = "APPLY"
+plan = "10-09"
+plan_path = "phases/10-deployment-web-app/10-09-PLAN.md"
 
 [satellite]
 groom = true
 
 [stats]
-total_plans = 17
+total_plans = 29
 total_phases = 15
-last_activity = "2026-08-24T00:00:00Z"
+last_activity = "2026-12-06T00:00:00Z"

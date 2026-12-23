@@ -40,7 +40,7 @@ TWS / IB Gateway                                     placeOrder writes to the so
 check_orders()                                       what we sent → verdict → broker view → combined
   │        ── src/portutils/ingestion/ibkr_requests.py
   ▼
-outputs/live/orders_*.csv                            the audit trail
+data/outputs/live/orders_*.csv                            the audit trail
 ```
 
 Two entry points drive that path:
@@ -49,7 +49,7 @@ Two entry points drive that path:
 |---|---|---|
 | shape | one-shot CLI, `try/finally`, disconnects at the end | `# %%` cells, connection stays open |
 | use | the real rebalance, schedulable | understanding or debugging one |
-| safety | `--live` flag; dry run by default | `ARM_LIVE` / `ARM_SMOKE`, both default `False` |
+| safety | `--live` flag; dry run by default; paper-or-approved account check | paper-or-approved account check, in cell 3 and cell 11 |
 | docs | [rebalance_live.md](src/pipelines/rebalance_live.md) | [rebalance_live_debug.md](orders/rebalance_live_debug.md) |
 
 The harness **imports** `live_settings`, `base_currency_marks` and `build_orders` from the pipeline
@@ -143,7 +143,7 @@ Five independent gates, deliberately not one:
 | gate | where | what it stops |
 |---|---|---|
 | `--live` flag | [rebalance_live.py](src/pipelines/rebalance_live.py) | dry run is the default; transmitting is opt-in per invocation |
-| `ARM_LIVE` / `ARM_SMOKE` | [rebalance_live_debug.py](orders/rebalance_live_debug.py) | "Run All" stops at an `assert` instead of trading |
+| paper-or-approved account | `check_account_allowed` in [rebalance_live.py](src/pipelines/rebalance_live.py), used by both files | trading a real account from a file not listed in `real_account_files` (config/settings.yaml); paper accounts are never blocked |
 | `max_order_value` | `build_orders` | a single order larger than the ceiling is **REJECTED, not clipped** — an outsized order means something upstream is wrong |
 | `min_turnover` | `build_orders` | paying the spread to correct noise |
 | pending guard | `pending_symbols` | re-running before the first order fills would see the same gap, propose the same trade, and **double the exposure** |

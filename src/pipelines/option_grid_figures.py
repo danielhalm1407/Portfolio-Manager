@@ -1,0 +1,1194 @@
+"""
+13-02 — FIGURE BUILDERS FOR THE MONEYNESS SWEEP.
+
+THE PATTERN, AND WHY IT IS THIS WAY
+-----------------------------------
+Copied deliberately from ``option_probe_figures.py`` — read its module docstring first. Every
+``fig_*`` function below takes frames and returns a figure with the INLINE theme already applied
+(``_inline_theme``, imported from that module so there is one definition of it). A research
+script imports the same builders and calls ``.show()``; an export path stamps
+``theme.apply_export_theme`` immediately before ``write_html``. One implementation serves the
+interactive window and the published page, so the two cannot drift — which is the whole reason
+``apply_export_theme`` is a post-hoc stamp rather than a ``theme=`` argument threaded through
+every signature.
+
+THE STACKED PANEL IS THE SAME SHAPE AS THE HEDGE-STRUCTURES PROBE'S, ON PURPOSE
+-------------------------------------------------------------------------------
+``fig_moneyness_stack`` below draws the same three panels as
+``research/put_option_hedging/option_hedge_structures_probe.fig_ladder``: equity against the market with
+every fill marked, the long leg's value as a multiple of the premium paid, and implied vol with
+the re-entry gate and the FLAT stretches. That layout answers the four questions a reader asks
+in the order they ask them, and a second layout for the same questions would make two published
+pages incomparable at a glance.
+
+It is a SEPARATE function rather than a shared one because the two differ in what COLOUR means.
+In the probe, one configuration is drawn and colour distinguishes the EVENT CLASS (a roll is
+yellow, a monetisation is red). Here several configurations are drawn at once and colour must
+distinguish the MONEYNESS, so the event class has to move onto the marker SHAPE alone. Trying to
+serve both off one function would mean a colour argument that silently changes the meaning of
+the legend. The SHAPES are shared — see ``EVENT_SYMBOL`` — so a triangle-down means the same
+thing on both pages.
+
+WHAT IS NOT HERE YET
+--------------------
+Task 4's fitted-surface figures (the pooled contour, the 3-D surface) need Task 3's smoothers,
+which do not exist. They land beside these when they do.
+
+EVERY FIGURE IS IN-SAMPLE, and says so in its own title. No figure here may be captioned as a
+validated, selected or recommended parameter set.
+"""
+
+import re
+import textwrap
+
+import numpy as np
+import pandas as pd
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+
+from portutils.strategies import scoring
+from portutils.strategies.scoring import MONETISE, OPEN, ROLL, classify_option_events
+from portutils.viz import theme
+
+from pipelines.option_probe_figures import _inline_theme
+
+# The no-bid/ask caveat, stated on the face of every figure rather than in a report nobody opens.
+# Monetisations fill at the model mark, which flatters the configurations that trade MOST — so a
+# ladder figure in which the busiest line wins is not yet evidence that it would.
+MARK_CAVEAT = "fills at the model mark — no bid/ask, no slippage"
+
+# ============================================================================
+# MARKER SHAPE PER LIFECYCLE CLASS. Shape ONLY — no colour, because in this
+# module colour is spent on the moneyness and a marker's colour therefore has
+# to match the line it sits on.
+#
+# These are the SAME three shapes `option_hedge_structures_probe._EVENT_STYLE`
+# uses, so a triangle-down means "closed" on both published surfaces. They are
+# duplicated rather than imported because that module is a research script with
+# module-level simulator state at import time: importing it from a pipeline
+# would load a parquet and run code as a side effect of drawing a chart.
+# ============================================================================
+EVENT_SYMBOL = {
+    OPEN: "triangle-up",
+    ROLL: "diamond",
+    MONETISE: "triangle-down",
+}
+
+# The target variable's name on every axis, colour bar and hover. Since 13-02.1 it is the RELATIVE
+# score (relative wealth over relative drawdown, SPY = 1.0), not floored Calmar; named once so a
+# figure cannot go on calling it by the old name.
+SCORE_LABEL = "Relative score (1.0 = SPY)"
+
+
+# ============================================================================
+# THE SHARED FILL HOVER (13-02.1, AC-5). ONE implementation of "what happened
+# on the bar this marker sits on", used by fig_moneyness_stack here AND by
+# fig_ladder on the hedge-structures page. The two pages used to describe a
+# fill differently: fig_ladder said how many legs were opened or closed and
+# for what, and the rule's state, drawdown, multiple and IV on that bar, while
+# this module's markers said only "ROLL 0.90x". A reader comparing the two
+# pages then had less information on the page that compared MORE strikes.
+# Lives here rather than in the research script because a research script runs
+# a simulator at import time (see EVENT_SYMBOL's note), so the import has to go
+# research -> pipelines and never the other way.
+# ============================================================================
+
+# The hover lines, in the order a reader asks: what traded, what it cost or returned, how many
+# contracts that was, then the rule's state and the three quantities it decides on.
+EVENT_HOVER = ("equity %{y:.3f}<br>"
+               "opened %{customdata[0]:.0f} leg(s) for %{customdata[2]:.2f}<br>"
+               "closed %{customdata[1]:.0f} leg(s) for %{customdata[3]:.2f}<br>"
+               "contracts bought %{customdata[8]:.2f}<br>"
+               "state %{customdata[4]}<br>"
+               "drawdown %{customdata[5]:.1%}<br>"
+               "multiple %{customdata[6]:.2f}x<br>"
+               "iv %{customdata[7]:.3f}")
+
+
+def _hover_col(frame, name, index, fill):
+    """One per-bar column aligned to ``index``, tolerant of it being absent or entirely null.
+
+    ``iv`` is None under v1 and ``multiple`` is None before any premium has been paid, so a column
+    can be missing or empty. A hovertemplate that references a missing customdata slot renders the
+    literal "%{customdata[7]}", which looks like a broken figure rather than an absent number, so
+    every slot is always present, filled if need be. (Moved here from fig_ladder's ``_col``.)
+    """
+    if frame is None or name not in frame.columns:
+        return np.full(len(index), fill, dtype=object if isinstance(fill, str) else float)
+    col = frame[name].reindex(index)
+    return col.to_numpy() if isinstance(fill, str) else pd.to_numeric(col, errors="coerce").to_numpy()
+
+
+def event_customdata(events, frame, blotter, underlying="SPY"):
+    """The customdata matrix ``EVENT_HOVER`` reads, for one configuration's classified events.
+
+    ``frame`` is anything indexed by timestamp that carries the rule's per-bar ``state`` /
+    ``drawdown`` / ``multiple`` / ``iv`` (the persisted series frame, or the rule history).
+    ``contracts bought`` is summed from the blotter's OPENING option fills on that bar, so under
+    budget sizing the hover says how many puts the money actually bought, and under one-per-unit
+    sizing it says roughly 1.
+    """
+    ts = pd.DatetimeIndex(events["ts"])
+    contracts = np.zeros(len(ts))
+    if blotter is not None and len(blotter):
+        fills = scoring.classify_option_fills(blotter, underlying)
+        if len(fills):
+            # classify_option_fills carries no `qty` (it is 13-01.1's, on the DO NOT CHANGE list),
+            # so the opening flag is joined back onto the blotter by (ts, symbol). A leg symbol
+            # carries its strike and expiry and opens exactly once, so the pair is unique per
+            # opening fill.
+            opening = fills[fills["opening"]][["ts", "symbol"]].assign(
+                ts=lambda d: pd.to_datetime(d["ts"]))
+            blot = blotter.assign(ts=pd.to_datetime(blotter["ts"]))
+            opened = (blot.merge(opening, on=["ts", "symbol"])
+                      .groupby("ts")["qty"].apply(lambda q: q.abs().sum()))
+            contracts = opened.reindex(ts).fillna(0.0).to_numpy()
+    return np.column_stack([
+        events["n_open"].to_numpy(), events["n_close"].to_numpy(),
+        events["opened_premium"].to_numpy(), events["closed_value"].to_numpy(),
+        _hover_col(frame, "state", ts, ""), _hover_col(frame, "drawdown", ts, np.nan),
+        _hover_col(frame, "multiple", ts, np.nan), _hover_col(frame, "iv", ts, np.nan),
+        contracts,
+    ])
+
+
+# ============================================================================
+# TITLES THAT WRAP (13-02.1, AC-7). Plotly never wraps a title: a long one runs
+# straight off the right edge of the figure, which is what the pooled contour
+# did on the published page. Every figure in this module now builds its title
+# through _set_title, which wraps the headline and the sub-line separately and
+# reserves top margin for however many lines that produced, so a long qualifier
+# grows the figure DOWNWARD instead of off the side.
+# ============================================================================
+
+def _set_title(fig, main, sub="", main_width=90, sub_width=135):
+    import textwrap
+    head = textwrap.wrap(main, main_width) or [""]
+    tail = textwrap.wrap(sub, sub_width) if sub else []
+    text = "<br>".join(head) + "".join(f"<br><sub>{line}</sub>" for line in tail)
+    # Pinned to the TOP of the figure (yref container, yanchor top) rather than Plotly's default,
+    # which centres the title block in the top margin, so a tall block spills downward onto the
+    # plot area. Then ~28 px per headline line and ~22 per sub-line, plus a base gap, are reserved
+    # above the plot; first measured at 18 px per sub-line, which let the last line sit on the
+    # pooled contour's top edge.
+    # pad.t keeps the headline's ascenders off the figure's top edge, which y=0.99 alone clipped.
+    fig.update_layout(title=dict(text=text, x=0.01, xanchor="left", yref="container", y=1.0,
+                                 yanchor="top", pad=dict(t=14)),
+                      margin=dict(t=40 + 28 * len(head) + 22 * len(tail)))
+    return fig
+
+
+def apply_bottom_legend(fig, gap=0.16, margin_b=150):
+    """Legend horizontally BELOW the x-axis, colour bar left on the right (decision D5).
+
+    For the contour and fit figures, where the legend's marker keys (design points, the optimum,
+    the knots) collided with the colour bar's title on the right-hand side. ``gap`` is the distance
+    below the plot area as a fraction of its height; ``margin_b`` is the pixel strip reserved for
+    the axis title plus the legend, so the legend has comfortable space below the axis title
+    rather than sitting on it.
+    """
+    fig.update_layout(legend=dict(orientation="h", x=0.0, xanchor="left", y=-gap, yanchor="top"),
+                      margin=dict(b=margin_b))
+    return fig
+
+
+def moneyness_colours(labels, offset=1):
+    """Deterministic label -> colour, stable across every figure in a session.
+
+    ``offset=1`` leaves ``CATEGORICAL[0]`` for the UNDERLYING, which appears on every panel and
+    must keep one colour throughout — a strike that borrowed SPY's blue in one figure and not in
+    the next would make two panels of the same run look like two different runs.
+
+    Never cycles. CATEGORICAL's order is a measured guarantee about adjacent-pair separation
+    (see theme.py), so a ninth series wrapping back to slot 0 would become a twin of the
+    underlying rather than a new colour. Past the end the labels go MUTED grey, which reads as
+    "not individually tracked" instead of lying about identity.
+    """
+    # PUT-STRIKE RAMP FIRST (2026-11-13). When every label names a strike ("0.90x/dd10%",
+    # "best — 0.85x/dd10% (1.12)") and no two name the SAME strike, colour by strike on the
+    # theme's orange-to-yellow ramp: one hue family for every put, darker nearer the money, and
+    # the same strike the same colour in every figure regardless of which others it is drawn with.
+    # When two labels share a strike (a blind-against-armed comparison, two sizings of one put)
+    # the ramp would draw them as twins, so those figures keep the categorical slots below.
+    strikes = [re.search(r"(\d+\.\d+)x", str(label)) for label in labels]
+    if strikes and all(strikes):
+        values = [round(float(m.group(1)), 4) for m in strikes]
+        if len(set(values)) == len(values):
+            return {label: theme.put_strike_colour(v) for label, v in zip(labels, values)}
+
+    styles = moneyness_styles(labels)
+    if styles is not None:
+        return {label: s["colour"] for label, s in styles.items()}
+
+    out = {}
+    for i, label in enumerate(labels):
+        slot = i + offset
+        out[label] = theme.CATEGORICAL[slot] if slot < len(theme.CATEGORICAL) else theme.GRID
+    return out
+
+
+# Opacity of a BLIND-roll line drawn beside an armed configuration of the same strike (user
+# request, 2026-11-13): same colour, so the strike is read at once, and faded, so the blind roll
+# reads as the reference the armed line is compared against.
+BLIND_OPACITY = 0.6
+# Dash patterns for two or more ARMED triggers on the same strike, deepest trigger first. The
+# deepest stays solid because it is the page's long-standing illustration (10%).
+TRIGGER_DASHES = ("solid", "dash", "dot", "dashdot")
+
+
+def moneyness_styles(labels):
+    """label -> ``{"colour", "opacity", "dash"}`` on the put-strike ramp, or None.
+
+    Colour is always the strike's ramp colour. Labels that share a strike are told apart by
+    something other than hue: a blind roll is faded to ``BLIND_OPACITY``, and armed triggers on
+    the same strike take ``TRIGGER_DASHES`` in order of trigger depth. Returns None when a label
+    names no strike, or when two labels share both strike AND trigger (two sizings of one put),
+    because neither opacity nor dash can then say which is which and the caller should fall back
+    to categorical colours.
+    """
+    parsed = []
+    for label in labels:
+        strike = re.search(r"(\d+\.\d+)x", str(label))
+        if strike is None:
+            return None
+        trig = re.search(r"/(blind|dd(\d+)%)", str(label))
+        depth = None if trig is None or trig.group(1) == "blind" else float(trig.group(2))
+        blind = trig is not None and trig.group(1) == "blind"
+        parsed.append((label, round(float(strike.group(1)), 4), blind, depth))
+    keys = [(s, b, d) for _, s, b, d in parsed]
+    if len(set(keys)) != len(keys):
+        return None
+    out = {}
+    for label, strike, blind, depth in parsed:
+        same = [p for p in parsed if p[1] == strike]
+        style = {"colour": theme.put_strike_colour(strike), "opacity": 1.0, "dash": "solid"}
+        if len(same) > 1:
+            if blind:
+                style["opacity"] = BLIND_OPACITY
+            else:
+                depths = sorted({p[3] for p in same if not p[2] and p[3] is not None},
+                                reverse=True)
+                if depth in depths:
+                    style["dash"] = TRIGGER_DASHES[min(depths.index(depth),
+                                                       len(TRIGGER_DASHES) - 1)]
+        out[label] = style
+    return out
+
+
+# Default visibility per event category on the 2026 figures. Categories not listed here start
+# hidden (legend click to show), so a figure opens on the events that frame the window.
+# "AI and markets" added 2026-12-06 (13-04): the window now runs through the AI sell-off, which
+# frames the year's deeper drawdown, so its events open visible like the war's.
+EVENT_DEFAULT_VISIBLE = ("War and diplomacy", "AI and markets", "Data notes")
+# One line style per category, so categories are told apart without a legend lookup.
+EVENT_STYLE = {
+    "War and diplomacy": dict(color=theme.INK, dash="dash"),
+    "Energy infrastructure": dict(color=theme.CATEGORICAL[7], dash="dot"),
+    "Shipping and freight": dict(color=theme.CATEGORICAL[2], dash="dot"),
+    "Fuel prices": dict(color=theme.CATEGORICAL[4], dash="dot"),
+    "Data notes": dict(color=theme.MUTED, dash="dashdot"),
+    # 2026-12-06 (13-04): the autumn events. AI and markets in a light yellow-orange (user request,
+    # 2026-12-06): the first choice, CATEGORICAL[1] orange, is also the 0.90x put's colour on the
+    # strike ramp and read as part of the hedge lines. #ffd166 sits lighter and yellower than every
+    # ramp stop (the brightest, 0.70x, is #f5c22a) and is dashed, where the put lines are solid.
+    # Monetary policy dotted like the other context categories.
+    "AI and markets": dict(color="#ffd166", dash="dash"),
+    "Monetary policy": dict(color=theme.CATEGORICAL[5], dash="dot"),
+}
+
+
+# Events closer than this many days apart have their labels staggered vertically.
+LABEL_GAP_DAYS = 30
+
+
+def add_event_lines(fig, events, visible=EVENT_DEFAULT_VISIBLE):
+    """Labelled vertical lines for dated events, toggleable by category, with detail on hover.
+
+    ``events`` is a frame with ``date``, ``category``, ``label``, ``detail`` and ``source``. Each
+    event is a layout SHAPE spanning every subplot (yref ``paper``), so one line crosses all the
+    stacked panels, plus an invisible-line marker at the top of the first panel that carries the
+    hover text. Shape and marker share a ``legendgroup`` per category, and one legend entry per
+    category toggles every event in it. Events outside the figure's date range are skipped.
+    """
+    if events is None or not len(events):
+        return fig
+    # The x range drawn, and the top of the first panel, read from the traces already on it.
+    xs, top, bottom = [], [], []
+    for tr in fig.data:
+        if tr.x is not None and len(tr.x):
+            xs.extend(pd.to_datetime(pd.Series(tr.x)).dropna())
+        if getattr(tr, "yaxis", None) in (None, "y") and tr.y is not None:
+            vals = pd.to_numeric(pd.Series(tr.y), errors="coerce").dropna()
+            if len(vals):
+                top.append(float(vals.max()))
+                bottom.append(float(vals.min()))
+    if not xs:
+        return fig
+    lo, hi = min(xs), max(xs)
+    y_mark = max(top) if top else 1.0
+    span = (y_mark - min(bottom)) if bottom else 1.0
+    shown = set()
+    # Labels of events close together in time are STAGGERED down from the top of the first
+    # panel, so neighbouring labels (the MoU signed and broken within weeks) do not print over
+    # each other. A gap of more than LABEL_GAP_DAYS resets to the top level.
+    level, prev = 0, None
+    for _, ev in events.sort_values("date").iterrows():
+        when = pd.Timestamp(ev["date"])
+        if when < lo or when > hi:
+            continue
+        level = (level + 1) % 4 if prev is not None and (when - prev).days <= LABEL_GAP_DAYS             else 0
+        prev = when
+        y_at = y_mark - level * 0.07 * span
+        cat = ev["category"]
+        style = EVENT_STYLE.get(cat, dict(color=theme.MUTED, dash="dot"))
+        vis = True if cat in visible else "legendonly"
+        group = f"event: {cat}"
+        fig.add_shape(type="line", xref="x", yref="paper", x0=when, x1=when, y0=0, y1=1,
+                      line=dict(color=style["color"], width=1, dash=style["dash"]),
+                      opacity=0.8, layer="below", legendgroup=group, name=cat,
+                      showlegend=cat not in shown, visible=vis)
+        shown.add(cat)
+        fig.add_trace(go.Scatter(
+            x=[when], y=[y_at], mode="markers+text", text=[ev["label"]],
+            # Label text always white (user request, 2026-12-06): in the category's colour it clashed
+            # with the orange put lines; the line and marker still carry the category colour.
+            textposition="top center", textfont=dict(size=9, color="#ffffff"),
+            marker=dict(color=style["color"], symbol="triangle-down", size=8),
+            name=ev["label"], legendgroup=group, showlegend=False, visible=vis,
+            # Wrapped for the hover box, which does not wrap on its own.
+            customdata=[["<br>".join(textwrap.wrap(str(ev["detail"]), 70)), ev["source"]]],
+            hovertemplate=("<b>%{text}</b>  %{x|%d %b %Y}<br>" + cat + "<br>"
+                           "%{customdata[0]}<extra></extra>")), row=1, col=1)
+    return fig
+
+
+def _rebase(series):
+    """A series divided by its own first finite value, so every line starts at 1.0.
+
+    Rebasing to the WINDOW's first bar (not to the full history's) is the same convention
+    ``scoring.max_drawdown`` uses for its running peak, and for the same reason: a window that
+    opens mid-decline must be read on its own terms, or it is not comparable to any other window.
+    """
+    seg = pd.Series(series).astype(float)
+    first = seg.dropna()
+    if first.empty or first.iloc[0] == 0:
+        return seg
+    return seg / float(first.iloc[0])
+
+
+def _numeric(frame, column):
+    """One column as a numeric Series, or None when absent or entirely null.
+
+    ``multiple`` is None before any premium has been paid and ``iv`` is None under v1 pricing, so
+    a column can exist and be entirely empty. Returning None lets the caller skip the trace
+    rather than draw a flat line at zero, which would read as "the hedge was worthless" instead
+    of "there was no hedge".
+    """
+    if column not in frame.columns:
+        return None
+    col = pd.to_numeric(frame[column], errors="coerce")
+    return col if col.notna().any() else None
+
+
+def fig_moneyness_stack(results, spot, title="", reentry_iv=None, underlying="SPY",
+                        colours=None, show_events=True, events=None, styles=None):
+    """Three stacked panels, several moneyness levels at once, one shared x-axis.
+
+    Parameters
+    ----------
+    results : dict
+        label -> ``{"series": frame, "blotter": frame}`` (anything ``run_config`` returns works
+        directly). ``series`` is ``build_series_frame``'s shape, so it already carries ``equity``
+        AND the rule's per-bar ``state`` / ``multiple`` / ``iv`` — one frame feeds all three
+        panels and nothing is re-derived from the simulator.
+    reentry_iv : float or None
+        Drawn as a dotted level on the vol panel ONLY when a configuration armed one. A threshold
+        drawn on a run that never tested it invites the reader to explain the path with a rule
+        that was not running.
+    show_events : bool
+        Marker overlay. Left on for monetising configurations and worth turning off for a
+        blind-roll panel crowded with rolls and nothing else.
+
+    THE THREE PANELS, in the order the question is actually asked:
+
+    1. **equity and the market** — what each strike earned, against the thing it hedges, with
+       every fill marked. Colour is the MONEYNESS; shape is the lifecycle class.
+    2. **long-leg value as a multiple of premium paid** — the panel the moneyness question turns
+       on. A blind roll's curve decaying back under 1.0 before every expiry IS finding 7 drawn
+       rather than asserted: the hedge was worth more than it cost at some point and the rule
+       held it to zero anyway. Colour matches panel 1, so a line is the same strike in both.
+    3. **implied vol and the re-entry gate** — one real-IV path (it is the same series for every
+       configuration; drawing it per strike would be four identical lines), plus a FLAT band per
+       configuration showing when THAT strike sat unhedged.
+
+    The x-axis is shared, so lining a monetisation up with the multiple it fired at and the vol
+    that let it back in is a physical act rather than an act of memory.
+    """
+    labels = list(results)
+    # Held under its own name: the loop below rebinds `events` to each run's lifecycle events.
+    event_lines = events
+    # Opacity and dash per label (2026-11-13): a blind roll beside an armed line on the same
+    # strike shares its colour and is faded; two armed triggers on one strike differ by dash.
+    # A caller with plain-English labels ("Rolled at expiry") passes the ``styles`` itself, since
+    # the strike and trigger cannot be read from those names (2026-12-22).
+    if styles is not None:
+        colours = {lab: styles[lab]["colour"] for lab in labels}
+    else:
+        styles = moneyness_styles(labels) if colours is None else None
+    colours = moneyness_colours(labels) if colours is None else colours
+    opacity = {lab: (styles[lab]["opacity"] if styles else 1.0) for lab in labels}
+    dash = {lab: (styles[lab]["dash"] if styles else "solid") for lab in labels}
+
+    fig = make_subplots(rows=3, cols=1, shared_xaxes=True,
+                        row_heights=[0.52, 0.24, 0.24], vertical_spacing=0.05,
+                        subplot_titles=("Equity and the market",
+                                        "Long-leg value as a multiple of premium paid",
+                                        "Implied vol and reentry gate"))
+
+    # ------------------------------------------------------------------------
+    # PANEL 1 — THE UNDERLYING FIRST. "Did this beat holding the index" is the question a reader
+    # asks before any comparison between strikes, so the benchmark is drawn before the strategies
+    # and keeps CATEGORICAL[0] on every figure in the set.
+    # ------------------------------------------------------------------------
+    spot = pd.Series(spot).astype(float)
+    fig.add_trace(go.Scatter(
+        x=spot.index, y=_rebase(spot).to_numpy(), name=f"{underlying} only",
+        line=dict(color=theme.CATEGORICAL[0], width=2.2),
+        hovertemplate="%{x|%Y-%m-%d}<br>" + underlying + " %{y:.3f}<extra></extra>"), row=1, col=1)
+
+    # ------------------------------------------------------------------------
+    # THE IV PATH IS SHARED, so it is resolved ONCE here rather than inside the loop. It is the
+    # same series for every configuration in a given window — the rule prices off the market, not
+    # off its own strike — so drawing it per configuration would be four identical lines implying
+    # four different ones.
+    #
+    # Hoisted ABOVE the loop for a second reason as well: the FLAT bands below need the panel's
+    # vertical range to stack themselves against, and the trace itself must be added AFTER every
+    # configuration so it lands at the BOTTOM of the legend. Plotly orders legend entries by the
+    # order traces were added, and adding this one from inside the loop put "real IV" between the
+    # first and second moneyness levels — reading as though it were one of them.
+    # ------------------------------------------------------------------------
+    iv_ref = None
+    for res in results.values():
+        iv_ref = _numeric(res["series"], "iv")
+        if iv_ref is not None:
+            break
+    iv_lo = float(np.nanmin(iv_ref)) if iv_ref is not None else 0.0
+    iv_hi = float(np.nanmax(iv_ref)) if iv_ref is not None else 1.0
+
+    # The FLAT bands are stacked at descending heights near the top of the vol panel, one per
+    # configuration. Computed as a fraction of the panel's own range rather than at fixed levels,
+    # because real IV spans 0.07 to 0.80 over the full history and 0.15 to 0.80 over the GFC.
+    flat_slot = 0
+
+    for label in labels:
+        res = results[label]
+        series = res["series"]
+        colour = colours[label]
+        equity = _rebase(series["equity"])
+
+        fig.add_trace(go.Scatter(
+            x=equity.index, y=equity.to_numpy(), name=label, legendgroup=label,
+            line=dict(color=colour, width=1.6, dash=dash[label]), opacity=opacity[label],
+            hovertemplate="%{x|%Y-%m-%d}<br>" + label + " %{y:.3f}<extra></extra>"), row=1, col=1)
+
+        # --------------------------------------------------------------------
+        # THE MARKERS. Classified through scoring.classify_option_events — the SHARED definition,
+        # so this figure, the hedge-structures probe and 13-01's tables cannot disagree about
+        # what a roll is. Markers sit ON the equity line: the question is "what did equity do at
+        # the moment this traded", and an event rug underneath would force the eye to travel.
+        # --------------------------------------------------------------------
+        events = classify_option_events(res.get("blotter"), underlying) if show_events \
+            else pd.DataFrame()
+        # The blotter may reach back before this window (slice_result keeps earlier fills so the
+        # classifier sees the position a fill is closing). Only events inside the drawn window
+        # are marked.
+        if len(events):
+            ev_ts = pd.to_datetime(events["ts"])
+            events = events[(ev_ts >= series.index.min()) & (ev_ts <= series.index.max())]
+        for kind, symbol in EVENT_SYMBOL.items():
+            rows = events[events["event"] == kind] if len(events) else events
+            if not len(rows):
+                continue
+            ts = pd.DatetimeIndex(rows["ts"])
+            fig.add_trace(go.Scatter(
+                x=ts, y=equity.reindex(ts).to_numpy(), mode="markers",
+                # showlegend=False: with four strikes x three classes the legend would carry
+                # twelve entries saying almost nothing. The three SHAPE keys are added once at
+                # the end instead, in neutral ink.
+                name=f"{label} {kind}", legendgroup=label, showlegend=False,
+                opacity=opacity[label],
+                marker=dict(color=colour, symbol=symbol, size=9,
+                            line=dict(color=theme.INK, width=0.6)),
+                # The SHARED fill hover (see EVENT_HOVER): legs and cost, contracts bought, and
+                # the rule's state / drawdown / multiple / iv on that bar — the same read-out
+                # fig_ladder gives on the hedge-structures page.
+                customdata=event_customdata(rows, series, res.get("blotter"), underlying),
+                hovertemplate=("<b>" + kind + "</b> " + label + "  %{x|%Y-%m-%d}<br>"
+                               + EVENT_HOVER + "<extra></extra>")), row=1, col=1)
+
+        # --------------------------------------------------------------------
+        # PANEL 2 — the rule's OWN `multiple` (long value / premium paid), never recomputed here.
+        # Recomputing would let the figure and the trigger disagree about the one number the
+        # trigger fires on, and a figure that disagrees with the thing it depicts is worse than
+        # no figure. It is None while FLAT, which plots as a GAP — the breaks ARE the unhedged
+        # stretches, and they line up with the bands in the panel below.
+        # --------------------------------------------------------------------
+        mult = _numeric(series, "multiple")
+        if mult is not None:
+            fig.add_trace(go.Scatter(
+                x=mult.index, y=mult.to_numpy(), name=label, legendgroup=label, showlegend=False,
+                line=dict(color=colour, width=1.4, dash=dash[label]), connectgaps=False,
+                opacity=opacity[label],
+                hovertemplate="%{x|%Y-%m-%d}<br>" + label
+                              + " %{y:.2f}x premium<extra></extra>"), row=2, col=1)
+            # The monetise bars marked ON this curve as well as on equity: "how far above its
+            # cost was the hedge when the policy took the money" is a point on THIS line.
+            mon = events[events["event"] == MONETISE] if len(events) else events
+            if len(mon):
+                mts = pd.DatetimeIndex(mon["ts"])
+                fig.add_trace(go.Scatter(
+                    x=mts, y=mult.reindex(mts).to_numpy(), mode="markers",
+                    name=f"{label} monetised", legendgroup=label, showlegend=False,
+                    marker=dict(color=colour, symbol=EVENT_SYMBOL[MONETISE], size=9,
+                                line=dict(color=theme.INK, width=0.6)),
+                    hovertemplate="monetised " + label
+                                  + " %{x|%Y-%m-%d}<br>%{y:.2f}x premium<extra></extra>"),
+                    row=2, col=1)
+
+        # --------------------------------------------------------------------
+        # PANEL 3 — the FLAT stretches for THIS configuration, as a filled band. A REGION rather
+        # than two markers, because the eye reads a shaded span as a duration, which is what a
+        # wait is. One masked trace with NaN gaps rather than N shapes: a 5,201-bar run would
+        # otherwise add an unbounded number of layout objects.
+        #
+        # The IV line itself is NOT drawn here — it is shared, and it is added after the loop so
+        # it sorts to the bottom of the legend. See the hoist above.
+        # --------------------------------------------------------------------
+        if iv_ref is not None and "state" in series.columns:
+            flat = (series["state"] == "FLAT").to_numpy()
+            if flat.any():
+                # Stacked downward from the top edge so several configurations' bands are
+                # readable at once instead of overprinting into one opaque line.
+                level = iv_hi - flat_slot * 0.055 * max(iv_hi - iv_lo, 1e-6)
+                fig.add_trace(go.Scatter(
+                    x=series.index, y=np.where(flat, level, np.nan),
+                    name=f"{label} FLAT", legendgroup=label, showlegend=False,
+                    mode="lines", line=dict(color=colour, width=5),
+                    opacity=0.45 * opacity[label],
+                    connectgaps=False,
+                    hovertemplate="%{x|%Y-%m-%d}<br>" + label
+                                  + " unhedged<extra></extra>"), row=3, col=1)
+                flat_slot += 1
+
+    # ------------------------------------------------------------------------
+    # THE SHARED IV PATH, added last so it sorts to the BOTTOM of the legend, under every
+    # moneyness entry rather than between two of them.
+    #
+    # DRAWN IN INK, NOT IN A CATEGORICAL SLOT. It used to take CATEGORICAL[0] — the same blue
+    # the UNDERLYING keeps on every figure — so the legend showed two different quantities in one
+    # colour. It cannot simply take another slot either: `moneyness_colours` hands out slots 1
+    # upwards, so any slot this took would collide with a long enough ladder. Ink says "ambient
+    # context, not one of the series", which is exactly what the market's vol is here — and it
+    # is unambiguous inside panel 3, where the only other marks are the per-configuration FLAT
+    # bands in their own moneyness colours.
+    # ------------------------------------------------------------------------
+    if iv_ref is not None:
+        fig.add_trace(go.Scatter(
+            x=iv_ref.index, y=iv_ref.to_numpy(), name="Real IV", legendgroup="iv",
+            line=dict(color=theme.INK, width=1.3),
+            hovertemplate="%{x|%Y-%m-%d}<br>iv %{y:.3f}<extra></extra>"), row=3, col=1)
+
+    # BREAK-EVEN on panel 2. Drawn on every figure because it is a property of the ratio, not of
+    # any configuration's parameters: above it the legs are worth more than they cost.
+    fig.add_hline(y=1.0, row=2, col=1, line=dict(color=theme.INK, width=1.0, dash="dash"),
+                  annotation_text="Break-even (1.0x)", annotation_position="top left")
+    if reentry_iv is not None:
+        fig.add_hline(y=float(reentry_iv), row=3, col=1,
+                      line=dict(color=theme.CATEGORICAL[4], width=1.2, dash="dot"),
+                      annotation_text=f"Reentry IV {float(reentry_iv):.3f}",
+                      annotation_position="top left")
+
+    # The three SHAPE keys, once, in neutral ink — the legend entry the per-configuration markers
+    # deliberately do not carry. Zero-length traces so they add a key and no data.
+    if show_events:
+        for kind, symbol in EVENT_SYMBOL.items():
+            fig.add_trace(go.Scatter(
+                x=[None], y=[None], mode="markers", name=kind, legendgroup="events",
+                marker=dict(color=theme.INK, symbol=symbol, size=9),
+                hoverinfo="skip"), row=1, col=1)
+
+    # Dated events (the 2026 window), drawn last so their markers sit above every line.
+    add_event_lines(fig, event_lines)
+
+    _set_title(fig, title, f"IN-SAMPLE. Rebased to the window's first bar. Colour = moneyness, "
+                           f"shape = lifecycle. {MARK_CAVEAT}.")
+    fig.update_layout(
+        hovermode="closest",
+        # Plotly sizes the FIGURE, not the panels — left unset this 3-row figure renders with
+        # each panel squeezed into a third of 450px. theme.STACKED_FIGURE_HEIGHT is the shared
+        # table every stacked figure in the repo reads this from.
+        height=theme.STACKED_FIGURE_HEIGHT[3])
+    # THE LEGEND GOES DOWN THE SIDE, not across the top. This figure originally copied
+    # `fig_ladder`'s horizontal top legend, which is right for ITS seven entries and wrong here:
+    # one entry per moneyness level plus the underlying, the real-IV path and the three lifecycle
+    # shape keys is ten or more, so the legend wrapped onto a second row and rendered straight
+    # through the title and its sub-line. A vertical legend grows DOWNWARD into margin reserved
+    # for it, so the entry count cannot collide with the title however far the ladder is widened.
+    theme.apply_side_legend(fig)
+    fig.update_yaxes(title_text="Rebased to window start (1.0)", row=1, col=1)
+    fig.update_yaxes(title_text="Multiple of premium paid", row=2, col=1)
+    fig.update_yaxes(title_text="Implied vol", row=3, col=1)
+    # Subplot titles are annotations, so they inherit neither the axis font nor apply_export_theme's
+    # stamp — a label left on Plotly's default near-black vanishes into the dark export surface.
+    for ann in fig.layout.annotations:
+        ann.font.size = 11
+        ann.font.color = theme.INK
+    return _inline_theme(fig)
+
+
+def fig_score_grid(scores, value_col="score", row="config", col="window", title="",
+                   trial_count=None, normalise="column", colourbar_title=None,
+                   text_format="{:.2f}", midpoint=None, higher_is_better=True, note=None,
+                   aggfunc="mean"):
+    """The coloured score grid — one cell per (row, col) pair, text the raw value.
+
+    ==========================================================================
+    COLOUR IS NORMALISED WITHIN EACH COLUMN BY DEFAULT, AND THAT IS THE POINT.
+    A single colour scale across the whole grid compares a GFC cell with a calm
+    2017 cell, and those are not comparable: every configuration scores around
+    -0.8 through the GFC and around +5 through 2017, so a shared scale paints
+    the entire crisis column one shade of red and the entire calm column one
+    shade of blue. The grid then shows which REGIME was benign — which nobody
+    needs a grid to learn — and hides the only thing it was drawn for, which is
+    which configuration did better WITHIN a regime.
+    Normalising per column puts each window on its own 0-1 scale, so colour
+    answers "best to worst inside this window" and the printed number carries
+    the magnitude. ``normalise=None`` restores one shared scale for the cases
+    where cross-column magnitude IS the question (the SPY-relative grid, where
+    1.0 means the same thing in every column).
+    ==========================================================================
+
+    Floor-bound cells are MARKED WITH AN ASTERISK, never with a different colour scale. Changing
+    the scale would make a floored cell look like a score — the one thing the flag exists to
+    prevent — whereas an asterisk beside the number says "this denominator was set by the floor,
+    not by the strategy" without altering the reader's sense of magnitude.
+
+    ``higher_is_better=False`` (13-02.1) flips the colour scale for a quantity where SMALLER is
+    better — the max-drawdown grid — so blue means "better" on every grid on the page and a reader
+    never has to re-learn the colours between two adjacent figures. ``note`` replaces the
+    sub-line's metric description, since the asterisk note only means anything on a ratio with a
+    floored denominator.
+    """
+    # ``aggfunc`` (2026-11-14): "median" gives the grid a reader can trust when one window is an
+    # outlier, as the March 2020 aftermath is over the random windows.
+    pivot = scores.pivot_table(index=row, columns=col, values=value_col, aggfunc=aggfunc,
+                               sort=False)
+    floored = scores.pivot_table(index=row, columns=col, values="floor_bound", aggfunc="max",
+                                 sort=False) if "floor_bound" in scores.columns else None
+    # A NUMERIC parameter axis is put in numeric order (2026-11-14). sort=False keeps window
+    # columns in their narrative order, but it also kept strikes in the order rows were appended,
+    # so the 0.700-0.775 strikes added by 13-02.2 printed to the right of 1.000.
+    if pd.api.types.is_numeric_dtype(pivot.columns):
+        pivot = pivot.sort_index(axis=1)
+        floored = floored.reindex(columns=pivot.columns) if floored is not None else None
+    if pd.api.types.is_numeric_dtype(pivot.index):
+        pivot = pivot.sort_index()
+        floored = floored.reindex(index=pivot.index) if floored is not None else None
+
+    raw = pivot.to_numpy(dtype=float)
+    if normalise == "column":
+        # Per-column min-max onto 0-1. A column whose values are all equal would divide by zero;
+        # it becomes 0.5 (uniform mid-tone), which is the honest rendering of "nothing to choose
+        # between these".
+        lo = np.nanmin(raw, axis=0)
+        hi = np.nanmax(raw, axis=0)
+        span = np.where(np.isclose(hi, lo), np.nan, hi - lo)
+        z = np.where(np.isnan(span), 0.5, (raw - lo) / span)
+        # Lower-is-better quantities are flipped onto the same 0-1 scale, so 1.0 (blue) is the
+        # best cell in its column whichever direction the raw number runs.
+        if not higher_is_better:
+            z = 1.0 - z
+        colourscale, zmid = "RdBu", None
+        # Kept short: the longer "rank within column (0-1)" ran off the figure's right edge.
+        bar_title = colourbar_title or "Rank in<br>window"
+    else:
+        z = raw
+        # RdBu runs red (low) to blue (high); reversed when lower is better, for the reason above.
+        colourscale = "RdBu" if higher_is_better else "RdBu_r"
+        # Zero is the only meaningful anchor a Calmar has; 1.0 is the anchor for a ratio against
+        # the index. Passed explicitly rather than guessed from the column name.
+        zmid = 0.0 if midpoint is None else midpoint
+        bar_title = colourbar_title or value_col
+
+    # Cell text: the RAW value in every case, with an asterisk where the floor bound. Built as
+    # strings rather than left to `texttemplate`, because the asterisk is conditional per cell and
+    # because under column normalisation `z` is no longer the number a reader wants to see.
+    text = []
+    for i, r in enumerate(pivot.index):
+        line = []
+        for j, cc in enumerate(pivot.columns):
+            v = raw[i, j]
+            if not np.isfinite(v):
+                line.append("")
+                continue
+            star = "*" if (floored is not None and bool(floored.loc[r, cc])) else ""
+            line.append(text_format.format(v) + star)
+        text.append(line)
+
+    fig = go.Figure(go.Heatmap(
+        z=z, x=[str(c) for c in pivot.columns], y=[str(r) for r in pivot.index],
+        text=text, texttemplate="%{text}",
+        # `customdata` carries the RAW value so the hover never shows the normalised one — a
+        # tooltip reading "0.73" for a cell printed "-0.86" would look like a bug.
+        customdata=raw,
+        colorscale=colourscale, zmid=zmid, colorbar=dict(title=bar_title),
+        hovertemplate=(f"{row}: %{{y}}<br>{col}: %{{x}}<br>"
+                       f"{value_col}: %{{customdata:.3f}}<extra></extra>")))
+
+    trials = f" — {trial_count} trials" if trial_count is not None else ""
+    scale = ("colour normalised WITHIN each column, so it ranks inside a window and not across "
+             "windows; the printed number is the raw value"
+             if normalise == "column" else "one shared colour scale across the whole grid")
+    direction = "" if higher_is_better else " Lower is better here, so the colours are flipped."
+    floor_note = (f" Floor {scoring.DRAWDOWN_FLOOR:.0%}; * = drawdown set by the floor."
+                  if note is None else f" {note}")
+    _set_title(fig, title, f"IN-SAMPLE{trials}. {scale}.{direction}{floor_note} {MARK_CAVEAT}.")
+    fig.update_layout(height=fig.layout.margin.t + 80 + 42 * max(len(pivot.index), 3))
+    return _inline_theme(fig)
+
+
+# ============================================================================
+# TASK 4 — THE SURFACE FIGURES.
+#
+# All four read the SAME two axes in the same orientation: moneyness across,
+# monetisation drawdown down. The raw heatmap and the fitted contour therefore
+# sit on identical axes, which is the whole point of drawing both — the
+# smoothing has to be legible as a CONTINUATION of the design points rather
+# than as a separate object that happens to be nearby.
+# ============================================================================
+
+# The two swept parameters, named once. Every figure below and the sweep script read these, so a
+# renamed column breaks in one place rather than four.
+X_PARAM = "floor"
+Y_PARAM = "monetise_drawdown"
+X_LABEL = "Moneyness (strike / spot)"
+Y_LABEL = "Monetisation drawdown"
+
+
+def _mesh(fit, xs, ys):
+    """Predicted surface on a rectangular mesh, shaped ``(len(ys), len(xs))`` for a heatmap.
+
+    Plotly's ``z`` is row-major with rows on the Y axis, so the transpose matters and is done
+    once here rather than at four call sites where three of them would eventually be wrong.
+    """
+    gx, gy = np.meshgrid(xs, ys, indexing="xy")
+    z = np.asarray(fit.predict(gx.ravel(), gy.ravel()), dtype=float)
+    return z.reshape(gx.shape)
+
+
+def fig_grid_heatmap(scores, title="", trial_count=None, aggfunc="mean"):
+    """THE RAW DESIGN POINTS — moneyness across, monetisation drawdown down, colour the score
+    pooled over every window. No smoothing anywhere: this is what was actually simulated.
+
+    POOLING ACROSS WINDOWS AVERAGES REGIMES WHOSE LEVELS DIFFER BY A FACTOR OF SIX (around -0.8
+    through the GFC against around +5 through 2017), so this figure is dominated by the calm
+    windows and should be read as "the pooled design", not as a verdict. The per-window panel
+    below is where a moving optimum becomes visible, and it is the more informative figure of
+    the two. Both are kept because AC-6 asks for the unsmoothed design points as their own
+    object.
+    """
+    return fig_score_grid(scores, value_col="score", row=Y_PARAM, col=X_PARAM,
+                          title=title or f"Raw grid — {SCORE_LABEL}, pooled over all windows",
+                          trial_count=trial_count, normalise=None,
+                          colourbar_title=f"{aggfunc.capitalize()}<br>relative score",
+                          text_format="{:.2f}", aggfunc=aggfunc)
+
+
+def fig_window_surfaces(fits, optima, bounds, title="", trial_count=None, n_mesh=60):
+    """ONE PANEL PER INDICATIVE WINDOW, each with its own fitted surface and its own optimum.
+
+    THE MOST INFORMATIVE OUTPUT OF THE PLAN, and the reason pooling alone would be a mistake:
+    four windows are four REGIMES, not four replicates of one quantity. The spread between the
+    panels is SIGNAL. If the optimum sits in roughly the same place in each, a single parameter
+    choice is defensible; if it moves, a single pooled optimum is the wrong object and 13-03
+    should be validating a regime-conditional rule instead. Either way it is a finding, and it
+    is only visible side by side.
+
+    Each panel carries its OWN colour scale, for the same reason ``fig_score_grid`` normalises
+    per column: a shared scale across a crisis panel and a calm panel shows which regime was
+    benign and hides where each one's optimum is.
+    """
+    names = list(fits)
+    cols = min(3, max(1, len(names)))
+    rows = int(np.ceil(len(names) / cols))
+    fig = make_subplots(rows=rows, cols=cols, subplot_titles=names,
+                        horizontal_spacing=0.07, vertical_spacing=0.12)
+
+    (lox, hix), (loy, hiy) = bounds
+    xs = np.linspace(lox, hix, n_mesh)
+    ys = np.linspace(loy, hiy, n_mesh)
+
+    for i, name in enumerate(names):
+        r, c = divmod(i, cols)
+        fig.add_trace(go.Heatmap(
+            z=_mesh(fits[name], xs, ys), x=xs, y=ys, colorscale="RdBu",
+            # One colour bar per panel would take half the figure; the scales differ per panel
+            # anyway, so a single shared bar would be a lie. Dropped entirely and the optimum
+            # marker plus the panel title carry the reading instead.
+            showscale=False,
+            hovertemplate=(f"{X_LABEL}: %{{x:.3f}}<br>{Y_LABEL}: %{{y:.3f}}"
+                           "<br>fitted: %{z:.3f}<extra></extra>")), row=r + 1, col=c + 1)
+        opt = optima[name]
+        fig.add_trace(go.Scatter(
+            x=[opt.point[0]], y=[opt.point[1]], mode="markers",
+            marker=dict(color=theme.INK, symbol="x", size=11, line=dict(width=1)),
+            showlegend=False,
+            hovertemplate=(f"<b>{name} optimum</b><br>{X_LABEL} %{{x:.3f}}"
+                           f"<br>{Y_LABEL} %{{y:.3f}}<br>fitted {opt.value:.3f}"
+                           f"<br>curvature {opt.curvature:.1f}<extra></extra>")),
+            row=r + 1, col=c + 1)
+
+    trials = f" — {trial_count} trials" if trial_count is not None else ""
+    _set_title(fig, title or "Fitted surface per indicative window — x marks each optimum",
+               f"IN-SAMPLE{trials}. Each panel has its OWN colour scale: a shared one would show "
+               f"which regime was benign and hide where each optimum is. {MARK_CAVEAT}.")
+    fig.update_layout(height=300 * rows + 160)
+    fig.update_xaxes(title_text=X_LABEL)
+    fig.update_yaxes(title_text=Y_LABEL)
+    for ann in fig.layout.annotations:
+        ann.font.size = 11
+        ann.font.color = theme.INK
+    return _inline_theme(fig)
+
+
+def fig_pooled_contour(fit, scores, opt, bounds, title="", trial_count=None, n_mesh=80,
+                       subtitle="", colourbar_title="Fitted"):
+    """THE POOLED SURFACE AS A FILLED CONTOUR, WITH THE DESIGN POINTS DRAWN ON TOP.
+
+    Same axes and same orientation as ``fig_grid_heatmap``, deliberately, so the two can be read
+    one after the other. The design points are overlaid as open markers rather than left to the
+    reader's memory of the previous figure: a contour that bulges where there is no design point
+    underneath it is the smoother inventing structure, and that is visible here and nowhere else.
+    """
+    (lox, hix), (loy, hiy) = bounds
+    xs = np.linspace(lox, hix, n_mesh)
+    ys = np.linspace(loy, hiy, n_mesh)
+
+    fig = go.Figure(go.Contour(
+        z=_mesh(fit, xs, ys), x=xs, y=ys, colorscale="RdBu",
+        contours=dict(showlabels=True, labelfont=dict(size=10, color=theme.INK)),
+        # Short colour-bar title: the long one wrapped into the legend on the right (D5). The
+        # quantity is spelled out in the figure title instead.
+        colorbar=dict(title=colourbar_title),
+        hovertemplate=(f"{X_LABEL}: %{{x:.3f}}<br>{Y_LABEL}: %{{y:.3f}}"
+                       "<br>fitted: %{z:.3f}<extra></extra>")))
+
+    pooled = scores.groupby([X_PARAM, Y_PARAM])["score"].mean().reset_index()
+    fig.add_trace(go.Scatter(
+        x=pooled[X_PARAM], y=pooled[Y_PARAM], mode="markers", name="Design points",
+        marker=dict(color=theme.INK, symbol="circle-open", size=7, line=dict(width=1.2)),
+        customdata=pooled["score"],
+        hovertemplate=(f"{X_LABEL}: %{{x:.3f}}<br>{Y_LABEL}: %{{y:.3f}}"
+                       "<br>SIMULATED: %{customdata:.3f}<extra></extra>")))
+    fig.add_trace(go.Scatter(
+        x=[opt.point[0]], y=[opt.point[1]], mode="markers", name="In-sample optimum",
+        marker=dict(color=theme.CATEGORICAL[1], symbol="x", size=13, line=dict(width=1)),
+        hovertemplate=(f"<b>in-sample optimum</b><br>{X_LABEL} %{{x:.3f}}"
+                       f"<br>{Y_LABEL} %{{y:.3f}}<extra></extra>")))
+
+    trials = f" — {trial_count} trials" if trial_count is not None else ""
+    _set_title(fig, title or "Pooled fitted surface, on the same axes as the raw grid",
+               f"{subtitle + ' ' if subtitle else ''}IN-SAMPLE{trials}. Open circles are the "
+               f"SIMULATED design points; the contour between them is fitted. A bulge with no "
+               f"point under it is the smoother inventing structure. {MARK_CAVEAT}.")
+    fig.update_layout(xaxis_title=X_LABEL, yaxis_title=Y_LABEL, height=720)
+    # Marker keys BELOW the x-axis, colour bar alone on the right (D5): the two used to share
+    # the right-hand strip and their text overprinted.
+    apply_bottom_legend(fig)
+    return _inline_theme(fig)
+
+
+def fig_pooled_surface_3d(fit, opt, snap, bounds, title="", trial_count=None, n_mesh=60):
+    """THE POOLED SURFACE IN THREE DIMENSIONS, with the continuous optimum and the NEAREST
+    TRADEABLE STRIKE both marked.
+
+    The pair of markers is the point of the figure. A surface's optimum is a real number — "0.914
+    of spot" — and no exchange lists that strike. If the two markers sit at visibly different
+    heights, the surface is too sharp for its own optimum to mean anything deployable, and that
+    is the finding rather than a rounding footnote. If they are indistinguishable, the
+    recommendation survives being rounded, which is the strongest form this result can take.
+    """
+    (lox, hix), (loy, hiy) = bounds
+    xs = np.linspace(lox, hix, n_mesh)
+    ys = np.linspace(loy, hiy, n_mesh)
+    z = _mesh(fit, xs, ys)
+
+    fig = go.Figure(go.Surface(
+        z=z, x=xs, y=ys, colorscale="RdBu", opacity=0.92,
+        colorbar=dict(title="Fitted"),
+        hovertemplate=(f"{X_LABEL}: %{{x:.3f}}<br>{Y_LABEL}: %{{y:.3f}}"
+                       "<br>fitted: %{z:.3f}<extra></extra>")))
+
+    snapped_value = opt.value - (snap.cost if np.isfinite(snap.cost) else 0.0)
+    fig.add_trace(go.Scatter3d(
+        x=[opt.point[0], snap.moneyness], y=[opt.point[1], opt.point[1]],
+        z=[opt.value, snapped_value], mode="markers+text",
+        text=[f"continuous {opt.point[0]:.4f}", f"strike {snap.strike:.0f} ({snap.moneyness:.3f})"],
+        textposition="top center", textfont=dict(color=theme.INK, size=10),
+        marker=dict(color=[theme.CATEGORICAL[1], theme.CATEGORICAL[3]], size=6,
+                    symbol=["x", "diamond"]),
+        name="Optimum vs nearest tradeable strike",
+        hovertemplate="%{text}<br>fitted %{z:.4f}<extra></extra>"))
+
+    trials = f" — {trial_count} trials" if trial_count is not None else ""
+    cost = f"{snap.cost:.4f}" if np.isfinite(snap.cost) else "n/a"
+    _set_title(fig, title or "Pooled fitted surface — continuous optimum and nearest strike",
+               f"IN-SAMPLE{trials}. Snapping cost {cost} in score units. Curvature at the "
+               f"optimum {opt.curvature:.1f}. Drag to rotate. Needs WebGL: open in Chrome or Edge "
+               f"if this panel is blank. {MARK_CAVEAT}.")
+    fig.update_layout(
+        scene=dict(xaxis_title=X_LABEL, yaxis_title=Y_LABEL, zaxis_title="Fitted"),
+        height=760)
+    return _inline_theme(fig)
+
+
+def fig_window_paths(window_name, scores, results, spot, reentry_iv=None, underlying="SPY"):
+    """THE BEST, SECOND-BEST AND WORST configurations for ONE window, as PATHS.
+
+    A cell in a heatmap is a number; the same cell as an equity path next to SPY through the GFC
+    is an argument. This is the figure a human reads first.
+
+    SECOND BEST is included, and not as padding: the gap between first and second IS the
+    plateau-versus-spike question in path form. If the two are indistinguishable the surface is
+    flat there, and that is readable without consulting a curvature number. If the best is
+    visibly apart from the second on one window and not on another, the optimum is sharp in one
+    regime and broad in the other — which a single pooled curvature would average away.
+
+    Delegates the drawing to ``fig_moneyness_stack``, so these three paths come with the same
+    three panels as every other path figure in the plan: equity with fills marked, value as a
+    multiple of premium, and the vol gate. Selecting three configurations and then drawing them
+    a DIFFERENT way would make this the one panel in the set that cannot be compared with the
+    others.
+    """
+    rows = scores[(scores["window"] == window_name) & scores["score"].notna()]
+    rows = rows.sort_values("score", ascending=False)
+    if len(rows) < 2:
+        raise ValueError(f"{window_name}: need at least 2 scored configurations, got {len(rows)}")
+
+    picks = [("best", rows.iloc[0]), ("worst", rows.iloc[-1])]
+    if len(rows) > 2:
+        picks.insert(1, ("2nd", rows.iloc[1]))
+    chosen = {f"{rank} — {r['config']} ({r['score']:.2f})": results[r["config"]]
+              for rank, r in picks}
+
+    kind = rows.iloc[0].get("kind", "")
+    return fig_moneyness_stack(
+        chosen, spot, reentry_iv=reentry_iv, underlying=underlying,
+        title=f"{window_name} ({kind}) — best, second-best and worst by relative score")
+
+
+def fig_pooled_spline(fit, scores, bounds, title="", trial_count=None, n_mesh=80):
+    """The pooled smooth drawn on the SAME axes and the SAME colour scale as the pooled raw grid.
+
+    Separate from ``fig_pooled_contour`` only in that it is a heatmap rather than a contour, so
+    it can be put directly beside ``fig_score_grid``'s pooled output and read as the same object
+    with the gaps filled in. That adjacency is the argument: smoothing is a continuation of the
+    design points, not a different claim about them.
+    """
+    (lox, hix), (loy, hiy) = bounds
+    xs = np.linspace(lox, hix, n_mesh)
+    ys = np.linspace(loy, hiy, n_mesh)
+    pooled = scores.groupby([X_PARAM, Y_PARAM])["score"].mean()
+
+    fig = go.Figure(go.Heatmap(
+        z=_mesh(fit, xs, ys), x=xs, y=ys, colorscale="RdBu",
+        # Pinned to the RANGE OF THE DESIGN POINTS, not to the fitted surface's own range, so
+        # this figure and the raw pooled grid share a scale and a colour means one thing across
+        # the pair. A fitted surface that overshoots the data then shows as saturated colour,
+        # which is the correct signal.
+        zmin=float(pooled.min()), zmax=float(pooled.max()),
+        colorbar=dict(title="Fitted"),
+        hovertemplate=(f"{X_LABEL}: %{{x:.3f}}<br>{Y_LABEL}: %{{y:.3f}}"
+                       "<br>fitted: %{z:.3f}<extra></extra>")))
+
+    trials = f" — {trial_count} trials" if trial_count is not None else ""
+    _set_title(fig, title or "Pooled spline, on the raw grid’s axes and colour range",
+               f"IN-SAMPLE{trials}. Colour range pinned to the SIMULATED points, so saturation "
+               f"means the fit overshot the data. {MARK_CAVEAT}.")
+    fig.update_layout(xaxis_title=X_LABEL, yaxis_title=Y_LABEL, height=620)
+    return _inline_theme(fig)
+
+
+# ============================================================================
+# 13-02.1 — THE FITTING PROCEDURE, BUILT UP IN LAYERS, BEFORE ANY SURFACE.
+#
+# The page used to jump straight from a grid of numbers to a 2-D tensor smooth.
+# These two figures put the 1-D step in front of it, at a FIXED monetisation
+# trigger: first the raw observations (one point per strike per window), then
+# each fitting layer drawn through them. Only once a reader has seen a curve go
+# through points they can count does a surface through 54 of them mean anything.
+# ============================================================================
+
+# One colour per market type, shared by every figure that separates windows this way.
+KIND_COLOUR = {scoring.DRAWDOWN: theme.CATEGORICAL[7], "calm": theme.CATEGORICAL[2],
+               "mixed": theme.CATEGORICAL[6]}
+
+
+def fig_strike_fit_layers(points, layers, active, title="", subtitle="", trial_count=None,
+                          n_mesh=200, colour_by="window", show_median=False):
+    """Scatter of the score against moneyness, one point per (strike, window), with fit layers.
+
+    Parameters
+    ----------
+    points : DataFrame
+        ``floor``, ``window``, ``kind`` and ``score`` at ONE monetisation depth. Coloured by
+        window, so a reader sees six observations stacked above each strike and can tell which
+        regime each came from.
+    layers : dict
+        name -> ``{"fit": SmoothFit, "knots": array or None, "colour": str, "dash": str}``.
+    active : iterable
+        The layer names drawn VISIBLE. Every other layer is still added, as ``legendonly``, so a
+        click on its legend entry overlays it for comparison. One builder serves the three
+        figures the page shows in sequence (polynomial, regression spline, P-spline) by changing
+        only this argument, so the three cannot drift apart in scale or styling.
+
+    Knots are drawn as vertical lines in the SAME legend group as their fit, so hiding a fit
+    hides its knots and the picture never shows knots belonging to a curve that is not on it.
+
+    ``colour_by="kind"`` (2026-11-14) colours points by regime rather than by window, with one
+    legend entry per regime. Twenty random windows as twenty legend entries wrapped into a block
+    taller than the space reserved for it and covered the plot. ``show_median`` adds the median
+    score across windows at each strike as crosses, the robust centre the section ranks on.
+    """
+    active = set(active)
+    fig = go.Figure()
+
+    # SPY's own score is 1.0 on every window by construction, so the benchmark is a horizontal
+    # line rather than a series: above it a configuration beat holding the index.
+    fig.add_hline(y=1.0, line=dict(color=theme.INK, width=1.0, dash="dash"),
+                  annotation_text="SPY = 1.0", annotation_position="bottom right")
+
+    windows = list(dict.fromkeys(points["window"]))
+    kinds_shown = set()
+    for i, window in enumerate(windows):
+        grp = points[points["window"] == window].sort_values("floor")
+        kind = grp["kind"].iloc[0] if "kind" in grp else ""
+        if colour_by == "kind":
+            # One legend entry per regime: the first window of each kind carries it.
+            colour = KIND_COLOUR.get(kind, theme.MUTED)
+            extra = dict(legendgroup=f"kind-{kind}", showlegend=kind not in kinds_shown,
+                         name=f"{kind} window")
+            kinds_shown.add(kind)
+        else:
+            colour = theme.CATEGORICAL[(i + 1) % len(theme.CATEGORICAL)]
+            extra = dict(name=f"{window} ({kind})")
+        fig.add_trace(go.Scatter(
+            x=grp["floor"], y=grp["score"], mode="markers", **extra,
+            # Drawdown windows as filled circles, calm as open ones: the regime is the first
+            # thing to read off a point, before which window it was.
+            marker=dict(color=colour, size=9,
+                        symbol="circle" if kind == scoring.DRAWDOWN else "circle-open",
+                        line=dict(color=colour, width=1.6)),
+            hovertemplate=(f"{window}<br>{X_LABEL} %{{x:.3f}}<br>score %{{y:.3f}}"
+                           "<extra></extra>")))
+
+    if show_median:
+        med = points.groupby("floor")["score"].median()
+        fig.add_trace(go.Scatter(
+            x=med.index, y=med.to_numpy(), mode="markers", name="Median across windows",
+            marker=dict(color=theme.INK, symbol="x", size=13, line=dict(width=1)),
+            hovertemplate=f"median<br>{X_LABEL} %{{x:.3f}}<br>score %{{y:.3f}}<extra></extra>"))
+
+    lo, hi = float(points["floor"].min()), float(points["floor"].max())
+    xs = np.linspace(lo, hi, n_mesh)
+    y_lo, y_hi = float(points["score"].min()), float(points["score"].max())
+    for name, spec in layers.items():
+        visible = True if name in active else "legendonly"
+        fit = spec["fit"]
+        fig.add_trace(go.Scatter(
+            x=xs, y=np.asarray(fit.predict(xs), dtype=float), mode="lines", name=name,
+            legendgroup=name, visible=visible,
+            line=dict(color=spec["colour"], width=2.6, dash=spec.get("dash", "solid")),
+            hovertemplate=(f"{name}<br>{X_LABEL} %{{x:.3f}}<br>fitted %{{y:.3f}}"
+                           f"<br>edf {fit.edf:.2f}, R2 {fit.r2:.3f}<extra></extra>")))
+        knots = spec.get("knots")
+        if knots is not None and len(knots):
+            # One trace of vertical segments separated by None gaps, rather than one shape per
+            # knot, because shapes cannot join a legend group and so could not be hidden with
+            # the fit they belong to.
+            kx, ky = [], []
+            for k in knots:
+                kx += [float(k), float(k), None]
+                ky += [y_lo, y_hi, None]
+            fig.add_trace(go.Scatter(
+                x=kx, y=ky, mode="lines", name=f"{name} — knots", legendgroup=name,
+                visible=visible, showlegend=False,
+                line=dict(color=spec["colour"], width=1.0, dash="dot"),
+                hovertemplate="knot at %{x:.4f}<extra></extra>"))
+
+    trials = f" — {trial_count} trials" if trial_count is not None else ""
+    _set_title(fig, title or "Score against moneyness at a fixed trigger, with fitted curves",
+               f"{subtitle + ' ' if subtitle else ''}IN-SAMPLE{trials}. Filled = drawdown "
+               f"window, open = calm. Dotted verticals are knots; click a legend entry to overlay "
+               f"another fit. {MARK_CAVEAT}.")
+    fig.update_layout(xaxis_title=X_LABEL, yaxis_title=SCORE_LABEL, height=640,
+                      hovermode="closest")
+    apply_bottom_legend(fig, gap=0.14, margin_b=170)
+    return _inline_theme(fig)
+
+
+def fig_snap_slice(fit, opt, snap, bounds, title="", trial_count=None, window_half=0.03,
+                   n_mesh=400):
+    """The pooled fit SLICED at the optimum's trigger depth, with the continuous optimum and the
+    nearest listed strike marked — the 2-D replacement for the 3-D figure at this heading.
+
+    Two panels: the whole moneyness axis, then a zoom of ``window_half`` either side of the
+    optimum. The zoom is the argument: if the two markers sit at visibly different heights there,
+    the surface is too sharp for its optimum to be deployable; if they coincide, rounding to a
+    real strike costs nothing. It needs no WebGL, so it renders in every browser (decision D4).
+    """
+    (lox, hix), _ = bounds
+    dd = float(opt.point[1])
+    fig = make_subplots(rows=1, cols=2, column_widths=[0.6, 0.4], horizontal_spacing=0.08,
+                        subplot_titles=(f"Whole axis, at a {dd:.1%} trigger",
+                                        f"Zoom: ±{window_half:.2f} around the optimum"))
+    snapped_value = opt.value - (snap.cost if np.isfinite(snap.cost) else 0.0)
+    for col, (a, b) in enumerate([(lox, hix),
+                                  (max(lox, opt.point[0] - window_half),
+                                   min(hix, opt.point[0] + window_half))], start=1):
+        xs = np.linspace(a, b, n_mesh)
+        zs = np.asarray(fit.predict(xs, np.full_like(xs, dd)), dtype=float)
+        fig.add_trace(go.Scatter(
+            x=xs, y=zs, mode="lines", name="Fitted slice", legendgroup="slice",
+            showlegend=(col == 1), line=dict(color=theme.CATEGORICAL[1], width=2.4),
+            hovertemplate=f"{X_LABEL} %{{x:.4f}}<br>fitted %{{y:.4f}}<extra></extra>"),
+            row=1, col=col)
+        fig.add_trace(go.Scatter(
+            x=[opt.point[0]], y=[opt.value], mode="markers", name="Continuous optimum",
+            legendgroup="opt", showlegend=(col == 1),
+            marker=dict(color=theme.INK, symbol="x", size=13, line=dict(width=1)),
+            hovertemplate=f"continuous optimum {opt.point[0]:.4f}<br>fitted %{{y:.4f}}"
+                          "<extra></extra>"), row=1, col=col)
+        fig.add_trace(go.Scatter(
+            x=[snap.moneyness], y=[snapped_value], mode="markers",
+            name=f"Nearest listed strike {snap.strike:.0f}", legendgroup="snap",
+            showlegend=(col == 1),
+            marker=dict(color=theme.CATEGORICAL[3], symbol="diamond-open", size=14,
+                        line=dict(width=2)),
+            hovertemplate=(f"strike {snap.strike:.0f} = {snap.moneyness:.4f} of spot"
+                           f"<br>fitted %{{y:.4f}}<extra></extra>")), row=1, col=col)
+
+    trials = f" — {trial_count} trials" if trial_count is not None else ""
+    cost = f"{snap.cost:.5f}" if np.isfinite(snap.cost) else "n/a"
+    _set_title(fig, title or "Snapping the pooled optimum to a tradeable strike",
+               f"IN-SAMPLE{trials}. Slice through the window-demeaned pooled fit at the "
+               f"optimum's trigger depth. Snapping cost {cost} in score units. {MARK_CAVEAT}.")
+    fig.update_layout(height=560, hovermode="closest")
+    fig.update_xaxes(title_text=X_LABEL)
+    fig.update_yaxes(title_text="Fitted (deviation from window mean)", row=1, col=1)
+    apply_bottom_legend(fig, gap=0.2, margin_b=150)
+    for ann in fig.layout.annotations:
+        ann.font.size = 11
+        ann.font.color = theme.INK
+    return _inline_theme(fig)

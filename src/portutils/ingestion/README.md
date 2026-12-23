@@ -1,11 +1,13 @@
 # `ingestion/` — everything that talks to the outside world
 
-Two modules, two very different worlds: Interactive Brokers, and the web.
+Two very different worlds: Interactive Brokers, and the web.
 
 | module | what |
 |---|---|
 | [`ibkr_requests.py`](ibkr_requests.py) | **all** TWS/IB Gateway plumbing — connection, callbacks, request helpers, order placement |
 | [`reuters.py`](reuters.py) | Playwright-based scraper: section headlines and article bodies |
+| [`podcasts.py`](podcasts.py) | Podcast RSS: parse a feed, select episodes, clean transcripts into text (pure, no I/O) |
+| [`transcribe.py`](transcribe.py) | Local speech-to-text: ffmpeg decodes the MP3, faster-whisper transcribes it |
 
 ## `ibkr_requests.py`
 
@@ -80,3 +82,26 @@ playwright install chromium
 
 Used by [`src/pipelines/scrape_commentary.py`](../../pipelines/scrape_commentary.py), which writes
 into `data/raw/commentary/`.
+
+## `podcasts.py` and `transcribe.py`
+
+Used by [`src/pipelines/ingest_podcasts.py`](../../pipelines/ingest_podcasts.py), which does the downloading and file writing; both modules here only take bytes or a file path and return data.
+
+An RSS feed is an XML list of episodes: title, date, duration, a stable `guid`, the show notes, and an `<enclosure>` link to the MP3. The audio is linked, not embedded. Whether a show also publishes its transcript decides how cheaply its text can be had, so each source in `config/sources.yaml` lists transcript methods in the order to try them:
+
+| method | where the text comes from | used by |
+|---|---|---|
+| `feed_tag` | the feed's `<podcast:transcript>` link, speaker-labelled; timestamps stripped | Bloomberg Surveillance (Omny) |
+| `show_notes` | the episode description, after a marker line | Thoughts on the Market (Morgan Stanley) |
+| `whisper` | the MP3, transcribed locally | The Markets (Goldman Sachs), and the fallback for every source |
+
+Episode selection is also per source: `latest` takes the newest `count`, and `daily_pair` takes, for each New York trading day, the `Bloomberg Surveillance TV:` episode plus the earliest other episode (the pre-open radio edition), skipping same-day specials.
+
+The `whisper` method needs the optional extra and the ffmpeg binary:
+
+```bash
+pip install -e .[transcribe]
+# plus ffmpeg on PATH: winget install ffmpeg / brew install ffmpeg / apt-get install ffmpeg
+```
+
+ffmpeg converts the MP3 to 16 kHz mono float samples, which is the input Whisper expects. faster-whisper would normally do that through PyAV, but PyAV 19 removed an argument that faster-whisper 1.2.1 still passes, so the binary is called directly instead. With `small.en` at int8, a 12-minute episode takes about two minutes on four CPU cores.

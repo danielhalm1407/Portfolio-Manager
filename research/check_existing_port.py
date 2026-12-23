@@ -4,7 +4,7 @@
 # CHECK EXISTING PORTFOLIO — break down the realised/unrealised P&L of every holding in the
 # IBKR paper account, using data pulled from the broker rather than simulated fills.
 #
-# Companion to research/rebalance_realisation.py: same cell-script idiom, same PanelBuilder
+# Companion to research/rebalancing/rebalance_realisation.py: same cell-script idiom, same PanelBuilder
 # -> make_level_figure plotting, same explicit colour/label maps. The difference is the
 # source of truth — that file simulates a policy over cached prices, this one reads the
 # account that actually exists.

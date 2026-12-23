@@ -58,13 +58,15 @@ and no prompt. That is intentional standing authorization — which is exactly w
 below stay in place rather than also being made optional:
 
     * the full order table is printed BEFORE anything is transmitted, on every run;
-    * `require_paper` refuses account ids that do not start with "DU" (a real account needs
-      --i-know-this-is-real on top of --live);
+    * `require_paper` refuses any account that does not start with "DU" (IB's paper prefix)
+      unless the calling file is listed in `real_account_files` — checked on the configured
+      id before connecting AND on the accounts TWS reports after connecting, because an
+      order goes to whichever account TWS is logged into, not to the one named in config;
     * `max_order_value` rejects any single order above the ceiling, so one bad price tick
       cannot produce an enormous order;
     * the resolved weights must match config/asset_universe.yaml, so the live policy cannot
       silently drift from the studied one;
-    * every submitted order is written to outputs/live/orders_<timestamp>.csv, an audit
+    * every submitted order is written to data/outputs/live/orders_<timestamp>.csv, an audit
       trail that does not depend on TWS.
 
 Usage:
@@ -83,12 +85,15 @@ import numpy as np
 import pandas as pd
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
+# This file's repo-relative path: the name check_account_allowed looks up in
+# live_trading.real_account_files when the account is a real one.
+CALLER = "src/pipelines/rebalance_live.py"
 sys.path.insert(0, str(REPO / "src"))
 
 from portutils.portfolio import ConstantMixRule, book_from_portfolio   # noqa: E402
 from portutils.utils import config as cfg                              # noqa: E402
 
-OUT_DIR = REPO / "outputs" / "live"
+OUT_DIR = REPO / "data" / "outputs" / "live"
 
 
 def live_settings():
@@ -101,6 +106,9 @@ def live_settings():
     s.setdefault("enabled", False)
     s.setdefault("account", "DUP102412")
     s.setdefault("require_paper", True)
+    # Files (repo-relative, forward slashes) approved to trade a REAL account. Empty by
+    # default, so every file is paper-only until it is deliberately added in config.
+    s.setdefault("real_account_files", [])
     s.setdefault("max_order_value", 50_000)
     s.setdefault("min_turnover", 0.0001)
     s.setdefault("portfolio", "spy_kmlm")
@@ -112,6 +120,46 @@ def live_settings():
     # resolve or resolve to something we did not mean).
     s.setdefault("contract_overrides", {})
     return s
+
+
+def check_account_allowed(accounts, caller, settings):
+    # ============================================================================
+    # PAPER-OR-APPROVED ACCOUNT CHECK — the one rule for who may send orders where.
+    # Called by this pipeline (on the configured id before connecting, then on the
+    # accounts TWS reports once connected) and by orders/rebalance_live_debug.py before
+    # any order cell. Pure: no I/O, so tests can exercise every branch offline.
+    #
+    # The rule: a paper account (IB's "DU" prefix) is always allowed — paper orders
+    # carry no risk and need no gate. A real account is allowed only when the calling
+    # file is listed in `real_account_files` in config/settings.yaml. That list starts
+    # empty, so approving a file for real money is a deliberate one-line config edit.
+    # ============================================================================
+
+    # `require_paper: false` switches the whole check off — the explicit opt-out.
+    if not settings.get("require_paper", True):
+        return
+    # Accept one id or a list, so the pre-connect check can pass the configured string.
+    ids = [accounts] if isinstance(accounts, str) else list(accounts or [])
+    # An empty list means TWS has not told us who we are logged in as. Orders go to that
+    # unknown account, so refuse rather than assume it is paper.
+    if not ids:
+        raise SystemExit("TWS reported no account, so it cannot be confirmed as paper. "
+                         "Reconnect and retry.")
+    # Real accounts are the ids without the paper prefix. If there are none, carry on.
+    real = [a for a in ids if not str(a).upper().startswith("DU")]
+    if not real:
+        return
+    # Normalise the caller to a repo-relative, forward-slash path so the config entry
+    # reads the same on Windows and elsewhere.
+    caller = str(caller).replace("\\", "/")
+    approved = {str(f).replace("\\", "/") for f in settings.get("real_account_files") or []}
+    # Approved: say so loudly, because this is the one path that moves real money.
+    if any(caller.endswith(f) for f in approved):
+        print(f"!!! REAL account {', '.join(real)}: {caller} is approved in real_account_files")
+        return
+    raise SystemExit(
+        f"account {', '.join(real)} is a REAL account and {caller} is not approved for it. "
+        f"Add it to live_trading.real_account_files in config/settings.yaml to allow it.")
 
 
 def market_hours_note(now=None):
@@ -532,13 +580,174 @@ def print_order_outcomes(ack):
               f"Global Configuration > API > Precautions. ***")
 
 
+def read_account(app, settings, weights, account, override_pending=False,
+                 exclude_sec_types=()):
+    """Read and value the account: everything ``main`` needs before sizing an order.
+
+    Moved out of ``main`` unchanged (plan 10-08) so ``suggest_orders.py`` reads the account
+    exactly the way the live rebalancer does: base-currency marks, a book on base-currency
+    prices, last-close prices for targets not held, and the symbols already working at IB.
+    Returns a dict: portfolio_df, excluded_df, net_liq, base_ccy, fx_rates, marks, detail,
+    book, overrides, working, pending.
+    """
+    # The IBKR module is imported here, as in main, so importing this file never pulls in
+    # ibapi until a function that talks to TWS is actually called.
+    from portutils.ingestion import ibkr_requests as ib
+    portfolio_df = ib.get_account_updates(app=app, account=account)
+    # Instruments this caller sizes some other way (plan 10-08: the target book's puts are
+    # bought from a premium budget, not rebalanced to a weight) are split off BEFORE the
+    # book is built, so build_orders never sees them. An option row's `symbol` is its
+    # UNDERLYING's ticker, so leaving a SPY put in would make it read as a SPY holding.
+    # Empty by default: rebalance_live's own run is unchanged.
+    excluded_df = portfolio_df.iloc[0:0]
+    if exclude_sec_types and "secType" in portfolio_df.columns:
+        mask = portfolio_df["secType"].isin(list(exclude_sec_types))
+        excluded_df, portfolio_df = portfolio_df.loc[mask], portfolio_df.loc[~mask]
+    acct = ib.get_account_data(app=app)
+    net_liq_row = acct.loc[acct["tag"] == "NetLiquidation"].iloc[0]
+    net_liq = float(net_liq_row["value"])
+    # The base currency is not decoration: every weight, every notional and
+    # max_order_value are denominated in it, so it belongs in the printout.
+    base_ccy = str(net_liq_row.get("currency", "?"))
+
+    # FX into the base currency, from IBKR's own ledger. Fetched BEFORE anything is
+    # valued, because without it a multi-currency book cannot be weighted at all.
+    fx_rates = ib.get_exchange_rates(app)
+    if not fx_rates:
+        print("WARNING: no exchange rates returned ($LEDGER:ALL) — only "
+              f"{base_ccy} positions can be priced; everything else will be skipped.")
+    else:
+        print(f"\nFX into {base_ccy}: "
+              + ", ".join(f"{c}={r:.4f}" for c, r in sorted(fx_rates.items())))
+
+    # Base-currency marks, NOT raw marketPrice — see the header. `detail` carries the
+    # quote/rate/base breakdown for the table.
+    marks, detail = base_currency_marks(portfolio_df, fx_rates=fx_rates, base_ccy=base_ccy)
+
+    # ══════════════════════════════════════════════════════════════════════════════
+    # THE BOOK MUST BE BUILT ON BASE-CURRENCY PRICES TOO, NOT JUST THE MARKS.
+    # book_from_portfolio back-solves its internal base equity so that
+    # equity(marks) == NetLiquidation, and it does that from the frame's own
+    # `marketPrice` and `averageCost`. Hand it the raw frame and the book holds
+    # euros, pounds and dollars in one total: unrealised is a sum across currencies
+    # and the back-solved base equity absorbs the error. ConstantMixRule then sizes
+    # every target off `book.equity(prices)`, so one unconverted row produces wrong
+    # targets for EVERY leg, not just its own.
+    #
+    # BOTH columns are converted, not just the price. avg_entry comes from
+    # `averageCost`, so converting the mark alone would compute unrealised as
+    # (base price - foreign cost) — a subtraction across two currencies, which is
+    # worse than leaving both wrong together.
+    # ══════════════════════════════════════════════════════════════════════════════
+    priced_df = portfolio_df.copy()
+    # Per-row rate, derived from the marks we just built: base_price / quoted_price.
+    # Reusing that ratio rather than re-looking-up the rate guarantees the book and the
+    # marks agree by construction, even for a leg whose rate was missing (NaN, which
+    # leaves the row untouched and the symbol unpriced downstream).
+    row_rate = []
+    for _, r in priced_df.iterrows():
+        sym, ccy = r.get("symbol"), str(r.get("currency") or "").upper()
+        row_rate.append(1.0 if (base_ccy and ccy == base_ccy)
+                        else fx_rates.get(ccy, np.nan))
+    priced_df["_fx"] = row_rate
+    priced_df["marketPrice"] = priced_df["marketPrice"] * priced_df["_fx"]
+    priced_df["averageCost"] = priced_df["averageCost"] * priced_df["_fx"]
+    # A row with no rate would carry NaN into the book and poison equity(). Drop it:
+    # the position is reported as unpriced by build_orders, which is the honest state.
+    dropped = priced_df.loc[priced_df["_fx"].isna(), "symbol"].tolist()
+    if dropped:
+        print(f"WARNING: no FX rate for {', '.join(dropped)} — excluded from the book "
+              f"and from every weight below.")
+        priced_df = priced_df.loc[priced_df["_fx"].notna()]
+    book = book_from_portfolio(priced_df.drop(columns=["_fx"]), base_equity=net_liq)
+
+    # A target symbol not currently held has no portfolio row at all: no marketValue,
+    # so no base price. Fall back to its last close. This only works for symbols whose
+    # bare ticker resolves on SMART/USD (the US listings); a non-US name we do not yet
+    # hold has neither a conId nor a resolvable symbol, and build_orders will report it
+    # as SKIP no mark rather than invent a price.
+    # Contract details for names we do not hold, from config. Held positions never
+    # need these — they carry a conId — so the overrides are only consulted here and
+    # for the order specs below.
+    overrides = {k: dict(v) for k, v in (settings.get("contract_overrides") or {}).items()}
+
+    unpriced_targets = [s for s in weights if s not in marks]
+    if unpriced_targets:
+        print(f"\nno position (so no marketValue) for {', '.join(unpriced_targets)} — "
+              f"pulling last close to price them")
+        hist = ib.get_equity_data(symbols=unpriced_targets, duration="5 D",
+                                  bar_size="1 day", output_format="dict", app=app,
+                                  # Only contract() fields go to TWS; price_magnifier is ours.
+                                  contract_specs={k: {f: v for f, v in s.items()
+                                                      if f != "price_magnifier"}
+                                                  for k, s in overrides.items()})
+        for sym, df in hist.items():
+            if df is None or df.empty:
+                continue
+            last = float(df["close"].iloc[-1])
+            if not (np.isfinite(last) and last > 0):
+                continue
+            # PENCE, NOT POUNDS (plan 10-08). Many London lines are quoted in GBp: IGUS's
+            # last close comes back as 16568, i.e. GBP 165.68. IBKR says so in the contract's
+            # priceMagnifier (100), recorded by resolve_pie_contracts.py; without dividing by
+            # it the order would buy one hundredth of the intended units.
+            last = last / float(overrides.get(sym, {}).get("price_magnifier", 1) or 1)
+            # This close is in the symbol's QUOTE currency — USD by default, since
+            # get_equity_data resolves an unknown ticker on STK/SMART/USD, but an
+            # override can say otherwise (CSPX is a London line quoted in USD; a GBP
+            # line would need the GBP rate, not the USD one). Read the currency from
+            # the same override that resolved the contract, so the price and the rate
+            # can never disagree about what currency this is.
+            sym_ccy = str(overrides.get(sym, {}).get("currency", "USD")).upper()
+            rate = 1.0 if base_ccy.upper() == sym_ccy else fx_rates.get(sym_ccy)
+            if rate is None:
+                print(f"  {sym}: last close {last:,.4f} {sym_ccy} — NO {sym_ccy} RATE, "
+                      f"skipping")
+                continue
+            marks[sym] = last * rate
+            print(f"  {sym}: last close {last:,.4f} {sym_ccy} -> "
+                  f"{marks[sym]:,.4f} {base_ccy}")
+
+    print(f"\naccount {account}: NetLiquidation {net_liq:,.2f} {base_ccy}, "
+          f"{len(portfolio_df)} holdings")
+    print(f"guards: max_order_value {settings['max_order_value']:,.0f} {base_ccy} "
+          f"per order | min_turnover {settings['min_turnover']:.2%} | "
+          f"require_paper {settings['require_paper']}")
+    if len(detail):
+        print(f"\ncontract / currency resolution — base_price = quoted * fx_rate, in "
+              f"{base_ccy}. fx_ratio 1.0 is correct ONLY for a {base_ccy} line; a 1.0 on "
+              f"a foreign leg means the conversion did not happen:")
+        print(detail.round(4).to_string())
+
+    # ══════════════════════════════════════════════════════════════════════════════
+    # WHAT IS ALREADY WORKING AT IB — read BEFORE deciding anything.
+    # build_orders sizes from the POSITION, and a working order is not a position
+    # yet. Re-running before the first order fills would see the same gap, propose
+    # the same trade, and double the exposure — invisibly, since each order looks
+    # right on its own. With market orders queued for an open, that window is hours.
+    # all_clients=True because an order placed by another client id is just as real.
+    # ══════════════════════════════════════════════════════════════════════════════
+    working = ib.get_open_orders_data(app, all_clients=True)
+    pending = pending_symbols(working)
+    if pending and override_pending:
+        print(f"\n--override-pending given: IGNORING {len(pending)} working order(s) "
+              f"on {', '.join(sorted(pending))} and sizing as if they did not exist.")
+        pending = {}
+    elif pending:
+        print(f"\nalready working at IB (these symbols will be SKIPPED):")
+        for sym, desc in sorted(pending.items()):
+            print(f"  {sym}: {desc}")
+
+    return {"portfolio_df": portfolio_df, "excluded_df": excluded_df, "net_liq": net_liq,
+            "base_ccy": base_ccy, "fx_rates": fx_rates, "marks": marks, "detail": detail,
+            "book": book, "overrides": overrides, "working": working, "pending": pending}
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--live", action="store_true", help="transmit orders")
     ap.add_argument("--dry-run", action="store_true",
                     help="force dry run; overrides live_trading.enabled in config")
-    ap.add_argument("--i-know-this-is-real", action="store_true",
-                    help="required to trade a non-paper account")
     ap.add_argument("--account", default=None)
     ap.add_argument("--portfolio", default=None)
     ap.add_argument("--max-order-value", type=float, default=None)
@@ -570,147 +779,27 @@ def main():
     weights = cfg.portfolio_weights(settings["portfolio"])
     print(f"portfolio '{settings['portfolio']}': {weights}")
 
-    # Paper-account assertion, checked before connecting rather than after.
+    # Paper-account check, run on the configured id before connecting rather than after,
+    # so a real id in config fails fast without touching TWS.
     account = settings["account"]
-    if settings["require_paper"] and not str(account).upper().startswith("DU"):
-        if not args.i_know_this_is_real:
-            raise SystemExit(
-                f"account {account} is not a paper account (no 'DU' prefix) and "
-                f"require_paper is on. Pass --i-know-this-is-real to override.")
-        print(f"!!! {account} is a REAL account and --i-know-this-is-real was given")
+    check_account_allowed(account, CALLER, settings)
 
     # --- connect and read the account ---------------------------------------
     from portutils.ingestion import ibkr_requests as ib
     app = ib.IBApp()
     app.start(client_id=settings["client_id"])
     try:
-        portfolio_df = ib.get_account_updates(app=app, account=account)
-        acct = ib.get_account_data(app=app)
-        net_liq_row = acct.loc[acct["tag"] == "NetLiquidation"].iloc[0]
-        net_liq = float(net_liq_row["value"])
-        # The base currency is not decoration: every weight, every notional and
-        # max_order_value are denominated in it, so it belongs in the printout.
-        base_ccy = str(net_liq_row.get("currency", "?"))
-
-        # FX into the base currency, from IBKR's own ledger. Fetched BEFORE anything is
-        # valued, because without it a multi-currency book cannot be weighted at all.
-        fx_rates = ib.get_exchange_rates(app)
-        if not fx_rates:
-            print("WARNING: no exchange rates returned ($LEDGER:ALL) — only "
-                  f"{base_ccy} positions can be priced; everything else will be skipped.")
-        else:
-            print(f"\nFX into {base_ccy}: "
-                  + ", ".join(f"{c}={r:.4f}" for c, r in sorted(fx_rates.items())))
-
-        # Base-currency marks, NOT raw marketPrice — see the header. `detail` carries the
-        # quote/rate/base breakdown for the table.
-        marks, detail = base_currency_marks(portfolio_df, fx_rates=fx_rates, base_ccy=base_ccy)
-
-        # ══════════════════════════════════════════════════════════════════════════════
-        # THE BOOK MUST BE BUILT ON BASE-CURRENCY PRICES TOO, NOT JUST THE MARKS.
-        # book_from_portfolio back-solves its internal base equity so that
-        # equity(marks) == NetLiquidation, and it does that from the frame's own
-        # `marketPrice` and `averageCost`. Hand it the raw frame and the book holds
-        # euros, pounds and dollars in one total: unrealised is a sum across currencies
-        # and the back-solved base equity absorbs the error. ConstantMixRule then sizes
-        # every target off `book.equity(prices)`, so one unconverted row produces wrong
-        # targets for EVERY leg, not just its own.
-        #
-        # BOTH columns are converted, not just the price. avg_entry comes from
-        # `averageCost`, so converting the mark alone would compute unrealised as
-        # (base price - foreign cost) — a subtraction across two currencies, which is
-        # worse than leaving both wrong together.
-        # ══════════════════════════════════════════════════════════════════════════════
-        priced_df = portfolio_df.copy()
-        # Per-row rate, derived from the marks we just built: base_price / quoted_price.
-        # Reusing that ratio rather than re-looking-up the rate guarantees the book and the
-        # marks agree by construction, even for a leg whose rate was missing (NaN, which
-        # leaves the row untouched and the symbol unpriced downstream).
-        row_rate = []
-        for _, r in priced_df.iterrows():
-            sym, ccy = r.get("symbol"), str(r.get("currency") or "").upper()
-            row_rate.append(1.0 if (base_ccy and ccy == base_ccy)
-                            else fx_rates.get(ccy, np.nan))
-        priced_df["_fx"] = row_rate
-        priced_df["marketPrice"] = priced_df["marketPrice"] * priced_df["_fx"]
-        priced_df["averageCost"] = priced_df["averageCost"] * priced_df["_fx"]
-        # A row with no rate would carry NaN into the book and poison equity(). Drop it:
-        # the position is reported as unpriced by build_orders, which is the honest state.
-        dropped = priced_df.loc[priced_df["_fx"].isna(), "symbol"].tolist()
-        if dropped:
-            print(f"WARNING: no FX rate for {', '.join(dropped)} — excluded from the book "
-                  f"and from every weight below.")
-            priced_df = priced_df.loc[priced_df["_fx"].notna()]
-        book = book_from_portfolio(priced_df.drop(columns=["_fx"]), base_equity=net_liq)
-
-        # A target symbol not currently held has no portfolio row at all: no marketValue,
-        # so no base price. Fall back to its last close. This only works for symbols whose
-        # bare ticker resolves on SMART/USD (the US listings); a non-US name we do not yet
-        # hold has neither a conId nor a resolvable symbol, and build_orders will report it
-        # as SKIP no mark rather than invent a price.
-        # Contract details for names we do not hold, from config. Held positions never
-        # need these — they carry a conId — so the overrides are only consulted here and
-        # for the order specs below.
-        overrides = {k: dict(v) for k, v in (settings.get("contract_overrides") or {}).items()}
-
-        unpriced_targets = [s for s in weights if s not in marks]
-        if unpriced_targets:
-            print(f"\nno position (so no marketValue) for {', '.join(unpriced_targets)} — "
-                  f"pulling last close to price them")
-            hist = ib.get_equity_data(symbols=unpriced_targets, duration="5 D",
-                                      bar_size="1 day", output_format="dict", app=app,
-                                      contract_specs=overrides)
-            for sym, df in hist.items():
-                if df is None or df.empty:
-                    continue
-                last = float(df["close"].iloc[-1])
-                if not (np.isfinite(last) and last > 0):
-                    continue
-                # This close is in the symbol's QUOTE currency — USD by default, since
-                # get_equity_data resolves an unknown ticker on STK/SMART/USD, but an
-                # override can say otherwise (CSPX is a London line quoted in USD; a GBP
-                # line would need the GBP rate, not the USD one). Read the currency from
-                # the same override that resolved the contract, so the price and the rate
-                # can never disagree about what currency this is.
-                sym_ccy = str(overrides.get(sym, {}).get("currency", "USD")).upper()
-                rate = 1.0 if base_ccy.upper() == sym_ccy else fx_rates.get(sym_ccy)
-                if rate is None:
-                    print(f"  {sym}: last close {last:,.4f} {sym_ccy} — NO {sym_ccy} RATE, "
-                          f"skipping")
-                    continue
-                marks[sym] = last * rate
-                print(f"  {sym}: last close {last:,.4f} {sym_ccy} -> "
-                      f"{marks[sym]:,.4f} {base_ccy}")
-
-        print(f"\naccount {account}: NetLiquidation {net_liq:,.2f} {base_ccy}, "
-              f"{len(portfolio_df)} holdings")
-        print(f"guards: max_order_value {settings['max_order_value']:,.0f} {base_ccy} "
-              f"per order | min_turnover {settings['min_turnover']:.2%} | "
-              f"require_paper {settings['require_paper']}")
-        if len(detail):
-            print(f"\ncontract / currency resolution — base_price = quoted * fx_rate, in "
-                  f"{base_ccy}. fx_ratio 1.0 is correct ONLY for a {base_ccy} line; a 1.0 on "
-                  f"a foreign leg means the conversion did not happen:")
-            print(detail.round(4).to_string())
-
-        # ══════════════════════════════════════════════════════════════════════════════
-        # WHAT IS ALREADY WORKING AT IB — read BEFORE deciding anything.
-        # build_orders sizes from the POSITION, and a working order is not a position
-        # yet. Re-running before the first order fills would see the same gap, propose
-        # the same trade, and double the exposure — invisibly, since each order looks
-        # right on its own. With market orders queued for an open, that window is hours.
-        # all_clients=True because an order placed by another client id is just as real.
-        # ══════════════════════════════════════════════════════════════════════════════
-        working = ib.get_open_orders_data(app, all_clients=True)
-        pending = pending_symbols(working)
-        if pending and args.override_pending:
-            print(f"\n--override-pending given: IGNORING {len(pending)} working order(s) "
-                  f"on {', '.join(sorted(pending))} and sizing as if they did not exist.")
-            pending = {}
-        elif pending:
-            print(f"\nalready working at IB (these symbols will be SKIPPED):")
-            for sym, desc in sorted(pending.items()):
-                print(f"  {sym}: {desc}")
+        # Second paper check, on what TWS itself reports. Orders carry no account id and
+        # go to whichever account TWS is logged into, so this is the check that matters:
+        # a paper id in config means nothing if TWS is logged into the real account.
+        check_account_allowed(app.managed_accounts, CALLER, settings)
+        # Everything from the account snapshot to the working orders, in one place so the
+        # daily suggestion run (suggest_orders.py) reads the account the same way.
+        acct_state = read_account(app, settings, weights, account,
+                                  override_pending=args.override_pending)
+        (portfolio_df, net_liq, base_ccy, marks, detail, book, overrides, pending) = (
+            acct_state[k] for k in ("portfolio_df", "net_liq", "base_ccy", "marks", "detail",
+                                    "book", "overrides", "pending"))
 
         orders = build_orders(book, marks, weights, net_liq, settings, detail=detail,
                               pending=pending)

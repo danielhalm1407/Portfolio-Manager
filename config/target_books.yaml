@@ -1,0 +1,71 @@
+# TARGET BOOKS (plan 10-08) — what the daily paper rebalance aims for.
+# Read by src/portutils/console/targets.py and src/pipelines/suggest_orders.py.
+#
+# pie:    the Trading 212 pie, {ticker: weight}, summing to 1 (from the user's screenshots,
+#         7 December 2026). Tickers are Trading 212's; the IBKR listing each one trades on is
+#         in config/settings.yaml > live_trading.contract_overrides (resolve_pie_contracts.py).
+# scale:  the pie's share of the book. Each holding's target is pie weight x scale, so 2% of
+#         the pie is 1.9% of the book.
+# hedge:  a PREMIUM BUDGET (decision 2026-12-07), not a weight: annual_budget of NAV a year,
+#         spent at each quarterly roll and held until the next one, split across the legs
+#         by weight. Each leg is a put at the listed strike nearest moneyness x spot on the
+#         first quarterly expiry more than min_days away; it rolls when min_days are left.
+# reasons: the reason column of the suggested-orders panel.
+books:
+  T212 pie + puts:
+    account_note: paper account only (check_account_allowed in rebalance_live.py)
+    rebalance: D
+    scale: 0.95
+    max_order_value: 150000
+    # Sizing guards (plan 10-10, starting values from the user, 2026-12-07): a weight change
+    # below min_turnover is not traded; one above max_turnover is capped to it and flagged.
+    min_turnover: 0.001
+    max_turnover: 0.10
+    pie:
+      5MVL: 0.09
+      GGRG: 0.085
+      IAIX: 0.06
+      IGUS: 0.06
+      WDEP: 0.05
+      FGRD: 0.04
+      ARMR: 0.04
+      BNKE: 0.035
+      AINF: 0.03
+      LITG: 0.03
+      EQGB: 0.03
+      XFVT: 0.03
+      VPNG: 0.03
+      XSMW: 0.03
+      SDG9: 0.03
+      SGLP: 0.03
+      COPG: 0.02
+      SPFD: 0.02
+      EMLB: 0.02
+      NRJL: 0.02
+      ESIF: 0.02
+      WREE: 0.02
+      IWFQ: 0.02
+      EMLC: 0.02
+      AIAA: 0.02
+      IJPH: 0.02
+      FCHP: 0.02
+      LTAM: 0.015
+      ALAG: 0.015
+      SRSA: 0.01
+      URNG: 0.01
+      SLVP: 0.01
+      BTEC: 0.01
+      URNM: 0.005
+      NUCG: 0.005
+    hedge:
+      annual_budget: 0.05
+      rolls_per_year: 4
+      moneyness: 0.85
+      min_days: 30
+      legs:
+        - {underlying: SPY, weight: 1}
+        - {underlying: QQQ, weight: 2}
+        - {underlying: SMH, weight: 2}
+    reasons:
+      default: "'The Markets' podcast, 'Bloomberg Surveillance' podcast"
+      hedge: "Own research"

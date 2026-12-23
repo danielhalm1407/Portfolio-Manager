@@ -1,27 +1,14 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Portfolio Manager — option overlay probe</title>
-<style>
-  body { background: #111; color: #e0e0e0;
-         font: 16px/1.6 system-ui, -apple-system, sans-serif;
-         max-width: 46rem; margin: 0 auto; padding: 3rem 1.5rem; }
-  a { color: #3987e5; }
-  li { margin: .6rem 0; }
-  p.note { color: #6e7681; font-size: .9rem; }
-</style></head><body>
-  <h1>Option overlay probe</h1>
-  <p>Pre-rendered, fully interactive Plotly figures — hover, zoom and legend toggles all work
-     with no server. Rendered by
-     <code>src/pipelines/option_probe_figures.py</code>; the write-up is
-     <code>research/option_overlay_probe.md</code>.</p>
-  <ul>
-      <li><a href="figures/iv_smirk.html">The synthetic IV surface at one spot — skew, term structure and convexity</a></li>
-      <li><a href="figures/iv_paths.html">Implied vol per ladder strike through time — v1 frozen vs v2 current-spot</a></li>
-      <li><a href="figures/put_paths.html">The ladder valued through time, against spot</a></li>
-      <li><a href="figures/drawdown_episode.html">Puts struck at the peak and carried through the drawdown</a></li>
-  </ul>
-  <p class="note">Underlying: SPY close, 250 bars, 2025-07-28 to 2026-07-24. Vol is a synthetic
-     surface with a constant ATM level, not market data — see the write-up for what that does and
-     does not support.</p>
+<html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'><title>Portfolio Manager</title><style>body{background:#111;color:#e0e0e0;font:16px/1.6 system-ui,-apple-system,sans-serif;max-width:40rem;margin:0 auto;padding:3rem 1.5rem}a{color:#3987e5}li{margin:.5rem 0}p.note,.note{color:#6e7681;font-size:.9rem}table{border-collapse:collapse}td,th{border:1px solid #526070;padding:.35rem .6rem;text-align:right}th:first-child,td:first-child{text-align:left}h2{border-top:1px solid #526070;padding-top:1.25rem;margin:1.75rem 0 .4rem;font-size:1.15rem}h2 + p{margin-top:.3rem}p.meta{margin:0 0 1rem}</style></head><body>
+<h1>Portfolio Manager</h1>
+<p>Portfolio Manager is a comprehensive project combining research and execution with the aim of shaping an investment portfolio that produces sustained returns across market environments.</p>
+<p>A key defining principle supporting this outcome is growth under the guardrails of diversification and hedging. At the core, it aims to convert a range of market narratives into portfolio tilts, allocating greater weight to areas of higher conviction while conscious of risk impact across the wider portfolio, and executes within an Interactive Brokers account.</p>
+<p>This site publishes select parts of the research behind it. Each piece has its own landing page and can be read on its own.</p>
+<h2><a href="put-hedging/index.html">Hedging an equity portfolio with put options</a></h2>
+<p>Investigates the effectiveness of using put options to hedge a portfolio against market risk, depending on their contractual design to more reliably offset drawdowns in an underlying equity index compared to diversification alone, which can suffer from assets becoming more correlated as conditions evolve.</p>
+<p>Of particular focus in this section are the cost of protection, the structures carrying a put-based hedge (e.g. outright put, spread, or collar), and how far out of the money should a put should be struck to maximise its protective impact.</p>
+<p>This research contains three studies, from the mechanics of an option pricing function on a synthetic volatility surface to a full parameter sweep over twenty years of historic levels and implied volatility for a market index underlying.</p>
+<p class="note">Data: synthetic vol surface, then REAL implied vol from IBKR, 2006-2026, IN-SAMPLE</p>
+
+<p class="note">Every page here is generated and committed, with no server: <a href="https://github.com/danielhalm1407/Portfolio-Manager/tree/master">source on GitHub</a>. This page is generated from <a href="https://github.com/danielhalm1407/Portfolio-Manager/blob/master/research/site/portfolio_manager_hub.md">research/site/portfolio_manager_hub.md</a> by <code>python -m pipelines.build_site_index</code>.</p>
 </body></html>

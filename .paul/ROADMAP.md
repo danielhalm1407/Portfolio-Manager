@@ -29,9 +29,10 @@ history has not yet produced.
 |---------|------|--------|--------|-----------|
 | v0.1 | Accounting & attribution engine | 1-3 | ✅ Shipped | 2026-07-26 |
 | v0.2 | Live execution against IBKR | 4-8, 10 | 🚧 In Progress | - |
-| v0.3 | Research half | 9 | 📋 Planned | - |
+| v0.3 | Research half — themes to tilts | 9, 17-19 | 🚧 In Progress | - |
 | v0.4 | Does hedging actually work? | 11-15 | 📋 Planned | - |
 | v0.5 | Strategy architecture consolidation | 16 | 📋 Planned | - |
+| v0.6 | Any device: remotely hosted console | 20 | 📋 Planned (scoped 2026-12-18) | - |
 
 > Phase 2 was reopened on 2026-08-23 for plans 02-02/02-03 (trade rationale). v0.1 stays shipped —
 > the reopening adds reasoning on top of shipped accounting, it does not reverse it.
@@ -60,14 +61,17 @@ Progress: [█████░░░░░] 50%
 | 6 | Order verification & recovery | 2 | Complete | 2026-07-26 |
 | 7 | Staged live verification runbook | 2 | In progress | - |
 | 8 | Documentation hub | 1 | Complete | 2026-08-01 |
-| 9 | Research half — themes to tilts | TBD | Not started | - |
-| 10 | Deployment — web app | 2 | Not started | - |
-| 11 | Long-history data foundation | 2 | Planning | - |
-| 12 | Option overlay engine | TBD | Not started | - |
-| 13 | Walk-forward validation harness | TBD | Not started | - |
+| 9 | Commentary ingestion & theme briefs | 3 | In progress (09-01, 09-02 complete 2026-12-14) | - |
+| 10 | Deployment — web app | 4 | In progress (Track A done 2026-09-20; Track B: 10-02 Planning 2026-12-06; 10-07 planned 2026-12-07) | - |
+| 11 | Long-history data foundation | 2 | In progress (1 of 2) | 11-01 complete 2026-09-20 |
+| 12 | Option overlay engine | 2 (12-01 superseded into 16-02/16-03; 12-02 real IBKR option contracts) | In progress (12-02 complete 2026-12-06) | - |
+| 13 | Walk-forward validation harness | 5 (13-01.1 COMPLETE, 13-01 COMPLETE, 13-02 planned, 13-03 TBD, 13-04 planned) | In progress (2 of 5) | 13-01 complete 2026-09-26 |
 | 14 | Regime labelling and scenario guardrails | TBD | Not started | - |
 | 15 | Conviction write-up — how much hedging is enough | TBD | Not started | - |
-| 16 | Strategy architecture consolidation | TBD | Scoping | - |
+| 16 | Strategy architecture consolidation | 7 | In progress (16-02, 16-03 complete 2026-09-20) | - |
+| 17 | Theme scoring console | 10 | In progress (17-01 to 17-04 complete 2026-12-14) | - |
+| 18 | Views to weights | 3 | Not started (design written 2026-12-14) | - |
+| 19 | Macro state | TBD | Pinned (user, 2026-12-14) | - |
 
 ## Phase Details
 
@@ -201,21 +205,98 @@ submission without reaching for the tool that caused it.
 **Plans:**
 - [x] 08-01: A README that is a hub, and one doc per area beneath it
 
-### Phase 9: Research half — themes to tilts
+### Phase 9: Commentary ingestion & theme briefs
 
-**Goal:** Turn market commentary into scored theme tilts and conviction briefs that feed the
-allocator.
-**Depends on:** Phase 2 (the allocator consumes weights)
-**Research:** Likely (scoring methodology, source selection)
-**Research topics:** theme scoring rubric, confidence and horizon calibration, commodity sleeve depth
+**Milestone:** v0.3 Research half — themes to tilts. Restructured 2026-12-14 (user: every research
+plan becomes a PAUL phase): the old single Phase 9 "Research half — themes to tilts" is split into
+Phases 9, 17, 18 and 19. Phase 9 keeps its number and now covers getting commentary IN; scoring,
+weights and the macro state are 17, 18 and 19. Like v0.2's (4-8, 10), the range is non-contiguous by
+choice: 10-16 were already claimed.
+**Goal:** Market commentary arrives systematically (RSS and API, never browser scraping), cleaned
+into dated Markdown under `data/raw/commentary/` (gitignored: third-party text, public repo), and is
+summarised into theme briefs.
+**Depends on:** Nothing
 
 **Scope:**
-- Theme briefs in `research/themes/` — source, narrative, scored tilt, confidence, horizon
-- Conviction write-ups in `research/conviction/`
-- Wire scored tilts into the allocator
+- Podcast RSS + transcripts: Bloomberg Surveillance (feed transcripts, `daily_pair` selection),
+  Morgan Stanley Thoughts on the Market (show-notes transcripts), Goldman Sachs The Markets
+  (faster-whisper via ffmpeg decode)
+- Newsletters (Reuters Morning Bid, Daily Briefing): by hand through the Gmail connector until
+  09-03 scripts it
+- Theme briefs and the current-view hub in `research/themes/`
 
 **Plans:**
-- [ ] 09-01: To be defined during `/paul:plan`
+- [x] 09-01: Podcast transcript pipeline — `ingestion/podcasts.py`, `ingestion/transcribe.py`,
+  `pipelines/ingest_podcasts.py`, `config/sources.yaml` (87adeb8, ee5e429; 20-episode Surveillance backfill 2026-12-14)
+- [x] 09-02: Current-view hub and six theme briefs (576699a)
+- [ ] 09-03: Scripted Gmail ingestion — design: `phases/09-commentary-ingestion/09-03-gmail-design.md`
+
+### Phase 17: Theme scoring console
+
+**Milestone:** v0.3
+**Goal:** An interview-style page (Junior.ai's tracker, transposed): questions (themes, sub-themes)
+as rows, commentator x call as columns, −100..+100 scores backed by verified quotes, approved by
+the user.
+**Depends on:** Phase 9 (the commentary it scores)
+**Scoping doc:** `.paul/phases/17-theme-scoring-console/CONTEXT.md` (moved from `.claude/plans/`
+2026-12-14, with its Progress Log and Decisions); page spec `app/research_pages.md`
+
+**Plans:**
+- [x] 17-01: Passages, append-only score ledger, hand-seeded scores, `/themes` grid with hover
+  quotes (4fdd4b8)
+- [x] 17-02: Junior-style sidebar, View source drawer, `/calls` tracker and `/call` page
+  (ed646eb, e9d7a3b, 46d808b)
+- [x] 17-03: Frequency charts — score histogram + KDE; implied returns mapped quantile-wise
+  onto bear / base / bull anchors (a542324)
+- [x] 17-04: Offline playground — the page exported as one self-contained HTML file with local
+  edits and an edits export (`pipelines/export_perspectives_html.py`)
+- [x] 17-08: Score distribution build-out (centre, confidence-weighted centre, spread, stacked
+  approved / proposed bars, rug, over-time view); implied returns folded beneath it; level
+  targets converted to returns from the call-date level and from today's
+  (`research/targets.py`, `fetch_reference_levels.py`, `config/outcome_references.yaml`)
+- [x] 17-09: Grid usability — drag-resize (pointer events, works on iPad), sort and filter on
+  every row, median summaries, who-is-in-each-bar, converted targets shown as returns on the
+  Bear / Base / Bull rows; `import_playground_edits.py` brings playground edits into the ledger
+- [ ] 17-05: AI score proposals as a Claude Code SKILL run on the user's subscription. PLAN created
+  2026-12-14 (`phases/17-theme-scoring-console/17-05-PLAN.md`): one scorer subagent per call with
+  peer END scores in its context, scripted checks before anything is appended, distributions
+  left to code, and one synthesis agent per changed question after the batch (`claude -p` for headless runs).
+  The direct Claude API pipeline (structured outputs, Batch API, cached rubric) is PINNED
+  (user, 2026-12-14) until a separate API account is worth it. Status `proposed` until approved
+- [ ] 17-10: Regenerate buttons on the Themes page (user, 2026-12-15, like Junior's refresh). Scopes:
+  one answer (optionally "re-score from these sources": the passages ticked with the gear),
+  one interviewee in a call, one question across calls, one theme, or "score new calls". The
+  local console starts `claude -p "/score-commentary ..."` as a background process on the
+  machine's Claude login (no API key), shows progress, and the result lands as `proposed`
+  rows. A regenerate the user asks for may supersede an approved answer (kept in history).
+  Disabled where no Claude Code login exists (e.g. the Render deployment)
+- [ ] 17-06: Score the backlog (20 Surveillance episodes 24 Nov – 8 Dec) and name hosts
+- [ ] 17-07: Queue and filters — new documents queue up; accepting all clears them
+
+### Phase 18: Views to weights
+
+**Milestone:** v0.3
+**Goal:** Approved scores and stated numbers become posterior return distributions per exposure,
+then tilts the allocator consumes.
+**Depends on:** Phase 17 (the ledger as evidence rows); Phase 2 (the allocator consumes weights)
+**Scoping doc:** `.paul/phases/18-views-to-weights/CONTEXT.md`; maths `MATHS.md` beside it
+
+**Plans:**
+- [ ] 18-01: Bayesian best estimates — closed-form posterior of each question's expected return
+  from the imputed intervals; mixture / sampled posterior where answers are bimodal
+- [ ] 18-02: Black–Litterman and scenario-weight tilts from those posteriors
+- [ ] 18-03: Wire tilts into the allocator; conviction write-ups in `research/conviction/`
+
+### Phase 19: Macro state
+
+**Milestone:** v0.3
+**Status:** Pinned by the user 2026-12-14 — design only until unpinned.
+**Goal:** Quant macro and price data (realised returns, fundamentals, regime state) as a prior the
+commentary views update.
+**Scoping doc:** `.paul/phases/19-macro-state/CONTEXT.md`
+
+**Plans:**
+- [ ] 19-01: To be defined during `/paul:plan`, once unpinned
 
 ### Phase 10: Deployment — web app
 
@@ -229,7 +310,13 @@ opposite dependencies, and bundling them gated a zero-risk showcase behind a liv
 runbook it has nothing to do with.
 
 *Track A — static showcase. No secrets, no TWS, no server. Depends on nothing.*
-- [~] 10-01: Pre-rendered Plotly figures published as a static site
+- [x] 10-01: Pre-rendered Plotly figures published as a static site
+  **Complete 2026-09-20** (`10-01-SUMMARY.md`): `docs/index.html` is now the option-probe
+  write-up rendered whole, with its five figures interactive and inline at the findings they
+  belong to — 366 KB, no server, no CDN, no build step. `src/pipelines/build_report.py` is
+  generic (a write-up path + a {heading: figure} map) and RAISES if a mapped heading no longer
+  matches. Still owed, unchanged by this plan: the same treatment for the `PanelBuilder` /
+  `_build_level_figure` figures, and enabling Pages in repository settings.
 
 **Seeded 2026-08-31, ahead of the plan.** The whole pattern now exists end to end, on the
 option-probe figures rather than on `PanelBuilder`'s: `src/pipelines/option_probe_figures.py`
@@ -260,15 +347,159 @@ not a code change).
   `_build_level_figure_with_plotly_mode_buttons` (`dash_timeseries_app.py:898`) is already the
   `updatemenus` pattern that replaces most simple callbacks
 
-*Track B — gated live control. Server, secrets, TWS reachability.*
+**Added 2026-09-20 — a narrative REPORT page, not just a figure index.** What `docs/` serves
+today is five standalone figure pages plus a link list. The user wants one static HTML page
+carrying the `research/option_overlay_probe.md` write-up WITH the figures inline between the
+sections they belong to — the findings, the pricing call-chain section, the caveats and the
+scoped-but-unbuilt next steps — so the page stands on its own as the project's first public
+piece of analysis. Requirements:
+- One page, figures embedded in narrative order, sharing the single vendored `plotly.min.js`
+- Prose sourced FROM the write-up rather than retyped, so the two cannot drift (the same
+  one-implementation rule the figure builders already follow); a Markdown -> HTML step is
+  needed, and it must not add a build system or a runtime dependency the repo does not have
+- Same `theme.py` palette as the figures and the existing index
+- The existing per-figure pages stay: they are what the write-up's links point at
+This is 10-01's scope, not the option phase's — the option work produces the content, Track A
+publishes it. **DONE 2026-09-20.**
+
+**Two things the published page still needs, neither of them code in this repo's sense:**
+- `GITHUB_BRANCH` in `build_report.py` is `feat/16-option-instruments`. On merge it must
+  become `master`, or every source link on the page 404s.
+- GitHub Pages has to be ENABLED in repository settings for `docs/` on the default branch.
+
+*Track B — local portfolio console. Server, TWS reachability, run on the user's own machine.*
 **Depends on:** Phase 7 (the runbook must prove the stack before a browser is allowed to drive it)
-- [ ] 10-02: Live-rebalancer control behind an explicit approval gate
+for 10-04 only; 10-02 and 10-03 are read-only and can start now. 10-03's hedge view also leans on
+Phase 12/16's option rules (`strategies/rules/options.py`), which already exist.
+
+**Re-scoped 2026-12-05 from a single plan to three.** The user wants a web-based successor to the
+Tkinter approach (`orders/kts.py`): a locally hosted page, launched by hand, that shows the
+analysis built ON TOP of IBKR and the logic of the automatic rebalancing and hedging, rather than
+re-implementing what IBKR's own platform already does. Track A stays static and separate: the
+published research pages are not touched by this track.
+
+- [x] 10-02: **COMPLETE 2026-12-06** (`10-02-SUMMARY.md`). **PLAN created 2026-12-06, re-scoped to the console FRONT END** from the user's sketch:
+  sleeve chart (own period, rebased at start), themed watch list (right; per-theme roll-ups,
+  click/drag re-theming into `config/theme_overrides.yaml`), suggested orders with a reasoning
+  page (dummy content). Data = last price pull + Refresh; the live feed below moves to a later
+  plan. Original text: Console shell and live read-only state. One long-lived TWS connection
+  (`portutils.ingestion`) in a background thread feeding an in-process state cache; pages read
+  the cache on a `dcc.Interval`. Overall portfolio performance, positions, realised/unrealised
+  P&L (`portfolio.Book` via `ibkr_sync`) and return attribution (`analysis`). Bound to
+  `127.0.0.1` only.
+- [ ] 10-02.1: Saved chart views, Compare mode, watch-list tick boxes (✓/−) that add or remove
+  instruments as overlay LINES, symbol focus. PLAN created 2026-12-06 from 10-02 checkpoint feedback.
+- [ ] 10-02.2: Portfolio library (built-in vectors, user target-weight portfolios, weight-path
+  files for the personal portfolio), a portfolio picker per view, and a ⚙ Strategy panel that re-runs
+  a constant-mix strategy with other weights and rebalance frequencies. PLAN created 2026-12-06.
+- [ ] 10-03: Forward view of rebalancing and hedging. The dry-run rebalance table for the next
+  rebalance date ("tomorrow's orders") with each trade's rationale (Phase 2's 02-02 channel), and
+  a hedge status panel: current put legs, marks and implied vol, the next roll or reopen date
+  from `RollCalendar`, and the conditions that would fire it ("next leg on <date>, or earlier if
+  IV falls below <level>"). Needs a pure function in `strategies/` that evaluates a rule's
+  pending triggers against current state without placing anything, so the console and the
+  simulator read the same logic.
+- [ ] 10-05: Put-hedge return attribution on the console. **PLAN created 2026-12-06** at
+  `phases/10-deployment-web-app/10-05-PLAN.md` (depends on 10-02 and 13-04). A put sleeve from
+  `config/hedge_book.yaml` (e.g. a premium budget split across QQQ and SMH puts) drawn as its own
+  band in the stacked attribution chart, marked from real IBKR put closes where 13-04 cached them and
+  synthetic v2 prices elsewhere, with a per-leg spot / skew / vol / time breakdown.
+- [ ] 10-06: Personal execution traceback, trade markers and GBP realised/unrealised P&L.
+  PLAN created 2026-12-06 at `phases/10-deployment-web-app/10-06-PLAN.md`; not applied.
+  Immediate personal cash-invested view and chart expansion/resizing implemented separately
+  under the direct request; this does not establish actual portfolio return comparison.
+- [ ] 10-07: One saved record set for every run (orders.json, fills.csv, totals.csv, one day x
+  symbol CSV per measure, run.json), console P&L from real fills rather than weight changes, and
+  money-weighted returns (Modified Dietz path, exact IRR headline) as the default % basis with
+  Gross and Time-weighted selectable. PLAN created 2026-12-07 at
+  `phases/10-deployment-web-app/10-07-PLAN.md`. APPLIED 2026-12-07, at its human-verify checkpoint.
+  Takes over 10-06 AC-3.
+- [ ] 10-08: Real suggested orders for a target book (Trading 212 pie x 0.95 plus a 5% put hedge,
+  1% SPY / 2% QQQ / 2% SMH, strike nearest 0.85 x spot, quarterly expiries, daily rebalance) and a
+  persistent paper-account order log shown as a saved portfolio. PLAN created 2026-12-07 at
+  `phases/10-deployment-web-app/10-08-PLAN.md`; decisions taken (pie pasted, premium budget). Revised
+  2026-12-07: sends automatically to paper TWS when reachable, market orders one hour after each
+  market's open (good-after-time), once per day. APPLIED 2026-12-07, at its human-verify checkpoint;
+  40 paper orders working for the 8 Dec open.
+- [ ] 10-09: Edit / cancel / add-from-watch-list / Execute now on the suggested-orders panel, targets
+  entered as % after rebalancing with a remaining-weight check. PLAN created 2026-12-07 at
+  `phases/10-deployment-web-app/10-09-PLAN.md`. Replaces 10-04's approval gate (gates removed for paper).
+  APPLIED 2026-12-07, at its human-verify checkpoint.
+- [ ] 10-04: Order control behind an explicit approval gate. Execute a proposed rebalance or
+  hedge leg, plus a simple manual buy/sell ticket, all through `OrderApp` with the same five
+  safety gates as `rebalance_live.py`, and every action written to `outputs/live/`. Full order
+  entry stays in IBKR.
+- [ ] 10-11: Static console snapshot (user, 2026-12-14). The console as one self-contained HTML
+  page, like the theme playground: cached prices, model-portfolio paths, attribution and the
+  watch list baked in as JSON, charts drawn client-side, so it opens on any device with no
+  server. The personal portfolio stays OUT (public repo; and it needs the live IBKR read).
+  Interactions that only rearrange cached data (ranges, chart modes, theme / ticker views,
+  saved model portfolios) carry over; anything that calls IBKR or writes orders does not.
+  Builds on 10-01's static-export pattern.
+
+**Recommended stack (2026-12-05):** Dash, locally hosted, before considering a JavaScript
+front end. Reasons: every figure builder, the accounting engine and the IBKR client are Python
+already, so Dash runs them in-process with no API layer to build; `app/` is already a Dash
+multi-page scaffold; and multi-page layouts, tabs and pop-out panels cover what the Tkinter
+pop-out windows did. Revisit FastAPI plus a React front end only if Dash's callback model
+becomes the bottleneck (many independent live widgets). The Render deployment in `Procfile`
+does not suit this track: it would need TWS reachable from the internet and secrets on a host,
+and nothing here needs to be public.
+
+**How the pieces fit (settled 2026-12-05, keep this visible):**
+
+```
+browser  ──HTTP──▶  Werkzeug dev server (app.run)  ──calls──▶  Flask app (WSGI callable)
+                    listens on 127.0.0.1:8050                   built inside dash.Dash, exposed as app.server
+                                                                  │  Dash callbacks are plain Python here
+                                                                  ▼
+                                               portutils (Book, analysis, strategies, OrderApp)
+                                                                  │  ibapi socket
+                                                                  ▼
+                                               TWS / IB Gateway on 127.0.0.1:7497 (paper) / 7496 (live)
+```
+
+- Dash is a framework built on Flask: `dash.Dash(__name__)` builds a Flask app internally and
+  exposes it as `app.server`. Flask is the application object, not the thing listening on the
+  port. Locally, Werkzeug's dev server (started by `app.run()`) listens; that is a server
+  process, but not a remote one, so no vendor (Render) is needed. On Windows the
+  production-grade listener would be Waitress, not Gunicorn (Linux only); neither is needed for
+  one local user.
+- Plotly builds the figures in Python; Dash's `dcc.Graph` (React) draws them in the browser and
+  callbacks regenerate them when a control changes.
+- Sending orders needs no extra layer. A Dash button fires a callback, the callback is ordinary
+  Python in the server process, and it calls `portutils.ingestion` (`OrderApp`), which writes to
+  the TWS socket. Two cautions: ONE shared TWS connection (its reader thread) for the whole
+  process, not one per callback, and a lock around order placement because the dev server
+  handles requests on several threads.
+- FastAPI is NOT used. It is a different framework (ASGI, not built on Flask) for JSON APIs with
+  no user interface of its own, so choosing it means also building a separate front end. Dash
+  already covers both halves, and the two do not combine naturally.
+- The Quant Guild intro dashboard the user compared against (2026-12-05) is plain Flask plus
+  Jinja templates plus Plotly, without Dash: one request, one rendered page, no live refresh.
+  Same base, but Dash gives live updates and controls without hand-written JavaScript.
+
+**Run settings, all plans in Track B:** `app.run(host="127.0.0.1", port=8050, debug=False)`.
+Debug stays OFF throughout, because the debugger exposes an in-browser code console and order
+buttons arrive early. `127.0.0.1` is the loopback address: only this machine can connect. The
+console and TWS share the address but never a port (8050 versus 7497/7496); binding to
+`0.0.0.0` would expose the console to the local network and is not done.
+
+**Later, not planned:** reaching the console from a phone via an always-on machine (e.g. a Mac
+mini) needs authentication and an encrypted channel first; a private VPN such as Tailscale is
+preferred to opening a port to the internet.
+
+**10-02 analytics checklist** (from the Quant Guild intro dashboard, 2026-12-05): CAPM alpha and
+beta against SPY, Fama-French 3- and 5-factor regressions, rolling factor attribution, and
+headline cards for Sharpe, Sortino, CAGR, volatility and max drawdown. Build on
+`analysis/factor_analysis.py` and `analysis/performance.py` rather than re-deriving.
 
 **Scope:**
 - Dashboard over LIVE positions, P&L split and attribution — as opposed to Track A's rendered snapshot
-- Live-rebalancer control behind an explicit approval gate — the dry-run table re-derived for a browser
-- Hosting deliberately undecided, but static hosting IS ruled out here: no secrets, no TWS
-  reachability. `gunicorn` is already a declared dependency
+- Forward-looking rebalance and hedge view: what the rules will do next, and when
+- Live-rebalancer and hedge control behind an explicit approval gate — the dry-run table re-derived for a browser
+- Hosting: local only (`127.0.0.1`). Static hosting IS ruled out here: no TWS reachability.
+  `gunicorn` is already a declared dependency if remote hosting is ever reconsidered
 
 **Hosting, settled for Track A (2026-08-31).** Static hosting was previously written off for
 the whole phase. That is correct for Track B and wrong for Track A. Dash itself has no static
@@ -335,8 +566,17 @@ earliest bar anywhere in `data/` is 2025-04-14 — and **no NDX or QQQ series of
 and the second index leg does not exist yet.
 
 **Plans:**
-- [ ] 11-01: Reach back decades — paginated IBKR history, free-source fallback, coverage report,
-  ragged-history loading and the rebase anchor policy (Task 4)
+- [x] 11-01: Reach back decades — paginated IBKR history, free-source fallback, coverage report,
+  ragged-history loading and the rebase anchor policy (Task 4). **COMPLETE 2026-09-20** — loop
+  closed (SUMMARY at `phases/11-long-history-data/11-01-SUMMARY.md`). All 6 ACs pass; 15 new
+  offline tests in `tests/test_history.py`; full suite 182 passed with the one known `ARM_LIVE`
+  failure. Probe finding: **no pagination ceiling exists** for daily bars — SPY returns
+  1993-02-01 in a single request, QQQ 1999-03-11, so `ibkr-primary` was chosen at the checkpoint
+  and yfinance kept only as a documented fallback. Real `OPTION_IMPLIED_VOLATILITY` history
+  reaches 2006-01-09, which is what Phase 13's v2 pricing now rests on. The ragged-truncation
+  defect was fixed at BOTH sites. Wrote `data/processed/prices_long_history.parquet`,
+  `provenance_long_history.csv` and `COVERAGE.md` (2008/2020/2022 COVERED; one named gap,
+  2001-09-10 to 2001-09-17, the post-9/11 closure)
 - [ ] 11-02: IBKR message reference — the error and notice codes to expect, grouped and keyed by code
 
 **BLOCKER found 2026-08-31, and it belongs in 11-01 rather than a later viz phase.**
@@ -436,6 +676,53 @@ parameters — is carried across verbatim. Phase 12 is complete when 16-02 and 1
 the milestone: an ATM three-month put is 3.53% of spot, ≈14% of notional a year rolled
 quarterly. Phase 12 is still complete only when 16-02 and 16-03 land in full.
 
+- [x] 12-02: Real option contracts at IBKR — describe, discover and quote listed options. **COMPLETE 2026-12-06** (SUMMARY: `phases/12-option-overlay/12-02-SUMMARY.md`). Resolved SPY/SMH/SPX puts on paper; a resolved SPY and SMH put were then ordered on paper through the existing `OrderApp.place_order` + `limit_order`. ES/NQ deferred (no CME replies on the paper account)
+  (added 2026-12-06). Everything so far prices SYNTHETIC options; this plan lets the library
+  address the listed ones, and is the prerequisite for Phase 10's hedge view (10-03) and gated
+  hedge orders (10-04).
+
+**12-02 scope** (all in `src/portutils/ingestion/ibkr_requests.py`, library-pure):
+- `contract()` gains `strike`, `right`, `multiplier` and `trading_class`, with today's
+  STK/SMART/USD defaults unchanged so every existing caller is unaffected
+- `get_option_chain()` wrapping `reqSecDefOptParams` (reqId, underlying symbol, futFopExchange,
+  underlying secType, underlying conId) and its `securityDefinitionOptionParameter` callback:
+  expiries, strikes, trading classes and multipliers per exchange
+- `resolve_contract()` wrapping `reqContractDetails`, to confirm one chosen strike/expiry is a
+  real listed contract before any order (the docs warn that not every chain combination is)
+- `IBApp.tickOptionComputation` storing implied vol, delta, gamma, vega, theta and the
+  underlying price per reqId (tick types 10-13, delayed 80-83), alongside the existing
+  `tickPrice` handling
+- No new order builder: an option order is the existing `Order` with quantity in contracts;
+  `limit_order` is the default, because option spreads make market orders costly
+
+**Instruments to cover, each verified live with `reqContractDetails` before it is relied on**
+(SPX/NDX/ES/NQ specifics below are from general knowledge, not the TWS docs):
+
+| Underlying | Underlying contract | Options on it |
+|---|---|---|
+| SPY, QQQ, SMH, SOXX | `STK`, SMART, primaryExchange ARCA/NASDAQ | `OPT`, SMART, multiplier 100 |
+| SPX | `IND`, CBOE (prices only, not tradable) | `OPT`, **SMART** (measured 2026-12-06: CBOE gets no reply), tradingClass `SPX` (monthly, AM-settled) or `SPXW` (weeklies/dailies, PM-settled) |
+| NDX | `IND`, NASDAQ | `OPT`, tradingClass `NDX` / `NDXP` |
+| ES, NQ | `FUT`, CME (multiplier 50 / 20) | `FOP`, CME, tradingClass selects quarterly/monthly/weekly series |
+
+SOX index options were delisted by Nasdaq (last expiry 2023-12-29), so semiconductor exposure is
+hedged through SMH or SOXX options; CME's E-mini PHLX Semiconductor futures exist, with options
+on them unconfirmed.
+
+**Acceptance (BDD):**
+- Given TWS on paper, When `get_option_chain("SPY")` runs, Then expiries and strikes return with
+  no `req_errors` entry
+- Given a chosen SPY put, When `resolve_contract()` runs, Then exactly one contract with a conId
+  comes back, and an invalid strike yields a recorded refusal rather than a stall
+- Given a quote subscription on that put, Then implied vol and greeks arrive through
+  `tickOptionComputation` (requires market-data entitlements for the option AND the underlying)
+- Given the offline test suite, Then existing tests pass unchanged and new tests pin the
+  `contract()` field mapping for OPT, IND, FUT and FOP
+
+**Sources:** TWS API basic contracts, options and option computations pages
+(`interactivebrokers.github.io/tws-api/`), read 2026-12-05; marked deprecated in favour of IBKR
+Campus, whose contracts page refused automated reads.
+
 ### Phase 13: Walk-forward validation harness
 
 **Goal:** Rolling-origin train/validate: fit parameters on a backward window, score on the forward
@@ -449,8 +736,160 @@ window that followed, repeat across many origins.
 - Out-of-sample scoring through `PerformanceSummary`, with in-sample-versus-out-of-sample degradation
   reported as a first-class output, not a footnote
 
+**Moved here 2026-09-20 from Phase 16's CONTEXT — both are PARAMETER / POLICY questions, which is
+what this phase exists for.** Full numbers: the "How a collar leg is actually priced" section of
+`research/option_overlay_probe.md`.
+
+- **`cap = 1.28` is almost certainly wrong for a 63-BAR roll.** Measured at 16-03's first roll
+  (spot 635.26, tau 0.25): the 1.28x call sits **3.76 standard deviations** out at 14.9% IV and
+  prices at **0.0083**. Across four rolls the short call returned 0.04 against 23.06 paid for the
+  puts — it funds **0.16%** of the floor, so the collar's total value equals the protective put's
+  to three digits. The 0.90x put is 0.91 sd out. 12-01 took 1.28 from `HEDGE_UPSIDE_CAP = 0.28`
+  (`bse.py:3941`), which is the source's own horizon, not a quarterly one. A cap near 1.05-1.10
+  (~0.7-1.4 sd) would fund a visible share AND would actually cap upside. Do NOT change the
+  default silently — 12-01's amendment record explains why 1.28 was chosen over 1.05. Sweep it.
+- **A monetisation trigger is the missing rule.** 16-03's Finding 7: the put struck at the
+  2026-01-27 peak reached **1.97x** premium at the trough and expired worthless, because every
+  rule holds to expiry. Close or re-strike on N x premium, or on spot X% through the strike — a
+  policy to sweep, not a pricing change.
+- **Added 2026-09-20: the FULL real IV history is what feeds this phase's vol level, not the
+  synthetic `base=0.16`.** 11-01 cached genuine IBKR implied vol for SPY/QQQ back to
+  2006-01-09 (`data/processed/iv_long_history.parquet`) — many years, many regimes, which is
+  exactly what a rolling-origin walk-forward needs and a one-year synthetic-`base` run cannot
+  supply. This is `vol.py`'s v2 (`base` driven bar-by-bar off a real series, per the 2026-08-29
+  v1/v2 decision) actually landing, scoped to Phase 13 rather than Phase 16 because it changes
+  what the pricer ASSUMES market-wide — a parameter/policy question, the same reason `cap=1.28`
+  and the monetisation trigger above live here rather than in the option-instruments phase. The
+  short-window real-IV comparison in Phase 16 (see that phase's 2026-09-20 note) is a smaller,
+  earlier check on the SAME cached series, not a substitute for this.
+
+**Added 2026-09-20 — the phase now starts with a monetisation POLICY run on the full IV history,
+not with the splitter.** The rules give every gain back (Finding 7), and the pricer still assumes a
+synthetic `base`, so a rolling-origin harness built first would validate the wrong strategy on the
+wrong vol. Two changes to how the work is done, one to what is built:
+
+- **A batch script, not more probe cells.** `research/option_overlay_probe.py` is twelve cells written
+  to explain the pricer on one window; its mechanism work is finished (Findings 1-9). The full-history
+  run is ONE command, `src/pipelines/option_monetisation_batch.py`, which skips straight to v2 pricing
+  and reports a table. No new notebook cells.
+- **v2 pricing, both terms live together.** Term A, the vol LEVEL, comes bar by bar from the real SPY IV
+  series (`data/processed/iv_long_history.parquet`, 2006-01-09 to 2026-09-18); term B, the moneyness
+  reference, is each bar's own spot. Enforced in code as "never term B alone" (the 2026-08-29
+  decision). The run window is IV-limited: SPY closes go back to 1993 but real IV starts 2006, so
+  2000 and earlier stay out of reach of v2.
+- **What the option rules must TUNE so they monetise instead of blindly rolling.** A three-state
+  cycle per rule. (1) **Monetise:** when the long leg's value divided by the premium paid reaches
+  `monetise_multiple`, sell the whole structure — do not wait for expiry. (2) **Wait for cheap
+  insurance:** stay unhedged until implied vol has fallen to a re-entry level, because the spike that
+  made the old put pay would make the new one dear. (3) **Reopen and repeat:** the moment the
+  position reopens it is back to step 1 — monetise early on a multiple spike, otherwise roll at
+  expiry as today.
+
+  Parameters to tune (each defaults to "off", so nothing existing moves):
+
+  | parameter | what it sets | note |
+  |---|---|---|
+  | `monetise_multiple` | value / premium paid at which to sell | try 1.5, 2, 3; measured on the LONG legs only, since a collar's net premium can be about zero |
+  | `reentry_iv` or `reentry_iv_pctile` | how cheap vol must get before buying again | absolute level, or percentile of trailing IV (`pctile_window`, 252); exactly one |
+  | `max_flat_bars` | reopen anyway after this many unhedged bars | **`None` waits forever, and in 2008-09 that is an unhedged book through the drawdown** — the sweep must include a finite value |
+  | `gate_rolls` | whether the same vol gate applies to ordinary expiry rolls | default off, as the policy was described; on is a sweepable extension |
+
+  Two things this must not do: report a policy as good because it sat unhedged (the share of bars
+  spent FLAT is a mandatory column), or present a threshold fitted on 20 years as a finding.
+
+  **Amended 2026-09-20 — the phase now runs across THREE plans, and the trigger changed.** The
+  drawdown trigger is PRIMARY (monetise when the underlying is X% below its running peak, because
+  that is the loss event the insurance exists for); the value multiple above is retained as the
+  comparator, and 13-01 reports how often the two fire together. 13-01 is the ENGINE only — its
+  original parameter sweep was 13-02's work in the wrong file and has been removed from it. 13-02
+  is the in-sample grid and surface; 13-03 is CPCV. Each plan is in-sample until 13-03.
+- **Open calibration questions, measured in 13-01 and decided later:** `synthetic_iv_surface` adds
+  `0.06 * sqrt(0.25) = 0.03` to `base` for a 63-bar tenor, which may double-count against IBKR's
+  roughly 30-day ATM series; and `iv_floor = 0.10` sits above the real series' minimum of 0.065.
+
 **Plans:**
-- [ ] 13-01: To be defined during `/paul:plan`
+- [x] 13-01: **COMPLETE 2026-09-26.** Option monetisation policy on the full real-IV history — v2
+  pricing (level and moneyness together), `monetise_drawdown`/`monetise_multiple`, re-entry gate,
+  `max_flat_bars`, and a one-command batch run over 2006-2026. Plan at
+  `.paul/phases/13-walk-forward-validation/13-01-PLAN.md`. SUMMARY:
+  `.paul/phases/13-walk-forward-validation/13-01-SUMMARY.md`.
+  Published as a two-section site (`docs/index.html` hub, `docs/probing/`, `docs/validation/`
+  with a rendered GFC write-up and generated premium-financing stats). Closing the human-verify
+  checkpoint surfaced two bugs, both fixed: `option_monetisation_batch.py` had never once
+  completed a run against the current engine (missing `ledger=NarrowLedger()`) — fixed, which also
+  re-opened and satisfied AC-3b (70.6% trigger agreement within 5 bars) the same day it had been
+  descoped for lack of exactly that run; and a stale `GITHUB_BRANCH` constant (still the feature
+  branch after pushing straight to `master`), also fixed. AC-6's three artefacts — equity series,
+  blotter (`sim.blotter()`), rule history — are genuinely persisted for the GFC window and the
+  full history, for the batch's five named configs AND for the three real structures separately
+- [x] 13-01.1: **COMPLETE 2026-09-20** — one full-history simulator run goes from a projected
+  ~6.5 min to a measured **6.30 s / 5,201 bars / 1.21 ms/bar**, with equity **bit-identical** to the
+  wide ledger. `NarrowLedger` is a constant-width `StateLedger` SUBCLASS handed in through the
+  `ledger=` argument `PortfolioSimulator` already accepts, so nothing on 13-01's DO NOT CHANGE list
+  moved and every existing caller keeps the wide ledger by construction. Also shipped
+  `classify_option_events` (new `portutils/strategies/scoring.py`) and the ladder probe. **On its
+  first real run the probe found 13-01's re-entry gate thrashing** — 281 monetisations against 48
+  rolls over twenty years — which now blocks 13-02. Four findings routed into 13-01.
+  SUMMARY: `phases/13-walk-forward-validation/13-01.1-SUMMARY.md`. Plan written 2026-09-20 at
+  `phases/13-walk-forward-validation/13-01.1-PLAN.md`. 13-01 stopped mid-APPLY because the
+  simulator is QUADRATIC in bars (`13-01-IMPLEMENTATION-CONTEXT.md` section 5: 5.99 ms/bar at 250
+  bars, 28.63 at 2,000), which puts 13-01's own AC-5 run at ~45 min and 13-02's grid at ~11 hours.
+  The cost is the RECORDER, not the rules and not the fill model: `Book` retains every option leg it
+  has ever held, `Book.snapshot` iterates all of them, and `Ledger.record_book` flattens all of them
+  into an ever-widening row — ~82 dead legs over a 20-year window. Fixed by a constant-width
+  `StateLedger` SUBCLASS handed in through the `ledger=` argument `PortfolioSimulator` already
+  accepts, so nothing on 13-01's DO NOT CHANGE list moves and every existing caller keeps the wide
+  ledger by construction. Also delivers `research/validation/option_ladder_probe.py` — equity and
+  spot with every fill marked, classified OPEN / ROLL / MONETISE and hoverable with that bar's
+  state / drawdown / multiple / iv — because 13-01's mechanisms are so far proven only on synthetic
+  paths, and a table of final values cannot say whether a trigger fired on the right BAR.
+  **Blocks both 13-01's Task 3 and 13-02's grid**, and its SUMMARY carries the measured single-run
+  constant both of them size from
+- [ ] 13-02: **The in-sample grid and response surface** — plan written 2026-09-20 at
+  `phases/13-walk-forward-validation/13-02-PLAN.md`. Cartesian product of moneyness x monetisation
+  drawdown for the long put, each combination simulated ONCE over 2006-2026 and scored by slicing
+  the persisted per-bar series. Metric: Calmar with a floored denominator (default 0.02), window
+  peak reset at the slice start. Indicative windows include CALM regimes as well as drawdowns, and
+  ranks are reported separately for each set. Surfaces fitted 1-D first, then a 2-D tensor smooth,
+  per window AND pooled. Produces the trial count 13-03 needs. In-sample by construction; claims
+  nothing validated
+- [ ] 13-04: Synthetic versus listed put prices. **APPLY 2026-12-06, at checkpoint** (plan created same day) at
+  `phases/13-walk-forward-validation/13-04-PLAN.md`. Renames `research/validation/` to
+  `research/put_option_hedging/` and moves `hedge_sleeves.py` under `research/themes/`; then a cell
+  script sets the synthetic v2 put price beside real IBKR prices for listed SPY, QQQ and SMH puts
+  (real bars reach back only to 2026-10-27), backs out real IV to separate level from surface shape,
+  and checks the November 2026 spike. Gate for the semis-versus-broad-tech hedge study.
+- [ ] 13-03: To be defined during `/paul:plan` — CPCV procedure validation at N=6, k=2 (15 splits,
+  5 out-of-sample paths), selection rule = argmax of the fitted surface, plus the PBO figure. Also
+  still unscoped: the `cap = 1.28` sweep, hedge sizing (notional / overhedge) and a tenor axis.
+  **Design decisions taken 2026-09-20 are recorded in
+  [13-walk-forward-validation/CONTEXT.md](phases/13-walk-forward-validation/CONTEXT.md)**: drawdown
+  as the primary monetisation trigger with the value multiple as comparator; long put only for the
+  sweep; per-bar P&L persisted once per configuration so window scoring is a slice rather than a
+  re-run; surrogate staged 1-D to 2-D tensor smooth; walk-forward and CPCV used for different
+  questions. Methodology background lives in the `obsidian_notes` vault at
+  `Knowledge/Finance/Quant finance/Out-of-sample validation of strategy parameters.md`
+
+- [ ] 13-05 (PARKED 2026-12-22, user: "let's hold back on that"): Confidence bands on the spline of
+  score against strike. Return to it after the put-hedging write-up is cleaned up. Not planned yet.
+  - **Why:** the P-spline peaks near 0.91x at the 8% trigger, but fitted to every individual score it
+    explains only 1% of the variation. The bands would show whether 0.90x can be told apart from
+    its neighbours.
+  - **How:** resample the windows, refit the spline each time, shade the middle 90% of curves.
+    Resample whole windows, never single scores, since all 13 strikes share a window's market.
+  - **Small sample, raised by the user:** the windows overlap heavily (20 random ones amount to
+    12 separate stretches). An ordinary bootstrap treats them as independent draws and gives bands that are
+    too narrow. Use blocks of non-overlapping history, and consider more windows first.
+  - **Cost:** the bootstrap needs NO new simulation, because it resamples scores already saved in
+    `data/outputs/option_grid_extended/fresh_grid.csv`. New fresh-start windows do need simulating:
+    the whole 21,567-run grid takes about 5 minutes on four cores (measured 2026-12-22). The time goes
+    on the daily loop in `PortfolioSimulator.run`, about 40% of it on repricing the puts each day.
+  - **Basis, settled 2026-12-22:** hedges start afresh each month and run for one year
+    (`fresh_grid.csv`, 237 windows, about 19 separate years). At 8% the medians are flat from
+    0.875x to 0.975x; the report follows 0.90x, within 0.02 of the top cell (0.975x at 20%). A first
+    grid with 79 quarterly starts had 0.90x at 8% on top. Bands go on the monthly curve.
+  - **Relation to 13-03:** this measures uncertainty in the fitted curve. CPCV measures whether the
+    selection procedure holds out of sample. Neither replaces the other.
 
 ### Phase 14: Regime labelling and scenario guardrails
 
@@ -481,6 +920,25 @@ and how far a simple sleeve gets you.
 
 **Plans:**
 - [ ] 15-01: To be defined during `/paul:plan`
+
+## Milestone v0.6: Any device, remotely hosted
+
+**The goal (user, 2026-12-18):** use the engine from any device (laptop, tablet, phone), above all for analysis and decisions, and in time for sending and receiving orders. It is also deliberate practice in remote hosting with a Python back end. A second version of the app; the local console keeps working as it is.
+
+### Phase 20: Remote architecture
+
+**Goal:** a hosted, logged-in console with its state outside the container, a broker interface, and an evidence-based broker choice.
+**Depends on:** Phase 10 (the console), Phase 17 (the scoring console it hosts)
+**Scoping doc:** `.paul/phases/20-remote-architecture/CONTEXT.md` (hosting options, state, broker trade-offs, what to verify)
+
+**Plans:**
+Target shape (user, 2026-12-18): three tiers, like a hosted client tool: Postgres, Python (FastAPI over the existing `portutils`, figures as Plotly JSON) and a React front end. Free or low-cost tiers: Neon, Cloud Run, Vercel / Cloudflare Pages.
+- [ ] 20-01: FastAPI service over `portutils` (data and Plotly figure JSON), containerised on Cloud Run behind a login
+- [ ] 20-02: Postgres (Neon or Supabase) for the ledger, syntheses, views and private book data; export back to git for public derived files
+- [ ] 20-03: React front end (Vercel or Cloudflare Pages) drawing the API's Plotly JSON; Themes page first; Dash stays local meanwhile
+- [ ] 20-04: Broker interface in `portutils` (IBKR first) and one REST broker evaluated on paper; broker decision recorded
+- [ ] 20-05: Orders from any device: IB Gateway with IBC on an always-on VM, or the chosen REST broker; every safety gate kept
+- [ ] 20-06: Hosted refresh: the 17-10 buttons call the Claude API or queue a Claude Code job
 
 ## Milestone v0.5: Strategy architecture consolidation
 
@@ -513,6 +971,27 @@ sequencing decision in CONTEXT.md
 - Reflection through the existing `ReturnsCalculator` / `PerformanceSummary` / `Fill` paths,
   accepting both full and compressed order/fill payloads
 
+**Added 2026-09-20, from `research/data_inspection/` — real implied-vol history as an
+incremental layer on the option probe, NOT a rebuild.** 11-01 cached genuine (non-synthetic)
+IBKR `OPTION_IMPLIED_VOLATILITY` for SPY/QQQ back to 2006-01-09
+(`data/processed/iv_long_history.parquet`), measured against `vol.py`'s `base=0.16`:
+SPY's own full-history mean is **0.166**, last-5yr mean **0.160** — matches `base` almost
+exactly; QQQ runs richer, mean **0.203**. Two separate uses, on two different slices of that
+same series, deliberately not conflated:
+- **Here (Phase 16):** `research/option_overlay_probe.py` currently prices its ladder with
+  `vol.py`'s frozen `base=0.16` over the probe's existing SHORT window (the same span as the
+  `spy_kmlm` panel, 2025-07-28 to 2026-07-24 — one year, one regime). The incremental step is
+  to add a cell (or cells) to that SAME script — layering richness onto the existing probe
+  rather than opening a new file — that re-prices the same ladder over that SAME short window
+  using the REAL SPY IV series sliced to that window, next to the synthetic `base=0.16` run,
+  so the two can be compared directly on identical dates/strikes. This does NOT need the full
+  2006-2026 history — only the slice matching the probe's own window — and does not touch
+  `vol.py`'s `base` default itself (that stays a Phase 13 parameter question, not a Phase 16
+  code change).
+- **Not here (Phase 13):** the FULL 2006-2026 real IV series is what the walk-forward harness
+  actually needs, since a rolling-origin split requires many years and many regimes of vol
+  history, not one short window. See the new Phase 13 scope note below.
+
 **Scoping doc:** `.paul/phases/16-strategy-architecture/CONTEXT.md` — the full refactor is
 documented there regardless of what is built when. Two of the five design frictions are now
 resolved: the kts weight ladder becomes `ConstrainedWeightRule` (a rule that recommends a
@@ -534,8 +1013,14 @@ Track B migrates working code and is separately gated and individually skippable
   wrapping the pricer), `RollCalendar`. See the "Landed ahead of the plans" section of
   `.paul/phases/16-strategy-architecture/CONTEXT.md` and
   `research/option_overlay_probe.md`
-- [ ] 16-03: Option rules — `rules/options.py`, the three structures plus theta drag.
-  Economics spec: 12-01 AC-3 through AC-6
+  **Complete 2026-09-19** (`16-02-SUMMARY.md`): `black_scholes_call`/`black_scholes_delta`,
+  `SyntheticContract`/`OptionLeg`, `RollCalendar`, 28 offline tests; built without the rest of 16-01's skeleton
+- [x] 16-03: Option rules — `rules/options.py`, the three structures plus theta drag.
+  Economics spec: 12-01 AC-3 through AC-6.
+  **Complete 2026-09-20** (`16-03-SUMMARY.md`): the three structures run and ROLL through
+  `PortfolioSimulator` via an additive synthetic-marks hook (16 pipeline CSVs byte-identical),
+  10 offline tests, `fig_overlay_values` + Finding 7. Theta drag is reported as measured premium
+  in cell 10 rather than as a `PerformanceSummary` field — that part of 12-01 AC-4 stays open
 - [ ] 16-04: `ConstrainedWeightRule` written fresh against stages 2-3, tested standalone.
   kts.py untouched
 
@@ -548,4 +1033,15 @@ Track B migrates working code and is separately gated and individually skippable
 
 ---
 *Roadmap created: 2026-08-01 — migrated from 12 pre-existing plans in `.claude/plans/`*
-*Last updated: 2026-08-31 — 10-01's static-export pattern seeded end to end into `docs/`; Phase 10 split into Track A (10-01 static) / Track B (10-02 gated live); Phase 11 gains 11-02 (IBKR message reference), the ragged-history blocker (now TWO sites: `panel.py` and `cache_prices.py`) and its measured starting position; 12-01 vol surface staged v1/v2*
+*Last updated: 2026-12-18 — milestone v0.6 (any device, remotely hosted) scoped as Phase 20; 17-05 batch applied (34 proposed answers, 19 syntheses)*
+*Previously updated: 2026-12-14 — v0.3 research half restructured into Phases 9, 17, 18, 19; the research plans moved from `.claude/plans/` into their phase folders*
+*Previously updated: 2026-12-06 — 12-02 complete (listed IBKR options: contract fields, chain, resolve, greeks; paper put orders placed), prerequisite for 10-03/10-04*
+*Previously updated: 2026-12-05 — Phase 10 Track B re-scoped into 10-02 (console shell, live read-only state), 10-03 (forward view of rebalancing and hedging) and 10-04 (gated order control); local Dash console recommended; top-level `models/` removed in favour of `src/portutils/analysis/`*
+*Previously updated: 2026-09-26 — 13-01 COMPLETE: published as a two-section site, the
+full-history batch run to completion for the first time (missing `ledger=NarrowLedger()` found and
+fixed), AC-3b re-opened and satisfied the same day it was descoped (70.6% trigger agreement within
+5 bars), the monetise/reopen thrash from 13-01.1 re-confirmed resolved. 13-02 unblocked*
+*Previously updated: 2026-09-20 (latest) — 13-01.1 COMPLETE: one full-history run 6.5 min -> 6.3 s, equity bit-identical; the ladder probe found 13-01's monetise/reopen thrash (281 monetisations vs 48 rolls), which blocks 13-02 until 13-01 resolves it*
+*Previously updated: 2026-09-20 (later) — Phase 13 gains 13-01.1, an interruption plan fixing the quadratic simulator cost found while implementing 13-01 Task 3; 13-01 Tasks 1-2 marked complete and Task 3 amended into a staged, probe-inspected ladder; 13-02 reduced to consuming 13-01.1's measured constant and its narrow-ledger artefact contract*
+*Previously updated: 2026-09-20 — Phase 13 gains 13-01 (option monetisation policy on the full real-IV history, run as a batch script) and a 13-02 placeholder for the walk-forward split and sweep*
+*Previously updated: 2026-08-31 — 10-01's static-export pattern seeded end to end into `docs/`; Phase 10 split into Track A (10-01 static) / Track B (10-02 gated live); Phase 11 gains 11-02 (IBKR message reference), the ragged-history blocker (now TWO sites: `panel.py` and `cache_prices.py`) and its measured starting position; 12-01 vol surface staged v1/v2*

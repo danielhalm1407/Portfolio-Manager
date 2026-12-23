@@ -1,0 +1,3161 @@
+{
+  "ibkr_pull": "data/raw/market/ibkr_personal_20261207_122148",
+  "yahoo_cache": "data/raw/market/personal_20261207_115334",
+  "rule": "combined_close = ibkr_close where IBKR has a close and agrees with Yahoo (median gap < 1%), else yahoo_close; both split-adjusted, broker quote units",
+  "instruments": {
+    "2PAL": {
+      "isin": "IE00B94QLN63",
+      "ibkr_listing": {
+        "con_id": null,
+        "primary_exchange": null,
+        "currency": "USD"
+      },
+      "yahoo_listing": "2PAL.L",
+      "quote_currency": "USD",
+      "ibkr_error": "RuntimeError: TWS refused contract details for STK SMART: 200 No security definition has been found for the request",
+      "ibkr_used": null,
+      "days_ibkr": 0,
+      "days_yahoo": 1083,
+      "first": "2022-08-24",
+      "last": "2026-12-04"
+    },
+    "3SOI": {
+      "isin": "XS2819844387",
+      "ibkr_listing": {
+        "con_id": 717308220,
+        "primary_exchange": "LSEETF",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "3SOI.DE",
+      "quote_currency": "GBX",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.007202319163570947,
+      "max_gap": 0.08629132799469996,
+      "overlap_days": 580,
+      "ibkr_used": true,
+      "days_ibkr": 1242,
+      "days_yahoo": 20,
+      "first": "2021-12-08",
+      "last": "2026-12-07"
+    },
+    "5MVL": {
+      "isin": "IE00BG0SKF03",
+      "ibkr_listing": {
+        "con_id": 395578220,
+        "primary_exchange": "IBIS2",
+        "currency": "EUR"
+      },
+      "yahoo_listing": "5MVL.DE",
+      "quote_currency": "EUR",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 3.2395049809341714e-08,
+      "max_gap": 0.12925022720774593,
+      "overlap_days": 1072,
+      "ibkr_used": true,
+      "days_ibkr": 1274,
+      "days_yahoo": 0,
+      "first": "2021-12-08",
+      "last": "2026-12-07"
+    },
+    "8PSB": {
+      "isin": "IE00B43VDT70",
+      "ibkr_listing": {
+        "con_id": 515606240,
+        "primary_exchange": "FWB2",
+        "currency": "EUR"
+      },
+      "yahoo_listing": "8PSB.DE",
+      "quote_currency": "EUR",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 3.2227321367095385e-08,
+      "max_gap": 0.1259633444614502,
+      "overlap_days": 1091,
+      "ibkr_used": true,
+      "days_ibkr": 1274,
+      "days_yahoo": 0,
+      "first": "2021-12-08",
+      "last": "2026-12-07"
+    },
+    "AAPL": {
+      "isin": "US0378331005",
+      "ibkr_listing": {
+        "con_id": 265598,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "AAPL",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.1842474717814753e-08,
+      "max_gap": 5.658826518484261e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "ABNB": {
+      "isin": "US0090661010",
+      "ibkr_listing": {
+        "con_id": 459530964,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "ABNB",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.1712968534259858e-08,
+      "max_gap": 4.7480161943891375e-05,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "ACGL": {
+      "isin": "BMG0450A1053",
+      "ibkr_listing": {
+        "con_id": 10763362,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "ACGL",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.0139185208378763e-08,
+      "max_gap": 0.00012946072940600573,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "AGNC": {
+      "isin": "US00123Q1040",
+      "ibkr_listing": {
+        "con_id": 249963585,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "AGNC",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.3260349646392342e-08,
+      "max_gap": 0.0012755296419975082,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "AIAA": {
+      "isin": "IE000Q9W2IR3",
+      "ibkr_listing": {
+        "con_id": 747339244,
+        "primary_exchange": "IBIS2",
+        "currency": "EUR"
+      },
+      "yahoo_listing": "AIAA.DE",
+      "quote_currency": "EUR",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 4.2620004969684544e-08,
+      "max_gap": 0.04208230465796192,
+      "overlap_days": 500,
+      "ibkr_used": true,
+      "days_ibkr": 507,
+      "days_yahoo": 2,
+      "first": "2024-12-09",
+      "last": "2026-12-07"
+    },
+    "AINF": {
+      "isin": "IE000X59ZHE2",
+      "ibkr_listing": {
+        "con_id": 747043250,
+        "primary_exchange": "LSEETF",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "AINF.L",
+      "quote_currency": "GBP",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.0015145264170923212,
+      "max_gap": 0.031976064341249444,
+      "overlap_days": 448,
+      "ibkr_used": true,
+      "days_ibkr": 450,
+      "days_yahoo": 55,
+      "first": "2024-12-09",
+      "last": "2026-12-07"
+    },
+    "AIRC": {
+      "isin": "US03750L1098",
+      "ibkr_listing": {
+        "con_id": null,
+        "primary_exchange": null,
+        "currency": "USD"
+      },
+      "yahoo_listing": null,
+      "quote_currency": "USD",
+      "ibkr_error": "RuntimeError: TWS refused contract details for STK SMART: 200 No security definition has been found for the request",
+      "ibkr_used": null,
+      "days_ibkr": 0,
+      "days_yahoo": 0,
+      "first": null,
+      "last": null
+    },
+    "ALAG": {
+      "isin": "LU1681045297",
+      "ibkr_listing": {
+        "con_id": 310035764,
+        "primary_exchange": "LSE",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "ALAU.SW",
+      "quote_currency": "GBX",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.0041978906753599166,
+      "max_gap": 0.025600050761294346,
+      "overlap_days": 670,
+      "ibkr_used": true,
+      "days_ibkr": 758,
+      "days_yahoo": 387,
+      "first": "2021-12-13",
+      "last": "2026-12-04"
+    },
+    "ALB": {
+      "isin": "US0126531013",
+      "ibkr_listing": {
+        "con_id": 4347,
+        "primary_exchange": "NYSE",
+        "currency": "USD"
+      },
+      "yahoo_listing": "ALB",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.0788540333605e-08,
+      "max_gap": 0.0002268219898686752,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "AMAT": {
+      "isin": "US0382221051",
+      "ibkr_listing": {
+        "con_id": 266093,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "AMAT",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.021477851776865e-08,
+      "max_gap": 6.178602358641871e-05,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "AMD": {
+      "isin": "US0079031078",
+      "ibkr_listing": {
+        "con_id": 4391,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "AMD",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.0738087580518538e-08,
+      "max_gap": 0.00010348190088982356,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "AMZN": {
+      "isin": "US0231351067",
+      "ibkr_listing": {
+        "con_id": 3691937,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "AMZN",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 1.9812321117029796e-08,
+      "max_gap": 5.6801103931469754e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "ANET": {
+      "isin": "US0404132054",
+      "ibkr_listing": {
+        "con_id": 740948854,
+        "primary_exchange": "NYSE",
+        "currency": "USD"
+      },
+      "yahoo_listing": "ANET",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.291109524321655e-08,
+      "max_gap": 0.0002845460944453926,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1253,
+      "days_yahoo": 0,
+      "first": "2021-12-08",
+      "last": "2026-12-04"
+    },
+    "ARMR": {
+      "isin": "IE000JCW3DZ3",
+      "ibkr_listing": {
+        "con_id": null,
+        "primary_exchange": null,
+        "currency": "USD"
+      },
+      "yahoo_listing": "ARMR.L",
+      "quote_currency": "USD",
+      "ibkr_error": "RuntimeError: TWS refused contract details for STK SMART: 200 No security definition has been found for the request",
+      "ibkr_used": null,
+      "days_ibkr": 0,
+      "days_yahoo": 563,
+      "first": "2024-09-16",
+      "last": "2026-12-04"
+    },
+    "ASML": {
+      "isin": "NL0010273215",
+      "ibkr_listing": {
+        "con_id": 117589399,
+        "primary_exchange": "AEB",
+        "currency": "EUR"
+      },
+      "yahoo_listing": "ASML.AS",
+      "quote_currency": "EUR",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.0012327363139262304,
+      "max_gap": 0.014335060449049974,
+      "overlap_days": 1096,
+      "ibkr_used": true,
+      "days_ibkr": 1279,
+      "days_yahoo": 0,
+      "first": "2021-12-09",
+      "last": "2026-12-07"
+    },
+    "ATKR": {
+      "isin": "US0476491081",
+      "ibkr_listing": {
+        "con_id": null,
+        "primary_exchange": null,
+        "currency": "USD"
+      },
+      "yahoo_listing": "ATKR",
+      "quote_currency": "USD",
+      "ibkr_error": "RuntimeError: TWS refused contract details for STK SMART: 200 No security definition has been found for the request",
+      "ibkr_used": null,
+      "days_ibkr": 0,
+      "days_yahoo": 0,
+      "first": null,
+      "last": null
+    },
+    "ATVI": {
+      "isin": "US00507V1098",
+      "ibkr_listing": {
+        "con_id": null,
+        "primary_exchange": null,
+        "currency": "USD"
+      },
+      "yahoo_listing": null,
+      "quote_currency": "USD",
+      "ibkr_error": "RuntimeError: TWS refused contract details for STK SMART: 200 No security definition has been found for the request",
+      "ibkr_used": null,
+      "days_ibkr": 0,
+      "days_yahoo": 0,
+      "first": null,
+      "last": null
+    },
+    "AZO": {
+      "isin": "US0533321024",
+      "ibkr_listing": {
+        "con_id": 4750,
+        "primary_exchange": "NYSE",
+        "currency": "USD"
+      },
+      "yahoo_listing": "AZO",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 1.9515247084989085e-08,
+      "max_gap": 5.5254190112208335e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "BABA": {
+      "isin": "US01609W1027",
+      "ibkr_listing": {
+        "con_id": 166090175,
+        "primary_exchange": "NYSE",
+        "currency": "USD"
+      },
+      "yahoo_listing": "BABA",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.1194601851348693e-08,
+      "max_gap": 0.016620973993357935,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "BATG": {
+      "isin": "IE00BF0M2Z96",
+      "ibkr_listing": {
+        "con_id": 304021380,
+        "primary_exchange": "LSEETF",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "BATG.L",
+      "quote_currency": "GBX",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.00041194688388274114,
+      "max_gap": 0.024154615919493416,
+      "overlap_days": 1080,
+      "ibkr_used": true,
+      "days_ibkr": 1259,
+      "days_yahoo": 1,
+      "first": "2021-12-09",
+      "last": "2026-12-07"
+    },
+    "BATS": {
+      "isin": "GB0002875804",
+      "ibkr_listing": {
+        "con_id": 908931,
+        "primary_exchange": "LSE",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "BATS.L",
+      "quote_currency": "GBX",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.0011222199551111922,
+      "max_gap": 0.010817557728312832,
+      "overlap_days": 1083,
+      "ibkr_used": true,
+      "days_ibkr": 1260,
+      "days_yahoo": 0,
+      "first": "2021-12-09",
+      "last": "2026-12-07"
+    },
+    "BHP": {
+      "isin": "AU000000BHP4",
+      "ibkr_listing": {
+        "con_id": 542125739,
+        "primary_exchange": "LSE",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "BHP.L",
+      "quote_currency": "GBX",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.0010295126973232094,
+      "max_gap": 0.005994754589733975,
+      "overlap_days": 1083,
+      "ibkr_used": true,
+      "days_ibkr": 1226,
+      "days_yahoo": 0,
+      "first": "2022-01-31",
+      "last": "2026-12-07"
+    },
+    "BKCG": {
+      "isin": "IE000XAGSCY5",
+      "ibkr_listing": {
+        "con_id": 541416720,
+        "primary_exchange": "LSEETF",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "BKCG.L",
+      "quote_currency": "GBP",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.0011548024534523416,
+      "max_gap": 0.06570963805990093,
+      "overlap_days": 1058,
+      "ibkr_used": true,
+      "days_ibkr": 1204,
+      "days_yahoo": 23,
+      "first": "2022-01-27",
+      "last": "2026-12-04"
+    },
+    "BNKE": {
+      "isin": "LU1829219390",
+      "ibkr_listing": {
+        "con_id": 375664602,
+        "primary_exchange": "LSE",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "BNKE.L",
+      "quote_currency": "GBP",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.0008284751513710775,
+      "max_gap": 79.14816683631926,
+      "overlap_days": 961,
+      "ibkr_used": true,
+      "days_ibkr": 1084,
+      "days_yahoo": 120,
+      "first": "2021-12-09",
+      "last": "2026-12-07"
+    },
+    "BRK.B": {
+      "isin": "US0846707026",
+      "ibkr_listing": {
+        "con_id": 72063691,
+        "primary_exchange": "NYSE",
+        "currency": "USD"
+      },
+      "yahoo_listing": "BRK-B",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 1.9404730822181193e-08,
+      "max_gap": 5.664296942597957e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "BRLA": {
+      "isin": "GB0005058408",
+      "ibkr_listing": {
+        "con_id": 70942394,
+        "primary_exchange": "LSE",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "BRLA.L",
+      "quote_currency": "GBX",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.004750620627397839,
+      "max_gap": 0.04956268221574334,
+      "overlap_days": 1032,
+      "ibkr_used": true,
+      "days_ibkr": 1208,
+      "days_yahoo": 51,
+      "first": "2021-12-09",
+      "last": "2026-12-07"
+    },
+    "BRO": {
+      "isin": "US1152361010",
+      "ibkr_listing": {
+        "con_id": 6607613,
+        "primary_exchange": "NYSE",
+        "currency": "USD"
+      },
+      "yahoo_listing": "BRO",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.0877426010201816e-08,
+      "max_gap": 5.6262245973215386e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "BTEC": {
+      "isin": "IE00BYXG2H39",
+      "ibkr_listing": {
+        "con_id": null,
+        "primary_exchange": null,
+        "currency": "USD"
+      },
+      "yahoo_listing": "BTEC.L",
+      "quote_currency": "USD",
+      "ibkr_error": "RuntimeError: TWS refused contract details for STK SMART: 200 No security definition has been found for the request",
+      "ibkr_used": null,
+      "days_ibkr": 0,
+      "days_yahoo": 1083,
+      "first": "2022-08-24",
+      "last": "2026-12-04"
+    },
+    "BX": {
+      "isin": "US09260D1072",
+      "ibkr_listing": {
+        "con_id": 372834689,
+        "primary_exchange": "NYSE",
+        "currency": "USD"
+      },
+      "yahoo_listing": "BX",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 1.9639661230641536e-08,
+      "max_gap": 5.718918039132603e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "BYDDY": {
+      "isin": "US05606L1008",
+      "ibkr_listing": {
+        "con_id": 54740723,
+        "primary_exchange": "PINK",
+        "currency": "USD"
+      },
+      "yahoo_listing": "BYDDY",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.520328468147426e-08,
+      "max_gap": 0.0004960241809425225,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "CBUK": {
+      "isin": "IE000NFR7C63",
+      "ibkr_listing": {
+        "con_id": 603522561,
+        "primary_exchange": "IBIS2",
+        "currency": "EUR"
+      },
+      "yahoo_listing": "CBUK.DE",
+      "quote_currency": "EUR",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 5.412101905521993e-08,
+      "max_gap": 0.02517243131110425,
+      "overlap_days": 1008,
+      "ibkr_used": true,
+      "days_ibkr": 1011,
+      "days_yahoo": 82,
+      "first": "2022-08-24",
+      "last": "2026-12-07"
+    },
+    "CCJ": {
+      "isin": "CA13321L1085",
+      "ibkr_listing": {
+        "con_id": 1447060,
+        "primary_exchange": "NYSE",
+        "currency": "USD"
+      },
+      "yahoo_listing": "CCJ",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.0198850592123563e-08,
+      "max_gap": 5.562134841596844e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "CELH": {
+      "isin": "US15118V2079",
+      "ibkr_listing": {
+        "con_id": 71364351,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "CELH",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 1.9415632879216105e-08,
+      "max_gap": 0.00022828972785915447,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "CHTR": {
+      "isin": "US16119P1084",
+      "ibkr_listing": {
+        "con_id": 233674866,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "CHTR",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.010049637846123e-08,
+      "max_gap": 2.5688128014622613e-05,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "CNX1": {
+      "isin": "IE00B53SZB19",
+      "ibkr_listing": {
+        "con_id": 78999236,
+        "primary_exchange": "LSEETF",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "CNX1.L",
+      "quote_currency": "GBX",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.00019233252092937247,
+      "max_gap": 0.013269149228044785,
+      "overlap_days": 1076,
+      "ibkr_used": true,
+      "days_ibkr": 1259,
+      "days_yahoo": 0,
+      "first": "2021-12-09",
+      "last": "2026-12-04"
+    },
+    "COPG": {
+      "isin": "IE0003Z9E2Y3",
+      "ibkr_listing": {
+        "con_id": 528621070,
+        "primary_exchange": "LSEETF",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "COPG.L",
+      "quote_currency": "GBP",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.0006544829381908146,
+      "max_gap": 0.08319326016710005,
+      "overlap_days": 1073,
+      "ibkr_used": true,
+      "days_ibkr": 1252,
+      "days_yahoo": 8,
+      "first": "2021-12-09",
+      "last": "2026-12-07"
+    },
+    "CPRT": {
+      "isin": "US2172041061",
+      "ibkr_listing": {
+        "con_id": 4728523,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "CPRT",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 1.933940263487699e-08,
+      "max_gap": 0.00030142205297667424,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "CRM": {
+      "isin": "US79466L3024",
+      "ibkr_listing": {
+        "con_id": 29624264,
+        "primary_exchange": "NYSE",
+        "currency": "USD"
+      },
+      "yahoo_listing": "CRM",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.0491910279751835e-08,
+      "max_gap": 5.707776140617682e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "CROX": {
+      "isin": "US2270461096",
+      "ibkr_listing": {
+        "con_id": 37792836,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "CROX",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.063567139387601e-08,
+      "max_gap": 0.00012068164520506741,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "DECK": {
+      "isin": "US2435371073",
+      "ibkr_listing": {
+        "con_id": 268376,
+        "primary_exchange": "NYSE",
+        "currency": "USD"
+      },
+      "yahoo_listing": "DECK",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.106597718487535e-08,
+      "max_gap": 0.009477795265427247,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "DNN": {
+      "isin": "CA2483561072",
+      "ibkr_listing": {
+        "con_id": 41983555,
+        "primary_exchange": "AMEX",
+        "currency": "USD"
+      },
+      "yahoo_listing": "DNN",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.1745017342311712e-08,
+      "max_gap": 0.0031958466993158297,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "DOC": {
+      "isin": "US42250P1030",
+      "ibkr_listing": {
+        "con_id": 389700396,
+        "primary_exchange": "NYSE",
+        "currency": "USD"
+      },
+      "yahoo_listing": "DOC",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.278402744249064e-08,
+      "max_gap": 5.707776140617682e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1253,
+      "days_yahoo": 0,
+      "first": "2021-12-08",
+      "last": "2026-12-04"
+    },
+    "DOCT": {
+      "isin": "IE00BK5BC677",
+      "ibkr_listing": {
+        "con_id": null,
+        "primary_exchange": null,
+        "currency": "USD"
+      },
+      "yahoo_listing": "DOCT.L",
+      "quote_currency": "USD",
+      "ibkr_error": "RuntimeError: TWS refused contract details for STK SMART: 200 No security definition has been found for the request",
+      "ibkr_used": null,
+      "days_ibkr": 0,
+      "days_yahoo": 1083,
+      "first": "2022-08-24",
+      "last": "2026-12-04"
+    },
+    "EMLB": {
+      "isin": "IE00B4P11460",
+      "ibkr_listing": {
+        "con_id": null,
+        "primary_exchange": null,
+        "currency": "USD"
+      },
+      "yahoo_listing": "EMLB.L",
+      "quote_currency": "USD",
+      "ibkr_error": "RuntimeError: TWS refused contract details for STK SMART: 200 No security definition has been found for the request",
+      "ibkr_used": null,
+      "days_ibkr": 0,
+      "days_yahoo": 1082,
+      "first": "2022-08-24",
+      "last": "2026-12-04"
+    },
+    "EMLC": {
+      "isin": "IE00BDS67326",
+      "ibkr_listing": {
+        "con_id": null,
+        "primary_exchange": null,
+        "currency": "USD"
+      },
+      "yahoo_listing": "EMLC.L",
+      "quote_currency": "USD",
+      "ibkr_error": "RuntimeError: TWS refused contract details for STK SMART: 200 No security definition has been found for the request",
+      "ibkr_used": null,
+      "days_ibkr": 0,
+      "days_yahoo": 1082,
+      "first": "2022-08-24",
+      "last": "2026-12-04"
+    },
+    "ENVX": {
+      "isin": "US2935941078",
+      "ibkr_listing": {
+        "con_id": 502252061,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "ENVX",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.28059999999999996,
+      "max_gap": 0.2810870906629799,
+      "overlap_days": 1075,
+      "ibkr_rejected": "median gap 28.06% vs Yahoo exceeds 1%",
+      "ibkr_used": false,
+      "days_ibkr": 0,
+      "days_yahoo": 1075,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "EQGB": {
+      "isin": "IE00BYVTMW98",
+      "ibkr_listing": {
+        "con_id": 292729981,
+        "primary_exchange": "LSEETF",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "EQGB.L",
+      "quote_currency": "GBX",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.000223114680945935,
+      "max_gap": 0.009856153436334614,
+      "overlap_days": 1083,
+      "ibkr_used": true,
+      "days_ibkr": 1260,
+      "days_yahoo": 0,
+      "first": "2021-12-09",
+      "last": "2026-12-07"
+    },
+    "EQQQ": {
+      "isin": "IE0032077012",
+      "ibkr_listing": {
+        "con_id": 35628280,
+        "primary_exchange": "LSEETF",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "EQQQ.L",
+      "quote_currency": "GBX",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.0001288194981192703,
+      "max_gap": 0.005454016580210386,
+      "overlap_days": 1081,
+      "ibkr_used": true,
+      "days_ibkr": 1260,
+      "days_yahoo": 0,
+      "first": "2021-12-09",
+      "last": "2026-12-07"
+    },
+    "ESIF": {
+      "isin": "IE00BMW42306",
+      "ibkr_listing": {
+        "con_id": 456674962,
+        "primary_exchange": "LSEETF",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "ESIF.L",
+      "quote_currency": "GBP",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.00027261072374307194,
+      "max_gap": 0.1249188179701115,
+      "overlap_days": 1044,
+      "ibkr_used": true,
+      "days_ibkr": 1222,
+      "days_yahoo": 38,
+      "first": "2021-12-09",
+      "last": "2026-12-07"
+    },
+    "ETN": {
+      "isin": "IE00B8KQN827",
+      "ibkr_listing": {
+        "con_id": 118017869,
+        "primary_exchange": "NYSE",
+        "currency": "USD"
+      },
+      "yahoo_listing": "ETN",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.2006545918884513e-08,
+      "max_gap": 5.2766248703761676e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "EXPE": {
+      "isin": "US30212P3038",
+      "ibkr_listing": {
+        "con_id": 98542021,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "EXPE",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.084330685825364e-08,
+      "max_gap": 0.00010310417493275548,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "FCHP": {
+      "isin": "IE000KXTLDE2",
+      "ibkr_listing": {
+        "con_id": 747742127,
+        "primary_exchange": "LSEETF",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "FCHP.L",
+      "quote_currency": "GBX",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.0053389667754946135,
+      "max_gap": 0.06718172657037291,
+      "overlap_days": 281,
+      "ibkr_used": true,
+      "days_ibkr": 284,
+      "days_yahoo": 219,
+      "first": "2024-12-11",
+      "last": "2026-12-07"
+    },
+    "FGRD": {
+      "isin": "IE000J80JTL1",
+      "ibkr_listing": {
+        "con_id": 557964615,
+        "primary_exchange": "LSEETF",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "FGRD.L",
+      "quote_currency": "GBX",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.0006692942663790724,
+      "max_gap": 0.03458481775828992,
+      "overlap_days": 1053,
+      "ibkr_used": true,
+      "days_ibkr": 1140,
+      "days_yahoo": 28,
+      "first": "2022-04-25",
+      "last": "2026-12-07"
+    },
+    "FJTSY": {
+      "isin": "US3595903044",
+      "ibkr_listing": {
+        "con_id": 65133963,
+        "primary_exchange": "PINK",
+        "currency": "USD"
+      },
+      "yahoo_listing": "FJTSY",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.163052270631738e-08,
+      "max_gap": 0.00033491661577833565,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "FTNT": {
+      "isin": "US34959E1091",
+      "ibkr_listing": {
+        "con_id": 70236214,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "FTNT",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.0250549903622073e-08,
+      "max_gap": 0.00018567269088942684,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "GDGB": {
+      "isin": "IE00BQQP9F84",
+      "ibkr_listing": {
+        "con_id": 279156962,
+        "primary_exchange": "LSEETF",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "GDGB.L",
+      "quote_currency": "GBP",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.0003019001270299082,
+      "max_gap": 0.02089269228869639,
+      "overlap_days": 1081,
+      "ibkr_used": true,
+      "days_ibkr": 1260,
+      "days_yahoo": 0,
+      "first": "2021-12-09",
+      "last": "2026-12-07"
+    },
+    "GGRG": {
+      "isin": "IE00BZ56SW52",
+      "ibkr_listing": {
+        "con_id": 236177965,
+        "primary_exchange": "LSEETF",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "GGRG.L",
+      "quote_currency": "GBX",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.0002730377920088234,
+      "max_gap": 0.24706960107098275,
+      "overlap_days": 1082,
+      "ibkr_used": true,
+      "days_ibkr": 1260,
+      "days_yahoo": 0,
+      "first": "2021-12-09",
+      "last": "2026-12-07"
+    },
+    "GOLD": {
+      "isin": "FR0013416716",
+      "ibkr_listing": {
+        "con_id": 368504689,
+        "primary_exchange": "SBF",
+        "currency": "EUR"
+      },
+      "yahoo_listing": "GLDA.DE",
+      "quote_currency": "EUR",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.0004958244382783361,
+      "max_gap": 0.013060279419082388,
+      "overlap_days": 1090,
+      "ibkr_used": true,
+      "days_ibkr": 1279,
+      "days_yahoo": 0,
+      "first": "2021-12-09",
+      "last": "2026-12-07"
+    },
+    "GOOGL": {
+      "isin": "US02079K3059",
+      "ibkr_listing": {
+        "con_id": 208813719,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "GOOGL",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.147423860954234e-08,
+      "max_gap": 7.783560432961245e-05,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "GRMN": {
+      "isin": "CH0114405324",
+      "ibkr_listing": {
+        "con_id": 76791198,
+        "primary_exchange": "NYSE",
+        "currency": "USD"
+      },
+      "yahoo_listing": "GRMN",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 1.9533036299534956e-08,
+      "max_gap": 5.702221450576417e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1254,
+      "days_yahoo": 0,
+      "first": "2021-12-07",
+      "last": "2026-12-04"
+    },
+    "GWW": {
+      "isin": "US3848021040",
+      "ibkr_listing": {
+        "con_id": 7867,
+        "primary_exchange": "NYSE",
+        "currency": "USD"
+      },
+      "yahoo_listing": "GWW",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.051343273024031e-08,
+      "max_gap": 5.720313844825853e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "HEMC": {
+      "isin": "IE000KCS7J59",
+      "ibkr_listing": {
+        "con_id": 570487066,
+        "primary_exchange": "LSEETF",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "HEMC.L",
+      "quote_currency": "GBP",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.0008355270444910801,
+      "max_gap": 0.24486958846228357,
+      "overlap_days": 1011,
+      "ibkr_used": true,
+      "days_ibkr": 1051,
+      "days_yahoo": 71,
+      "first": "2022-06-30",
+      "last": "2026-12-04"
+    },
+    "HUBB": {
+      "isin": "US4435106079",
+      "ibkr_listing": {
+        "con_id": 216386790,
+        "primary_exchange": "NYSE",
+        "currency": "USD"
+      },
+      "yahoo_listing": "HUBB",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 1.826807372040662e-08,
+      "max_gap": 5.677358561051449e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "HWM": {
+      "isin": "US4432011082",
+      "ibkr_listing": {
+        "con_id": 403121976,
+        "primary_exchange": "NYSE",
+        "currency": "USD"
+      },
+      "yahoo_listing": "HWM",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 1.9698290998348966e-08,
+      "max_gap": 5.718918039132603e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "IAIX": {
+      "isin": "IE000LGWDNE5",
+      "ibkr_listing": {
+        "con_id": 739040292,
+        "primary_exchange": "LSEETF",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "IAIX.L",
+      "quote_currency": "GBX",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.004552378546946512,
+      "max_gap": 0.24121937596846166,
+      "overlap_days": 430,
+      "ibkr_used": true,
+      "days_ibkr": 432,
+      "days_yahoo": 102,
+      "first": "2024-10-29",
+      "last": "2026-12-07"
+    },
+    "IBM": {
+      "isin": "US4592001014",
+      "ibkr_listing": {
+        "con_id": 8314,
+        "primary_exchange": "NYSE",
+        "currency": "USD"
+      },
+      "yahoo_listing": "IBM",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 1.9659429861818012e-08,
+      "max_gap": 5.719588602737247e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "IBN": {
+      "isin": "US45104G1040",
+      "ibkr_listing": {
+        "con_id": 8068883,
+        "primary_exchange": "NYSE",
+        "currency": "USD"
+      },
+      "yahoo_listing": "IBN",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 1.8944931068354265e-08,
+      "max_gap": 5.6636393019893205e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "IGUS": {
+      "isin": "IE00B3Y8X563",
+      "ibkr_listing": {
+        "con_id": 79667181,
+        "primary_exchange": "LSEETF",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "IGUS.L",
+      "quote_currency": "GBX",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.00013308154163399477,
+      "max_gap": 0.014222824246528987,
+      "overlap_days": 1078,
+      "ibkr_used": true,
+      "days_ibkr": 1260,
+      "days_yahoo": 0,
+      "first": "2021-12-09",
+      "last": "2026-12-07"
+    },
+    "IJPH": {
+      "isin": "IE00B7XYN974",
+      "ibkr_listing": {
+        "con_id": 111605942,
+        "primary_exchange": "LSEETF",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "IJPH.L",
+      "quote_currency": "GBP",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.00031812677162190717,
+      "max_gap": 0.020212750902116827,
+      "overlap_days": 1082,
+      "ibkr_used": true,
+      "days_ibkr": 1259,
+      "days_yahoo": 1,
+      "first": "2021-12-09",
+      "last": "2026-12-07"
+    },
+    "INTC": {
+      "isin": "US4581401001",
+      "ibkr_listing": {
+        "con_id": 270639,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "INTC",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.0198850370078958e-08,
+      "max_gap": 5.707776140617682e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "INTU": {
+      "isin": "US4612021034",
+      "ibkr_listing": {
+        "con_id": 270662,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "INTU",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.1731192179075265e-08,
+      "max_gap": 5.437631955818034e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "IUKP": {
+      "isin": "IE00B1TXLS18",
+      "ibkr_listing": {
+        "con_id": 43490728,
+        "primary_exchange": "LSEETF",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "IUKP.L",
+      "quote_currency": "GBX",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.0003429607737306384,
+      "max_gap": 0.005280528052805211,
+      "overlap_days": 1083,
+      "ibkr_used": true,
+      "days_ibkr": 1260,
+      "days_yahoo": 0,
+      "first": "2021-12-09",
+      "last": "2026-12-07"
+    },
+    "IWFQ": {
+      "isin": "IE00BP3QZ601",
+      "ibkr_listing": {
+        "con_id": 169449228,
+        "primary_exchange": "LSEETF",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "IWFQ.L",
+      "quote_currency": "GBX",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.0001611863313990547,
+      "max_gap": 0.007729861676159411,
+      "overlap_days": 1081,
+      "ibkr_used": true,
+      "days_ibkr": 1260,
+      "days_yahoo": 0,
+      "first": "2021-12-09",
+      "last": "2026-12-07"
+    },
+    "JPM": {
+      "isin": "US46625H1005",
+      "ibkr_listing": {
+        "con_id": 1520593,
+        "primary_exchange": "NYSE",
+        "currency": "USD"
+      },
+      "yahoo_listing": "JPM",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.1613016043531275e-08,
+      "max_gap": 5.6046978613721876e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "KOO": {
+      "isin": "GB00BMCZLK30",
+      "ibkr_listing": {
+        "con_id": 443363790,
+        "primary_exchange": "LSE",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "KOO.L",
+      "quote_currency": "GBX",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.0,
+      "max_gap": 0.276595744680851,
+      "overlap_days": 896,
+      "ibkr_used": true,
+      "days_ibkr": 908,
+      "days_yahoo": 187,
+      "first": "2021-12-24",
+      "last": "2026-12-04"
+    },
+    "KSPI": {
+      "isin": "US48581R2058",
+      "ibkr_listing": {
+        "con_id": 679110496,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "KSPI",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.114505559536184e-08,
+      "max_gap": 6.871119143481152e-05,
+      "overlap_days": 722,
+      "ibkr_used": true,
+      "days_ibkr": 722,
+      "days_yahoo": 1,
+      "first": "2024-01-19",
+      "last": "2026-12-04"
+    },
+    "L": {
+      "isin": "CA5394811015",
+      "ibkr_listing": {
+        "con_id": 5027049,
+        "primary_exchange": "TSE",
+        "currency": "CAD"
+      },
+      "yahoo_listing": "L.TO",
+      "quote_currency": "CAD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 1.7994111312091832e-08,
+      "max_gap": 0.0005385194044225106,
+      "overlap_days": 1076,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "LIN": {
+      "isin": "IE000S9YS762",
+      "ibkr_listing": {
+        "con_id": 617155599,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "LIN",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 1.902210988724562e-08,
+      "max_gap": 2.0871624274554357e-05,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1253,
+      "days_yahoo": 0,
+      "first": "2021-12-08",
+      "last": "2026-12-04"
+    },
+    "LITG": {
+      "isin": "IE00BLCHJN13",
+      "ibkr_listing": {
+        "con_id": 531668608,
+        "primary_exchange": "LSEETF",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "LITG.L",
+      "quote_currency": "GBP",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.0006898898777346618,
+      "max_gap": 0.018607152790797832,
+      "overlap_days": 1019,
+      "ibkr_used": true,
+      "days_ibkr": 1197,
+      "days_yahoo": 62,
+      "first": "2021-12-10",
+      "last": "2026-12-07"
+    },
+    "LKOR": {
+      "isin": "LU1900066975",
+      "ibkr_listing": {
+        "con_id": 354785695,
+        "primary_exchange": "SBF",
+        "currency": "EUR"
+      },
+      "yahoo_listing": "LKOR.DE",
+      "quote_currency": "EUR",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.0014621379523873657,
+      "max_gap": 0.016769044494647,
+      "overlap_days": 1089,
+      "ibkr_used": true,
+      "days_ibkr": 1275,
+      "days_yahoo": 1,
+      "first": "2021-12-09",
+      "last": "2026-12-07"
+    },
+    "LLY": {
+      "isin": "US5324571083",
+      "ibkr_listing": {
+        "con_id": 9160,
+        "primary_exchange": "NYSE",
+        "currency": "USD"
+      },
+      "yahoo_listing": "LLY",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.0411389467511754e-08,
+      "max_gap": 5.669119040874193e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "LPLA": {
+      "isin": "JE00B2NFV134",
+      "ibkr_listing": {
+        "con_id": null,
+        "primary_exchange": null,
+        "currency": "USD"
+      },
+      "yahoo_listing": "LPLA.MI",
+      "quote_currency": "USD",
+      "ibkr_error": "RuntimeError: TWS refused contract details for STK SMART: 200 No security definition has been found for the request",
+      "ibkr_used": null,
+      "days_ibkr": 0,
+      "days_yahoo": 1087,
+      "first": "2022-08-24",
+      "last": "2026-12-04"
+    },
+    "LQDA": {
+      "isin": "IE00BYXYYJ35",
+      "ibkr_listing": {
+        "con_id": null,
+        "primary_exchange": null,
+        "currency": "USD"
+      },
+      "yahoo_listing": "LQDA.L",
+      "quote_currency": "USD",
+      "ibkr_error": "RuntimeError: TWS refused contract details for STK SMART: 200 No security definition has been found for the request",
+      "ibkr_used": null,
+      "days_ibkr": 0,
+      "days_yahoo": 1083,
+      "first": "2022-08-24",
+      "last": "2026-12-04"
+    },
+    "LTAM": {
+      "isin": "IE00B27YCK28",
+      "ibkr_listing": {
+        "con_id": 59731450,
+        "primary_exchange": "LSEETF",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "LTAM.L",
+      "quote_currency": "GBX",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.00036199105695361444,
+      "max_gap": 0.013802315227070316,
+      "overlap_days": 1080,
+      "ibkr_used": true,
+      "days_ibkr": 1259,
+      "days_yahoo": 1,
+      "first": "2021-12-09",
+      "last": "2026-12-07"
+    },
+    "META": {
+      "isin": "US30303M1027",
+      "ibkr_listing": {
+        "con_id": 107113386,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "META",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.190780856725638e-08,
+      "max_gap": 1.5756958522739062e-05,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1253,
+      "days_yahoo": 0,
+      "first": "2021-12-08",
+      "last": "2026-12-04"
+    },
+    "MSCI": {
+      "isin": "US55354G1004",
+      "ibkr_listing": {
+        "con_id": 47101335,
+        "primary_exchange": "NYSE",
+        "currency": "USD"
+      },
+      "yahoo_listing": "MSCI",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.3433376350467938e-08,
+      "max_gap": 5.625575749679257e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "MSFT": {
+      "isin": "US5949181045",
+      "ibkr_listing": {
+        "con_id": 272093,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "MSFT",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 1.9008886242843914e-08,
+      "max_gap": 3.132510454539883e-05,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "MU": {
+      "isin": "US5951121038",
+      "ibkr_listing": {
+        "con_id": 9939,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "MU",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 1.7992528578147926e-08,
+      "max_gap": 5.6309820473110506e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "MUFG": {
+      "isin": "US6068221042",
+      "ibkr_listing": {
+        "con_id": 9394,
+        "primary_exchange": "NYSE",
+        "currency": "USD"
+      },
+      "yahoo_listing": "MUFG",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.0250549903622073e-08,
+      "max_gap": 5.707776140617682e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "MUV2": {
+      "isin": "DE0008430026",
+      "ibkr_listing": {
+        "con_id": 14189,
+        "primary_exchange": "IBIS",
+        "currency": "EUR"
+      },
+      "yahoo_listing": "MUV2.DE",
+      "quote_currency": "EUR",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.001106795948387418,
+      "max_gap": 0.008750479874742312,
+      "overlap_days": 1092,
+      "ibkr_used": true,
+      "days_ibkr": 1273,
+      "days_yahoo": 0,
+      "first": "2021-12-09",
+      "last": "2026-12-07"
+    },
+    "NECB": {
+      "isin": "US6641211007",
+      "ibkr_listing": {
+        "con_id": 501785740,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "NECB",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 1.9032702303078963e-08,
+      "max_gap": 0.0006531952542525588,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "NRJL": {
+      "isin": "FR0010524777",
+      "ibkr_listing": {
+        "con_id": 452198536,
+        "primary_exchange": "LSE",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "NRJL.L",
+      "quote_currency": "GBP",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.0027946581530446934,
+      "max_gap": 0.12343656321593288,
+      "overlap_days": 669,
+      "ibkr_used": true,
+      "days_ibkr": 810,
+      "days_yahoo": 413,
+      "first": "2021-12-09",
+      "last": "2026-12-04"
+    },
+    "NUCG": {
+      "isin": "IE000M7V94E1",
+      "ibkr_listing": {
+        "con_id": 612858529,
+        "primary_exchange": "LSEETF",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "NUCG.L",
+      "quote_currency": "GBP",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.001223257163562197,
+      "max_gap": 0.02164721674879444,
+      "overlap_days": 959,
+      "ibkr_used": true,
+      "days_ibkr": 962,
+      "days_yahoo": 10,
+      "first": "2023-02-03",
+      "last": "2026-12-07"
+    },
+    "NVDA": {
+      "isin": "US67066G1040",
+      "ibkr_listing": {
+        "con_id": 4815747,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "NVDA",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 1.8302311000084615e-08,
+      "max_gap": 5.6918084911927735e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "NVO": {
+      "isin": "US6701002056",
+      "ibkr_listing": {
+        "con_id": 10611,
+        "primary_exchange": "NYSE",
+        "currency": "USD"
+      },
+      "yahoo_listing": "NVO",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.1775803604739963e-08,
+      "max_gap": 5.685622062046036e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "ON": {
+      "isin": "US6821891057",
+      "ibkr_listing": {
+        "con_id": 8677881,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "ON",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.2192296000866918e-08,
+      "max_gap": 0.00023333662723745707,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "ORA": {
+      "isin": "FR0000133308",
+      "ibkr_listing": {
+        "con_id": 29612252,
+        "primary_exchange": "SBF",
+        "currency": "EUR"
+      },
+      "yahoo_listing": "ORA.PA",
+      "quote_currency": "EUR",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.0012615832635216595,
+      "max_gap": 0.008139130434782649,
+      "overlap_days": 1096,
+      "ibkr_used": true,
+      "days_ibkr": 1279,
+      "days_yahoo": 0,
+      "first": "2021-12-09",
+      "last": "2026-12-07"
+    },
+    "ORLY": {
+      "isin": "US67103H1077",
+      "ibkr_listing": {
+        "con_id": 82457808,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "ORLY",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.0048775195569135e-08,
+      "max_gap": 0.00011614893477729371,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "PAVE": {
+      "isin": "IE00BLCHJ534",
+      "ibkr_listing": {
+        "con_id": null,
+        "primary_exchange": null,
+        "currency": "USD"
+      },
+      "yahoo_listing": "PAVE.L",
+      "quote_currency": "USD",
+      "ibkr_error": "RuntimeError: TWS refused contract details for STK SMART: 200 No security definition has been found for the request",
+      "ibkr_used": null,
+      "days_ibkr": 0,
+      "days_yahoo": 1082,
+      "first": "2022-08-24",
+      "last": "2026-12-04"
+    },
+    "PCAR": {
+      "isin": "US6937181088",
+      "ibkr_listing": {
+        "con_id": 272992,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "PCAR",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 1.8463796491730022e-08,
+      "max_gap": 0.00014077865144224155,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "PGR": {
+      "isin": "US7433151039",
+      "ibkr_listing": {
+        "con_id": 11080,
+        "primary_exchange": "NYSE",
+        "currency": "USD"
+      },
+      "yahoo_listing": "PGR",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 1.936701798932461e-08,
+      "max_gap": 5.718918039132603e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "PGY": {
+      "isin": "IL0011858912",
+      "ibkr_listing": {
+        "con_id": 689365099,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "PGY",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 3.2267175043010354e-08,
+      "max_gap": 0.0008686631157230895,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1253,
+      "days_yahoo": 0,
+      "first": "2021-12-08",
+      "last": "2026-12-04"
+    },
+    "PH": {
+      "isin": "US7010941042",
+      "ibkr_listing": {
+        "con_id": 11094,
+        "primary_exchange": "NYSE",
+        "currency": "USD"
+      },
+      "yahoo_listing": "PH",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.0318172477828966e-08,
+      "max_gap": 5.7140109088749114e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "PHM": {
+      "isin": "US7458671010",
+      "ibkr_listing": {
+        "con_id": 11109,
+        "primary_exchange": "NYSE",
+        "currency": "USD"
+      },
+      "yahoo_listing": "PHM",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 1.8906368026705422e-08,
+      "max_gap": 5.6966775630051814e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "PYPL": {
+      "isin": "US70450Y1038",
+      "ibkr_listing": {
+        "con_id": 199169591,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "PYPL",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.076732119604685e-08,
+      "max_gap": 0.0001126760563381346,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "RIO": {
+      "isin": "GB0007188757",
+      "ibkr_listing": {
+        "con_id": 2852762,
+        "primary_exchange": "LSE",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "RIO.L",
+      "quote_currency": "GBX",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.0010105096681554127,
+      "max_gap": 0.012009936794062037,
+      "overlap_days": 1082,
+      "ibkr_used": true,
+      "days_ibkr": 1260,
+      "days_yahoo": 0,
+      "first": "2021-12-09",
+      "last": "2026-12-07"
+    },
+    "RTX": {
+      "isin": "US75513E1010",
+      "ibkr_listing": {
+        "con_id": 415342104,
+        "primary_exchange": "NYSE",
+        "currency": "USD"
+      },
+      "yahoo_listing": "RTX",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.0363153163671655e-08,
+      "max_gap": 5.702888095093783e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "S2HGBA": {
+      "isin": "LU1169830525",
+      "ibkr_listing": {
+        "con_id": 196689613,
+        "primary_exchange": "EBS",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "S2HGBA.SW",
+      "quote_currency": "GBP",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 4.115673069143844e-05,
+      "max_gap": 0.041345963415912235,
+      "overlap_days": 670,
+      "ibkr_used": true,
+      "days_ibkr": 740,
+      "days_yahoo": 405,
+      "first": "2021-12-09",
+      "last": "2026-12-04"
+    },
+    "SBUX": {
+      "isin": "US8552441094",
+      "ibkr_listing": {
+        "con_id": 274105,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "SBUX",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 1.9641692161620483e-08,
+      "max_gap": 0.00012617193385988656,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "SDG9": {
+      "isin": "IE0005E47AH7",
+      "ibkr_listing": {
+        "con_id": 609504787,
+        "primary_exchange": "IBIS2",
+        "currency": "EUR"
+      },
+      "yahoo_listing": "SDG9.DE",
+      "quote_currency": "EUR",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 3.12286526142902e-05,
+      "max_gap": 0.0038430535120776987,
+      "overlap_days": 983,
+      "ibkr_used": true,
+      "days_ibkr": 987,
+      "days_yahoo": 1,
+      "first": "2023-01-19",
+      "last": "2026-12-07"
+    },
+    "SDHA": {
+      "isin": "IE00BZ17CN18",
+      "ibkr_listing": {
+        "con_id": null,
+        "primary_exchange": null,
+        "currency": "USD"
+      },
+      "yahoo_listing": "SDHA.L",
+      "quote_currency": "USD",
+      "ibkr_error": "RuntimeError: TWS refused contract details for STK SMART: 200 No security definition has been found for the request",
+      "ibkr_used": null,
+      "days_ibkr": 0,
+      "days_yahoo": 1083,
+      "first": "2022-08-24",
+      "last": "2026-12-04"
+    },
+    "SDHG": {
+      "isin": "IE00BCRY6003",
+      "ibkr_listing": {
+        "con_id": 136370295,
+        "primary_exchange": "LSEETF",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "SDHG.L",
+      "quote_currency": "GBP",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 5.312217538078201e-08,
+      "max_gap": 0.024320921679697682,
+      "overlap_days": 894,
+      "ibkr_used": true,
+      "days_ibkr": 1072,
+      "days_yahoo": 187,
+      "first": "2021-12-09",
+      "last": "2026-12-04"
+    },
+    "SGLP": {
+      "isin": "IE00B579F325",
+      "ibkr_listing": {
+        "con_id": 98753345,
+        "primary_exchange": "LSEETF",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "SGLP.L",
+      "quote_currency": "GBX",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.00013634008671226105,
+      "max_gap": 0.00998565279770447,
+      "overlap_days": 1083,
+      "ibkr_used": true,
+      "days_ibkr": 1260,
+      "days_yahoo": 0,
+      "first": "2021-12-09",
+      "last": "2026-12-07"
+    },
+    "SLB": {
+      "isin": "AN8068571086",
+      "ibkr_listing": {
+        "con_id": 12200,
+        "primary_exchange": "NYSE",
+        "currency": "USD"
+      },
+      "yahoo_listing": "SLB",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 1.979090691328622e-08,
+      "max_gap": 5.562134841596844e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "SLVP": {
+      "isin": "IE00B43VDT70",
+      "ibkr_listing": {
+        "con_id": 325898320,
+        "primary_exchange": "LSEETF",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "SLVP.L",
+      "quote_currency": "GBX",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.00038760062592996247,
+      "max_gap": 0.23806858277008724,
+      "overlap_days": 1078,
+      "ibkr_used": true,
+      "days_ibkr": 1256,
+      "days_yahoo": 4,
+      "first": "2021-12-09",
+      "last": "2026-12-07"
+    },
+    "SMCI": {
+      "isin": "US86800U3023",
+      "ibkr_listing": {
+        "con_id": 731466419,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "SMCI",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 1.940648364229247e-08,
+      "max_gap": 0.00031736682986993614,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1253,
+      "days_yahoo": 0,
+      "first": "2021-12-08",
+      "last": "2026-12-04"
+    },
+    "SMSN": {
+      "isin": "US7960508882",
+      "ibkr_listing": {
+        "con_id": null,
+        "primary_exchange": null,
+        "currency": "USD"
+      },
+      "yahoo_listing": "SMSN.IL",
+      "quote_currency": "USD",
+      "ibkr_error": "RuntimeError: TWS refused contract details for STK SMART: 200 No security definition has been found for the request",
+      "ibkr_used": null,
+      "days_ibkr": 0,
+      "days_yahoo": 1083,
+      "first": "2022-08-24",
+      "last": "2026-12-04"
+    },
+    "SPFD": {
+      "isin": "IE00BK8JH525",
+      "ibkr_listing": {
+        "con_id": 392294736,
+        "primary_exchange": "IBIS2",
+        "currency": "EUR"
+      },
+      "yahoo_listing": "SPFD.DE",
+      "quote_currency": "EUR",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 1.8279793456699167e-08,
+      "max_gap": 0.008484878063186874,
+      "overlap_days": 1091,
+      "ibkr_used": true,
+      "days_ibkr": 1272,
+      "days_yahoo": 0,
+      "first": "2021-12-09",
+      "last": "2026-12-04"
+    },
+    "SPXP": {
+      "isin": "IE00B3YCGJ38",
+      "ibkr_listing": {
+        "con_id": 158859569,
+        "primary_exchange": "LSEETF",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "SPXP.L",
+      "quote_currency": "GBX",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.0001759028035502319,
+      "max_gap": 0.01481845884645372,
+      "overlap_days": 1082,
+      "ibkr_used": true,
+      "days_ibkr": 1260,
+      "days_yahoo": 0,
+      "first": "2021-12-09",
+      "last": "2026-12-07"
+    },
+    "SRSA": {
+      "isin": "IE00B52XQP83",
+      "ibkr_listing": {
+        "con_id": 72140887,
+        "primary_exchange": "LSEETF",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "SRSA.L",
+      "quote_currency": "GBX",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.0004860621946215504,
+      "max_gap": 0.018536273569830564,
+      "overlap_days": 1048,
+      "ibkr_used": true,
+      "days_ibkr": 1228,
+      "days_yahoo": 32,
+      "first": "2021-12-09",
+      "last": "2026-12-07"
+    },
+    "STLA": {
+      "isin": "NL00150001Q9",
+      "ibkr_listing": {
+        "con_id": 463647466,
+        "primary_exchange": "NYSE",
+        "currency": "USD"
+      },
+      "yahoo_listing": "STLA",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 1.8699496839857943e-08,
+      "max_gap": 5.707776140617682e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "SXR8": {
+      "isin": "IE00B5BMR087",
+      "ibkr_listing": {
+        "con_id": 75776072,
+        "primary_exchange": "IBIS2",
+        "currency": "EUR"
+      },
+      "yahoo_listing": "SXR8.DE",
+      "quote_currency": "EUR",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.3435725249321138e-08,
+      "max_gap": 0.02354263680212565,
+      "overlap_days": 1090,
+      "ibkr_used": true,
+      "days_ibkr": 1283,
+      "days_yahoo": 0,
+      "first": "2021-12-09",
+      "last": "2026-12-07"
+    },
+    "TAYD": {
+      "isin": "US8771631053",
+      "ibkr_listing": {
+        "con_id": 13450896,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "TAYD",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.0363153163671655e-08,
+      "max_gap": 0.0009099389526938673,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "TKOMY": {
+      "isin": "US8890941086",
+      "ibkr_listing": {
+        "con_id": 52288706,
+        "primary_exchange": "PINK",
+        "currency": "USD"
+      },
+      "yahoo_listing": "TKOMY",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 1.1729682714012313e-07,
+      "max_gap": 0.0013262548943793195,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "TMUS": {
+      "isin": "US8725901040",
+      "ibkr_listing": {
+        "con_id": 125980227,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "TMUS",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.0945489787038696e-08,
+      "max_gap": 3.695193836539268e-05,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "TRI": {
+      "isin": "CA8849038812",
+      "ibkr_listing": {
+        "con_id": 879574622,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "TRI",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.01568210775287704,
+      "max_gap": 0.015682187381365065,
+      "overlap_days": 1075,
+      "ibkr_rejected": "median gap 1.57% vs Yahoo exceeds 1%",
+      "ibkr_used": false,
+      "days_ibkr": 0,
+      "days_yahoo": 1075,
+      "first": "2021-12-08",
+      "last": "2026-12-04"
+    },
+    "TSM": {
+      "isin": "US8740391003",
+      "ibkr_listing": {
+        "con_id": 6223250,
+        "primary_exchange": "NYSE",
+        "currency": "USD"
+      },
+      "yahoo_listing": "TSM",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.0343114193188683e-08,
+      "max_gap": 5.674609393491181e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "TTWO": {
+      "isin": "US8740541094",
+      "ibkr_listing": {
+        "con_id": 6478131,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "TTWO",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 1.9645455040517845e-08,
+      "max_gap": 4.0991820013935865e-05,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "TXN": {
+      "isin": "US8825081040",
+      "ibkr_listing": {
+        "con_id": 13096,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "TXN",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.180995350986592e-08,
+      "max_gap": 6.155749943370648e-05,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "UBER": {
+      "isin": "US90353T1007",
+      "ibkr_listing": {
+        "con_id": 365207014,
+        "primary_exchange": "NYSE",
+        "currency": "USD"
+      },
+      "yahoo_listing": "UBER",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.2106177000047467e-08,
+      "max_gap": 5.707776140617682e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "UEC": {
+      "isin": "US9168961038",
+      "ibkr_listing": {
+        "con_id": 37451201,
+        "primary_exchange": "AMEX",
+        "currency": "USD"
+      },
+      "yahoo_listing": "UEC",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 1.9057604605521306e-08,
+      "max_gap": 5.707776140617682e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "ULVR": {
+      "isin": "GB00BVZK7T90",
+      "ibkr_listing": {
+        "con_id": 837455630,
+        "primary_exchange": "LSE",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "ULVR.L",
+      "quote_currency": "GBX",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.0022554522251382325,
+      "max_gap": 0.00937438722753381,
+      "overlap_days": 1083,
+      "ibkr_used": true,
+      "days_ibkr": 1261,
+      "days_yahoo": 0,
+      "first": "2021-12-08",
+      "last": "2026-12-07"
+    },
+    "UNIT": {
+      "isin": "US9129321009",
+      "ibkr_listing": {
+        "con_id": 803736050,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "UNIT",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.0014927495712554473,
+      "max_gap": 0.0027239051688766613,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1253,
+      "days_yahoo": 0,
+      "first": "2021-12-08",
+      "last": "2026-12-04"
+    },
+    "URI": {
+      "isin": "US9113631090",
+      "ibkr_listing": {
+        "con_id": 3629755,
+        "primary_exchange": "NYSE",
+        "currency": "USD"
+      },
+      "yahoo_listing": "URI",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.0173855030947152e-08,
+      "max_gap": 5.6622710187248515e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "URNG": {
+      "isin": "IE000NDWFGA5",
+      "ibkr_listing": {
+        "con_id": 557964621,
+        "primary_exchange": "LSEETF",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "URNG.L",
+      "quote_currency": "GBP",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.0005308219037935547,
+      "max_gap": 0.029561546090174584,
+      "overlap_days": 1080,
+      "ibkr_used": true,
+      "days_ibkr": 1167,
+      "days_yahoo": 1,
+      "first": "2022-04-25",
+      "last": "2026-12-07"
+    },
+    "URNM": {
+      "isin": "IE0005YK6564",
+      "ibkr_listing": {
+        "con_id": null,
+        "primary_exchange": null,
+        "currency": "USD"
+      },
+      "yahoo_listing": "URNM.L",
+      "quote_currency": "USD",
+      "ibkr_error": "RuntimeError: TWS refused contract details for STK SMART: 200 No security definition has been found for the request",
+      "ibkr_used": null,
+      "days_ibkr": 0,
+      "days_yahoo": 1083,
+      "first": "2022-08-24",
+      "last": "2026-12-04"
+    },
+    "URW": {
+      "isin": "FR0013326246",
+      "ibkr_listing": {
+        "con_id": 320358733,
+        "primary_exchange": "SBF",
+        "currency": "EUR"
+      },
+      "yahoo_listing": "URW.PA",
+      "quote_currency": "EUR",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.001576681076061348,
+      "max_gap": 0.009262985276390023,
+      "overlap_days": 932,
+      "ibkr_used": true,
+      "days_ibkr": 1280,
+      "days_yahoo": 0,
+      "first": "2021-12-08",
+      "last": "2026-12-07"
+    },
+    "V": {
+      "isin": "US92826C8394",
+      "ibkr_listing": {
+        "con_id": 49462172,
+        "primary_exchange": "NYSE",
+        "currency": "USD"
+      },
+      "yahoo_listing": "V",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.1625779167422365e-08,
+      "max_gap": 5.697342908561609e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "VER": {
+      "isin": "AT0000746409",
+      "ibkr_listing": {
+        "con_id": 3306518,
+        "primary_exchange": "VSE",
+        "currency": "EUR"
+      },
+      "yahoo_listing": "VER.VI",
+      "quote_currency": "EUR",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 4.468166436844001e-08,
+      "max_gap": 0.00018264840182635744,
+      "overlap_days": 1089,
+      "ibkr_used": true,
+      "days_ibkr": 1269,
+      "days_yahoo": 0,
+      "first": "2021-12-09",
+      "last": "2026-12-07"
+    },
+    "VHYL": {
+      "isin": "IE00B8GKDB10",
+      "ibkr_listing": {
+        "con_id": 128357266,
+        "primary_exchange": "LSEETF",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "VHYL.L",
+      "quote_currency": "GBP",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.0001439944541459237,
+      "max_gap": 0.0076817419830131906,
+      "overlap_days": 1081,
+      "ibkr_used": true,
+      "days_ibkr": 1260,
+      "days_yahoo": 0,
+      "first": "2021-12-09",
+      "last": "2026-12-07"
+    },
+    "VPNG": {
+      "isin": "IE00BMH5Y327",
+      "ibkr_listing": {
+        "con_id": 531668602,
+        "primary_exchange": "LSEETF",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "VPNG.L",
+      "quote_currency": "GBP",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.0004238946964041368,
+      "max_gap": 0.0481394250989029,
+      "overlap_days": 1021,
+      "ibkr_used": true,
+      "days_ibkr": 1199,
+      "days_yahoo": 60,
+      "first": "2021-12-10",
+      "last": "2026-12-07"
+    },
+    "VRTX": {
+      "isin": "US92532F1003",
+      "ibkr_listing": {
+        "con_id": 275850,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "VRTX",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 1.880029487644208e-08,
+      "max_gap": 2.0871624274554357e-05,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "VUAG": {
+      "isin": "IE00BFMXXD54",
+      "ibkr_listing": {
+        "con_id": 366244330,
+        "primary_exchange": "LSEETF",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "VUAG.L",
+      "quote_currency": "GBP",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.00010733384638028642,
+      "max_gap": 0.009023795347707697,
+      "overlap_days": 1081,
+      "ibkr_used": true,
+      "days_ibkr": 1260,
+      "days_yahoo": 0,
+      "first": "2021-12-09",
+      "last": "2026-12-07"
+    },
+    "VUSA": {
+      "isin": "IE00B3XXRP09",
+      "ibkr_listing": {
+        "con_id": 107968728,
+        "primary_exchange": "LSEETF",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "VUSA.L",
+      "quote_currency": "GBP",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.00012238411427301088,
+      "max_gap": 0.008917708099039467,
+      "overlap_days": 1081,
+      "ibkr_used": true,
+      "days_ibkr": 1260,
+      "days_yahoo": 0,
+      "first": "2021-12-09",
+      "last": "2026-12-07"
+    },
+    "VWESQ": {
+      "isin": "US92747V1061",
+      "ibkr_listing": {
+        "con_id": null,
+        "primary_exchange": null,
+        "currency": "USD"
+      },
+      "yahoo_listing": null,
+      "quote_currency": "USD",
+      "ibkr_error": "RuntimeError: TWS refused contract details for STK SMART: 200 No security definition has been found for the request",
+      "ibkr_used": null,
+      "days_ibkr": 0,
+      "days_yahoo": 0,
+      "first": null,
+      "last": null
+    },
+    "WDAY": {
+      "isin": "US98138H1014",
+      "ibkr_listing": {
+        "con_id": 115324104,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "WDAY",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.00427412444526e-08,
+      "max_gap": 5.859933007623663e-05,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "WDEP": {
+      "isin": "IE0002Y8CX98",
+      "ibkr_listing": {
+        "con_id": 767907362,
+        "primary_exchange": "LSEETF",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "WDEP.L",
+      "quote_currency": "GBX",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.0012302102863352427,
+      "max_gap": 0.12421669576840055,
+      "overlap_days": 438,
+      "ibkr_used": true,
+      "days_ibkr": 440,
+      "days_yahoo": 3,
+      "first": "2025-03-10",
+      "last": "2026-12-07"
+    },
+    "WELL": {
+      "isin": "US95040Q1040",
+      "ibkr_listing": {
+        "con_id": 207739931,
+        "primary_exchange": "NYSE",
+        "currency": "USD"
+      },
+      "yahoo_listing": "WELL",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.1786599191386813e-08,
+      "max_gap": 5.669777958239308e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "WENS": {
+      "isin": "IE00BJ5JP105",
+      "ibkr_listing": {
+        "con_id": 570639951,
+        "primary_exchange": "LSEETF",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "WENS.L",
+      "quote_currency": "GBP",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.00037641939283294956,
+      "max_gap": 0.021334810006983673,
+      "overlap_days": 1078,
+      "ibkr_used": true,
+      "days_ibkr": 1119,
+      "days_yahoo": 3,
+      "first": "2022-07-01",
+      "last": "2026-12-07"
+    },
+    "WREE": {
+      "isin": "IE000KHX9DX6",
+      "ibkr_listing": {
+        "con_id": 695992713,
+        "primary_exchange": "LSEETF",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "WREE.L",
+      "quote_currency": "GBX",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.004567337365757318,
+      "max_gap": 79.74859114311994,
+      "overlap_days": 541,
+      "ibkr_used": true,
+      "days_ibkr": 550,
+      "days_yahoo": 123,
+      "first": "2024-04-11",
+      "last": "2026-12-04"
+    },
+    "XFVT": {
+      "isin": "LU0322252924",
+      "ibkr_listing": {
+        "con_id": 59226797,
+        "primary_exchange": "LSEETF",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "XFVT.L",
+      "quote_currency": "GBX",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.0005272880240976274,
+      "max_gap": 0.24795577298960247,
+      "overlap_days": 1046,
+      "ibkr_used": true,
+      "days_ibkr": 1225,
+      "days_yahoo": 36,
+      "first": "2021-12-08",
+      "last": "2026-12-07"
+    },
+    "XLFS": {
+      "isin": "IE00B42Q4896",
+      "ibkr_listing": {
+        "con_id": null,
+        "primary_exchange": null,
+        "currency": "USD"
+      },
+      "yahoo_listing": "XLFS.L",
+      "quote_currency": "USD",
+      "ibkr_error": "RuntimeError: TWS refused contract details for STK SMART: 200 No security definition has been found for the request",
+      "ibkr_used": null,
+      "days_ibkr": 0,
+      "days_yahoo": 1083,
+      "first": "2022-08-24",
+      "last": "2026-12-04"
+    },
+    "XOM": {
+      "isin": "US30233Q1085",
+      "ibkr_listing": {
+        "con_id": 895178251,
+        "primary_exchange": "NYSE",
+        "currency": "USD"
+      },
+      "yahoo_listing": "XOM",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 1.8557359870996493e-08,
+      "max_gap": 5.146302950453929e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1253,
+      "days_yahoo": 0,
+      "first": "2021-12-08",
+      "last": "2026-12-04"
+    },
+    "XSMW": {
+      "isin": "IE00BM67HS53",
+      "ibkr_listing": {
+        "con_id": 647600323,
+        "primary_exchange": "LSEETF",
+        "currency": "GBP"
+      },
+      "yahoo_listing": "XSMW.L",
+      "quote_currency": "GBP",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 0.001530375296537434,
+      "max_gap": 0.029662304457874544,
+      "overlap_days": 431,
+      "ibkr_used": true,
+      "days_ibkr": 432,
+      "days_yahoo": 651,
+      "first": "2022-08-24",
+      "last": "2026-12-04"
+    },
+    "Z": {
+      "isin": "US98954M2008",
+      "ibkr_listing": {
+        "con_id": 201942684,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "Z",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.1218549361989858e-08,
+      "max_gap": 0.0001484554468836885,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "ZM": {
+      "isin": "US98980L1017",
+      "ibkr_listing": {
+        "con_id": 361181057,
+        "primary_exchange": "NASDAQ",
+        "currency": "USD"
+      },
+      "yahoo_listing": "ZM",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.185625658235324e-08,
+      "max_gap": 8.571345040975231e-05,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    },
+    "ZTS": {
+      "isin": "US98978V1035",
+      "ibkr_listing": {
+        "con_id": 121665622,
+        "primary_exchange": "NYSE",
+        "currency": "USD"
+      },
+      "yahoo_listing": "ZTS",
+      "quote_currency": "USD",
+      "ibkr_error": null,
+      "unit_factor": 1.0,
+      "median_gap": 2.172198509953205e-08,
+      "max_gap": 5.7140109088749114e-08,
+      "overlap_days": 1075,
+      "ibkr_used": true,
+      "days_ibkr": 1255,
+      "days_yahoo": 0,
+      "first": "2021-12-06",
+      "last": "2026-12-04"
+    }
+  }
+}

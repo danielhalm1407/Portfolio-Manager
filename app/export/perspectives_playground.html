@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<!--
+  THEME PERSPECTIVES — OFFLINE PLAYGROUND (PAUL plan 17-04)
+  Template for src/pipelines/export_perspectives_html.py, which replaces the payload marker
+  below with the ledger, taxonomy, commentators and passages as JSON. The page then needs
+  nothing running behind it: every view below is drawn by this file's own JavaScript.
+
+  It mirrors app/pages/themes.py (grid, case rows, sidebar, charts, call view) and
+  app/pages/calls.py (calls list). Edits live in this browser only (localStorage, or memory
+  when storage is blocked) and can be exported as ledger rows; nothing here writes the ledger.
+
+  The filled-in file embeds transcript text: it must never be committed (public repo).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Theme perspectives — playground</title>
+<style>
+  :root {
+    --navy: #0f2241; --navy-2: #16305a; --navy-3: #1f3d6e; --ink: #1f2328; --muted: #6b7280;
+    --line: #c9ced6; --line-soft: #e5e8ed; --blue: #2f6fde; --side-w: 440px; --drawer-w: 520px;
+    --rowhead-w: 270px; --col-w: 118px; --head-h: 64px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--ink); background: #fff; font-size: 13px; }
+  button { font: inherit; cursor: pointer; }
+
+  /* ---- Top nav: the only navy band over the grid (user spec) ---- */
+  .nav { position: sticky; top: 0; z-index: 30; height: 46px; background: var(--navy); color: #fff;
+         display: flex; align-items: center; gap: 18px; padding: 0 16px; }
+  .nav .brand { font-weight: 700; letter-spacing: .2px; }
+  .nav .tab { color: #c7d3ea; padding: 6px 10px; border-radius: 6px; background: none; border: 0; }
+  .nav .tab.on { color: #fff; background: var(--navy-3); }
+  .nav .spacer { flex: 1; }
+  .nav .edits { color: #c7d3ea; font-size: 12px; }
+  .nav .nbtn { background: var(--navy-3); color: #fff; border: 1px solid #36578f; border-radius: 6px; padding: 4px 10px; font-size: 12px; }
+
+  /* ---- Toolbar ---- */
+  .toolbar { display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-bottom: 1px solid var(--line-soft); flex-wrap: wrap; }
+  .tb { border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 4px 10px; }
+  .tb.on { background: #eef3fd; border-color: var(--blue); color: var(--blue); }
+  .chip-filter { background: #eef3fd; color: var(--blue); border-radius: 12px; padding: 3px 10px; }
+  .legend { display: flex; align-items: center; gap: 6px; margin-left: auto; color: var(--muted); font-size: 11px; }
+  .legend .ramp { width: 160px; height: 10px; border-radius: 5px; border: 1px solid var(--line);
+                  background: linear-gradient(90deg, #7f1d1d, #e8837a 25%, #fff 50%, #9ed4a4 75%, #14532d); }
+  .stats { color: var(--muted); font-size: 12px; }
+
+  /* ---- Grid: full-bleed, white, mid-light grey lines ---- */
+  .wrap { overflow: auto; height: calc(100vh - 46px - 45px); }
+  body.side-open .wrap { margin-right: var(--side-w); }
+  table.grid { border-collapse: separate; border-spacing: 0; min-width: 100%; }
+  .grid th, .grid td { border-right: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft); padding: 0; }
+  .grid thead th { position: sticky; background: #fff; z-index: 5; font-weight: 600; }
+  .grid thead tr.g th { top: 0; height: 26px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; text-align: left; padding: 0 10px; }
+  .grid thead tr.h th { top: 26px; height: var(--head-h); vertical-align: bottom; text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  .grid .rowhead { position: sticky; left: 0; z-index: 4; background: #fff; width: var(--rowhead-w); min-width: var(--rowhead-w); max-width: var(--rowhead-w); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; padding: 6px 10px; font-weight: 500; }
+  .grid thead .rowhead { z-index: 6; }
+  .grid .sumcell { position: sticky; left: var(--rowhead-w); cursor: pointer; z-index: 3; background: #fbfcfe; min-width: 150px; max-width: 150px; padding: 6px 8px; border-right: 1px solid var(--line); }
+  .grid thead .sumcell { z-index: 6; }
+  .colhead { width: var(--col-w); min-width: var(--col-w); max-width: var(--col-w); overflow: hidden; }
+  .grid td.cell { width: var(--col-w); min-width: var(--col-w); max-width: var(--col-w); }
+  .grid .sumcell:hover { background: #eef3fd; }
+  /* Drag handles: right edge of a header cell (width), bottom of the corner (header height). */
+  .grip-x { position: absolute; top: 0; right: 0; width: 8px; height: 100%; cursor: col-resize; z-index: 8; }
+  .grip-y { position: absolute; left: 0; right: 0; bottom: 0; height: 8px; cursor: row-resize; z-index: 8; }
+  .grip-x:hover, .grip-y:hover, .grip-x.on, .grip-y.on { background: rgba(47,111,222,.35); }
+  body.resizing { user-select: none; }
+  .grip-x, .grip-y { touch-action: none; }
+  /* Touch screens: wider grips with a visible bar, and row buttons always shown (no hover). */
+  @media (pointer: coarse) {
+    .grip-x { width: 20px; right: 0; } .grip-y { height: 20px; bottom: 0; }
+    .grip-x::after { content: ""; position: absolute; top: 30%; bottom: 30%; right: 3px; width: 4px; border-radius: 2px; background: rgba(47,111,222,.45); }
+    .grip-y::after { content: ""; position: absolute; left: 35%; right: 35%; bottom: 3px; height: 4px; border-radius: 2px; background: rgba(47,111,222,.45); }
+    .viewbtn { opacity: 1; }
+  }
+  .icon { width: 14px; height: 14px; vertical-align: -2px; }
+  .colhead .who { font-weight: 600; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .colhead .meta { font-weight: 400; color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .colhead.sel { background: #eef3fd; }
+  tr.theme .rowhead { font-weight: 700; background: #f7f8fa; }
+  tr.theme td { background: #f7f8fa; }
+  tr.sub .rowhead { padding-left: 30px; }
+  tr.case .rowhead { padding-left: 50px; color: var(--muted); font-weight: 400; }
+  tr.case td { background: #fcfcfd; }
+  .tog { display: inline-block; width: 16px; color: var(--muted); cursor: pointer; user-select: none; }
+  .rname { cursor: pointer; }
+  .rname:hover { color: var(--blue); }
+  .casebtn { margin-left: 6px; font-size: 10px; color: var(--muted); border: 1px solid var(--line); border-radius: 10px; padding: 0 6px; cursor: pointer; }
+  .casebtn.on { color: var(--blue); border-color: var(--blue); }
+  /* Per-row sort & filter button and its floating menu. */
+  .grid .rowhead { padding-right: 34px; }
+  .viewbtn { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 22px; height: 20px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--muted);
+             display: inline-flex; align-items: center; justify-content: center; padding: 0; opacity: .45; cursor: pointer; }
+  tr:hover .viewbtn { opacity: 1; border-color: var(--line); background: #fff; }
+  .viewbtn.on { opacity: 1; color: var(--blue); border-color: var(--blue); background: #eef3fd; }
+  .vmenu { position: fixed; z-index: 70; display: none; min-width: 200px; background: #fff; border: 1px solid #d5dbe3; border-radius: 12px;
+           box-shadow: 0 10px 28px rgba(15,34,65,.18); padding: 6px; }
+  .vmenu.open { display: block; }
+  .vmenu .h { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: 6px 8px 2px; }
+  .vmenu button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 5px 8px; border-radius: 8px; font-size: 12.5px; color: var(--ink); }
+  .vmenu button:hover { background: #f1f4fa; } .vmenu button.on { color: var(--blue); font-weight: 600; }
+  .vmenu .clear { color: var(--muted); border-top: 1px solid #eef0f3; margin-top: 4px; }
+  .bar { cursor: pointer; } .bar:hover { stroke: #0f2241; stroke-width: 1.5; }
+  .binlist { font-size: 12px; margin-top: 6px; }
+  .binlist .bh { font-weight: 600; margin-bottom: 2px; }
+  .binlist .bi { display: flex; gap: 8px; align-items: center; padding: 3px 0; border-top: 1px solid var(--line-soft); cursor: pointer; }
+  .binlist .bi:hover { color: var(--blue); }
+  td.cell { text-align: center; height: 34px; }
+  body.compact td.cell { height: 26px; }
+  .chip { display: inline-block; min-width: 44px; padding: 3px 6px; border-radius: 6px; font-weight: 600; font-size: 12px;
+          border: 1px solid rgba(0,0,0,.08); cursor: pointer; position: relative; }
+  .chip.roll { opacity: .85; font-style: italic; cursor: default; }
+  .chip.proposed { border: 1px dashed #555; }
+  .chip.flag::after { content: ""; position: absolute; top: -3px; right: -3px; width: 7px; height: 7px; border-radius: 50%; background: #e0a100; border: 1px solid #fff; }
+  .chip.edited::before { content: ""; position: absolute; bottom: -3px; right: -3px; width: 6px; height: 6px; border-radius: 50%; background: var(--blue); border: 1px solid #fff; }
+  td.cell.sel { outline: 2px solid var(--blue); outline-offset: -2px; }
+  .casechip { display: inline-block; padding: 2px 6px; border-radius: 6px; background: #eaf1fd; color: #1d4ed8; font-size: 12px; font-weight: 600; }
+  .sum-top { display: flex; align-items: baseline; gap: 6px; }
+  .sum-avg { font-weight: 700; }
+  .sum-n, .sum-sub { color: var(--muted); font-size: 11px; }
+  .sum-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .range { position: relative; height: 6px; background: var(--line-soft); border-radius: 3px; margin: 4px 0; }
+  .range .fill { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+  .range .mean { position: absolute; top: -2px; width: 2px; height: 10px; background: var(--ink); }
+
+  /* ---- Hover card ---- */
+  .tip { position: fixed; z-index: 50; max-width: 360px; background: #fff; border: 1px solid var(--line); border-radius: 10px;
+         box-shadow: 0 8px 24px rgba(15,34,65,.18); padding: 10px 12px; pointer-events: none; display: none; }
+  .tip .t1 { font-weight: 700; } .tip .t2 { color: var(--muted); font-size: 11px; margin-bottom: 6px; }
+  .tip q { display: block; margin-top: 6px; padding-left: 8px; border-left: 3px solid var(--blue); color: #333; font-style: italic; }
+
+  /* ---- Sidebar (navy, right) ---- */
+  .side { position: fixed; top: 46px; right: 0; bottom: 0; width: var(--side-w); background: var(--navy-2); color: #e8eefb;
+          overflow-y: auto; z-index: 20; display: none; padding: 14px 16px 40px; }
+  body.side-open .side { display: block; }
+  .side .x { position: absolute; top: 10px; right: 12px; background: none; border: 0; color: #c7d3ea; font-size: 18px; }
+  .crumb { color: #9fb3d9; font-size: 11px; text-transform: uppercase; letter-spacing: .4px; }
+  .qtitle { font-size: 17px; font-weight: 700; margin: 2px 0 10px; }
+  .tabs { display: flex; gap: 6px; align-items: center; position: relative; margin-bottom: 12px; }
+  .pill { border: 1px solid #36578f; background: transparent; color: #dbe5f7; border-radius: 16px; padding: 5px 12px; }
+  .pill.on { background: #fff; color: var(--navy); border-color: #fff; }
+  .arrow { border: 1px solid #36578f; background: transparent; color: #dbe5f7; border-radius: 50%; width: 28px; height: 28px; }
+  .pop { position: absolute; top: 36px; left: 0; right: 0; background: #fff; color: var(--ink); border-radius: 14px;
+         box-shadow: 0 12px 32px rgba(0,0,0,.3); padding: 8px; z-index: 25; display: none; max-height: 340px; overflow-y: auto; }
+  .pop.open { display: block; }
+  .pop input { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; margin-bottom: 6px; }
+  .pop .it { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; cursor: pointer; }
+  .pop .it:hover { background: #f1f4fa; }
+  .pop .it .nm { flex: 1; } .pop .it .sm { color: var(--muted); font-size: 11px; }
+  .card { background: #fff; color: var(--ink); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+  .card h4 { margin: 0 0 8px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; display: flex; align-items: center; gap: 8px; }
+  .card h4 .r { margin-left: auto; text-transform: none; letter-spacing: 0; }
+  .btn { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 4px 10px; font-size: 12px; }
+  .btn.primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+  .btn.ok { background: #e7f6ec; color: #166534; border-color: #9ed4a4; }
+  .btn.warn { background: #fff7e0; color: #8a6100; border-color: #e0c060; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: 12px; }
+  .kv span:nth-child(odd) { color: var(--muted); }
+  .ans { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; border-top: 1px solid var(--line-soft); cursor: pointer; }
+  .ans:first-of-type { border-top: 0; }
+  .ans .nm { font-weight: 600; font-size: 12px; } .ans .sm { color: #444; font-size: 12px; }
+  .src { border: 1px solid var(--line-soft); border-radius: 10px; padding: 8px 10px; margin-top: 8px; }
+  .src .hd { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  .src .hd .eye { margin-left: auto; border: 1px solid #d6e2fb; background: #f4f8ff; color: var(--blue); border-radius: 14px;
+                   width: 28px; height: 24px; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+  .src .hd .eye:hover { background: var(--blue); color: #fff; border-color: var(--blue); }
+  .src .tx { font-size: 12px; line-height: 1.45; max-height: 150px; overflow: auto; }
+  mark { background: #fff1a8; padding: 0 1px; }
+  .slider { width: 100%; }
+  .chart svg { width: 100%; height: auto; display: block; }
+  .implist { font-size: 12px; margin-top: 6px; }
+  .implist div { display: flex; justify-content: space-between; border-top: 1px solid var(--line-soft); padding: 3px 0; }
+  .tag { font-size: 10px; border-radius: 8px; padding: 0 6px; margin-left: 6px; }
+  .tag.stated { background: #eaf1fd; color: #1d4ed8; } .tag.imputed { background: #f3f4f6; color: #555; }
+  .muted { color: var(--muted); }
+  .stats2 { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 3px 10px; font-size: 12px; margin-bottom: 6px; }
+  .stats2 span { color: var(--muted); } .stats2 b { text-align: right; font-variant-numeric: tabular-nums; }
+  .stats2 b.wide { grid-column: span 3; }
+  .subt { margin-top: 10px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+  details.fold summary { cursor: pointer; list-style: none; } details.fold summary h4 { margin: 0; }
+  details.fold summary h4::before { content: "▸ "; } details.fold[open] summary h4::before { content: "▾ "; }
+  details.fold[open] summary { margin-bottom: 8px; }
+  .implied { font-size: 11.5px; color: #1d4ed8; margin-top: 3px; }
+  .tag.target { background: #fff4d6; color: #8a6100; }
+
+  /* ---- Call-view drawer: far right, the sidebar shifts left of it (Junior) ---- */
+  .drawer { position: fixed; top: 46px; right: 0; bottom: 0; width: var(--drawer-w); background: #fff; border-left: 1px solid var(--line);
+            z-index: 22; display: none; flex-direction: column; box-shadow: -8px 0 24px rgba(15,34,65,.12); }
+  body.drawer-open .drawer { display: flex; }
+  body.drawer-open .side { right: var(--drawer-w); }
+  body.drawer-open.side-open .wrap { margin-right: calc(var(--side-w) + var(--drawer-w)); }
+  body.drawer-open:not(.side-open) .wrap { margin-right: var(--drawer-w); }
+  .drawer .dh { padding: 12px 16px; border-bottom: 1px solid var(--line-soft); }
+  .drawer .dh .t { font-weight: 700; font-size: 14px; } .drawer .dh .m { color: var(--muted); font-size: 12px; }
+  .drawer .dh .row { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+  .drawer .db { overflow-y: auto; padding: 8px 16px 40px; flex: 1; }
+  .para { padding: 6px 8px; border-radius: 8px; margin: 2px 0; line-height: 1.5; }
+  .para .sp { font-size: 11px; font-weight: 700; color: var(--navy-3); }
+  .para.used { background: #f3f7ff; }
+  .para.target { background: #fffbe6; outline: 2px solid #f0c400; }
+  .para .add { float: right; font-size: 11px; border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 0 6px; }
+
+  /* ---- Calls tab ---- */
+  .calls { padding: 12px 16px; }
+  .calls table { border-collapse: collapse; width: 100%; }
+  .calls th, .calls td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+  .calls th { color: var(--muted); font-size: 11px; text-transform: uppercase; }
+  .calls .who { display: inline-block; margin: 0 6px 4px 0; padding: 2px 8px; background: #eef3fd; color: var(--blue); border-radius: 10px; cursor: pointer; }
+  .calls .open { color: var(--blue); cursor: pointer; }
+
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 60; display: none; align-items: center; justify-content: center; }
+  .modal.open { display: flex; }
+  .modal .box { background: #fff; border-radius: 12px; width: min(760px, 92vw); padding: 14px; }
+  .modal textarea { width: 100%; height: 50vh; font: 11px ui-monospace, Menlo, monospace; }
+</style>
+</head>
+<body>
+<div class="nav">
+  <span class="brand">Perspectives</span>
+  <button class="tab on" data-view="themes">Themes</button>
+  <button class="tab" data-view="calls">Calls</button>
+  <span class="spacer"></span>
+  <span class="edits" id="editCount"></span>
+  <button class="nbtn" id="exportBtn">Export edits</button>
+  <button class="nbtn" id="resetBtn">Reset</button>
+</div>
+
+<div id="themesView">
+  <div class="toolbar">
+    <button class="tb" id="expandAll">Expand all</button>
+    <button class="tb" id="collapseAll">Collapse all</button>
+    <button class="tb" id="casesAll">Bear / Base / Bull</button>
+    <button class="tb" id="density">Compact</button>
+    <button class="tb" id="approvedOnly">Approved only</button>
+    <span class="chip-filter" id="filterChip" style="display:none"></span>
+    <span class="stats" id="stats"></span>
+    <span class="legend">−100 <span class="ramp"></span> +100 · dashed = proposed · <span style="color:#e0a100">●</span> flagged · <span style="color:#2f6fde">●</span> edited here</span>
+  </div>
+  <div class="wrap"><table class="grid" id="grid"></table></div>
+</div>
+<div id="callsView" class="calls" style="display:none"></div>
+
+<aside class="side" id="side"></aside>
+<aside class="drawer" id="drawer"></aside>
+<div class="tip" id="tip"></div>
+<div class="vmenu" id="vmenu"></div>
+<div class="modal" id="modal"><div class="box">
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+    <b>Edits as ledger rows (JSONL)</b><span class="muted">Download, then <code>python src/pipelines/import_playground_edits.py perspectives_edits.jsonl --apply</code> adds them to the ledger.</span>
+    <span style="flex:1"></span><button class="btn" id="dlBtn">Download</button><button class="btn" id="closeModal">Close</button>
+  </div>
+  <textarea id="jsonl" readonly></textarea>
+</div></div>
+
+<script type="application/json" id="payload">/*__PAYLOAD__*/</script>
+<script>
+// ============================================================================
+// DATA. The pipeline baked the latest ledger row per cell, the taxonomy, the
+// commentators and every passage of every scored call into #payload.
+// ============================================================================
+const P = JSON.parse(document.getElementById("payload").textContent);
+const SUBS = {}, THEME_OF = {};
+P.themes.forEach(t => t.sub_themes.forEach(s => { SUBS[s.id] = s; THEME_OF[s.id] = t; }));
+// passage id -> {text, speaker, doc} for quotes, source cards and the call view.
+const PASS = {};
+Object.values(P.docs).forEach(d => d.passages.forEach((p, i) => { PASS[p.id] = { ...p, doc: d.doc_id, i }; }));
+
+// ============================================================================
+// LOCAL EDITS. Keyed by cell (commentator|doc|sub). Each edit is a partial row
+// layered over the baked one, exactly like ledger supersession: newest wins.
+// localStorage when the browser allows it (a file preview may sandbox it away),
+// otherwise memory for this visit only.
+// ============================================================================
+const STORE_KEY = "persp-playground-edits-v1";
+let store = null;
+try { localStorage.setItem("__t", "1"); localStorage.removeItem("__t"); store = localStorage; } catch (e) { store = null; }
+let EDITS = {};
+try { EDITS = JSON.parse((store && store.getItem(STORE_KEY)) || "{}"); } catch (e) { EDITS = {}; }
+function saveEdits() { if (store) store.setItem(STORE_KEY, JSON.stringify(EDITS)); renderEditCount(); }
+const cellKey = r => `${r.commentator}|${r.doc_id}|${r.sub_theme_id}`;
+const colKey = r => `${r.commentator}|${r.doc_id}`;
+function edit(row, patch) {
+  // Every edit is a new judgement: stamp it and record that a person made it.
+  const k = cellKey(row);
+  EDITS[k] = { ...(EDITS[k] || {}), ...patch, author: "user", created: new Date().toISOString().slice(0, 19) + "+00:00" };
+  saveEdits(); renderAll();
+}
+function cells() {
+  // The page's current state: baked rows with edits on top; rejected cells drop out.
+  const out = {};
+  P.rows.forEach(r => { const k = cellKey(r); const e = EDITS[k]; const row = e ? { ...r, ...e } : r; if (row.status !== "rejected") out[k] = row; });
+  return out;
+}
+const approved = r => r.status === "accepted" || r.status === "edited";
+
+// ============================================================================
+// COLOUR RAMP — port of portutils.research.scores.score_colour.
+// ============================================================================
+const RAMP = [[-100, "#7f1d1d"], [-50, "#e8837a"], [0, "#ffffff"], [50, "#9ed4a4"], [100, "#14532d"]];
+function hex2rgb(h) { return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); }
+function scoreColour(score) {
+  const s = Math.max(-100, Math.min(100, +score));
+  for (let i = 0; i < RAMP.length - 1; i++) {
+    const [s0, c0] = RAMP[i], [s1, c1] = RAMP[i + 1];
+    if (s >= s0 && s <= s1) {
+      const t = (s - s0) / (s1 - s0), a = hex2rgb(c0), b = hex2rgb(c1);
+      const rgb = a.map((x, j) => Math.round(x + (b[j] - x) * t));
+      const lum = (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255;
+      return [`rgb(${rgb.join(",")})`, lum < 0.55 ? "#fff" : "#1f2328"];
+    }
+  }
+  return ["#fff", "#1f2328"];
+}
+
+// ============================================================================
+// IMPUTATION — port of portutils.research.imputation (same constants, same
+// split-normal quantile mapping: -100 -> 10th pct = bear, 0 -> base, +100 -> 90th = bull).
+// ============================================================================
+function invNorm(p) {
+  // Acklam's rational approximation of the normal quantile (|error| < 1.2e-9).
+  const a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239];
+  const b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155211965];
+  const c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783];
+  const d = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416];
+  const pl = 0.02425;
+  if (p < pl) { const q = Math.sqrt(-2 * Math.log(p)); return (((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) / ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1); }
+  if (p > 1 - pl) { const q = Math.sqrt(-2 * Math.log(1 - p)); return -(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) / ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1); }
+  const q = p - 0.5, r = q * q;
+  return (((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q / (((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);
+}
+const Z90 = invNorm(0.9), HALF = { high: 5, medium: 12, low: 25 }, KDE_W = { high: 1, medium: 0.7, low: 0.4 };
+const isReturnUnit = u => /return|% a year/i.test(u || "");
+function median(xs) { const s = [...xs].sort((a, b) => a - b), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; }
+function returnView(o) {
+  // Port of imputation.return_view: a stated return as given, or a converted level target's
+  // per-year return from TODAY's level (outcome.implied.now_pa); {} otherwise.
+  o = o || {};
+  if (isReturnUnit(o.unit)) { const v = {}; ["low", "mid", "high"].forEach(k => { if (o[k] != null) v[k] = o[k]; }); return v; }
+  const pa = (o.implied || {}).now_pa || {}, v = {}; Object.keys(pa).forEach(k => { if (pa[k] != null) v[k] = pa[k]; }); return v;
+}
+function anchors(answers) {
+  const lows = [], mids = [], highs = [];
+  answers.forEach(r => { const o = returnView(r.outcome);
+    if (o.low != null) lows.push(o.low); if (o.mid != null) mids.push(o.mid); if (o.high != null) highs.push(o.high); });
+  const pool = [...lows, ...mids, ...highs];
+  if (new Set(pool).size < 2) return null;
+  const bear = Math.min(...lows, ...mids), bull = Math.max(...highs, ...mids);
+  let base = mids.length ? median(mids) : (bear + bull) / 2;
+  base = Math.min(Math.max(base, bear), bull);
+  return { bear, base, bull, n: pool.length };
+}
+const toQ = s => 0.5 + 0.4 * Math.max(-100, Math.min(100, s)) / 100;
+function qToRet(q, a) { const z = invNorm(Math.min(Math.max(q, 1e-6), 1 - 1e-6));
+  const sig = z < 0 ? (a.base - a.bear) / Z90 : (a.bull - a.base) / Z90; return a.base + sig * z; }
+function impute(r, a) {
+  const o = returnView(r.outcome);
+  const vals = ["low", "mid", "high"].map(k => o[k]).filter(v => v != null);
+  if (vals.length) { const mid = o.mid != null ? o.mid : vals.reduce((x, y) => x + y, 0) / vals.length;
+    return [Math.min(...vals), mid, Math.max(...vals), (r.outcome || {}).implied ? "target" : "stated"]; }
+  const w = HALF[r.confidence] || 12;
+  return [qToRet(toQ(r.score - w), a), qToRet(toQ(r.score), a), qToRet(toQ(r.score + w), a), "imputed"];
+}
+function kde(points, grid, weights, bw) {
+  // Gaussian KDE scaled to integrate to n, so it overlays a count histogram.
+  const n = points.length; if (!n) return grid.map(() => 0);
+  const w = weights || points.map(() => 1), tw = w.reduce((x, y) => x + y, 0) || 1;
+  if (bw == null) { const m = points.reduce((x, y) => x + y, 0) / n;
+    const sd = n > 1 ? Math.sqrt(points.reduce((x, p) => x + (p - m) ** 2, 0) / (n - 1)) : 0;
+    bw = Math.max(1.06 * sd * n ** -0.2, (grid[grid.length - 1] - grid[0]) / 25); }
+  const norm = 1 / (bw * Math.sqrt(2 * Math.PI));
+  return grid.map(x => points.reduce((acc, p, i) => acc + w[i] * norm * Math.exp(-0.5 * ((x - p) / bw) ** 2), 0) / tw * n);
+}
+
+// ============================================================================
+// HELPERS
+// ============================================================================
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+window.num = x => Math.abs(x) >= 1000 ? Math.round(x).toLocaleString() : (+x.toFixed(2)).toString();
+const fmtDate = iso => { const d = new Date(iso + "T12:00:00Z"); return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }); };
+function chipHTML(r, extra) {
+  const [bg, fg] = scoreColour(r.score);
+  const cls = ["chip", r.status === "proposed" ? "proposed" : "", r.flagged ? "flag" : "", EDITS[cellKey(r)] ? "edited" : "", extra || ""].join(" ");
+  return `<span class="${cls}" style="background:${bg};color:${fg}">${r.score > 0 ? "+" : ""}${Math.round(r.score)}</span>`;
+}
+function quoteHTML(pid, span) {
+  // The passage with the quoted words marked, using the ledger's character offsets.
+  const p = PASS[pid]; if (!p) return '<span class="muted">Passage not in this export.</span>';
+  const t = p.text; if (!span) return esc(t);
+  return esc(t.slice(0, span[0])) + "<mark>" + esc(t.slice(span[0], span[1])) + "</mark>" + esc(t.slice(span[1]));
+}
+function quoteOnly(r) {
+  const pid = r.best_passage_id || (r.passage_ids || [])[0]; const p = PASS[pid]; if (!p) return "";
+  const sp = (r.quote_spans || {})[pid]; return sp ? p.text.slice(sp[0], sp[1]) : p.text.slice(0, 220) + (p.text.length > 220 ? "…" : "");
+}
+// Line icons (stroke = currentColor), so buttons carry an icon rather than an emoji.
+const EYE = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const GEAR = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
+function info(name) { return P.commentators[name] || {}; }
+function impliedText(imp) {
+  // Port of targets.implied_text: "KOSPI 5,064 at call, 5,064 now: +97% (+97%) to target · ..."
+  const k = "mid" in imp.now ? "mid" : Object.keys(imp.now)[0]; if (!k) return "";
+  const n = x => Math.abs(x) >= 1000 ? Math.round(x).toLocaleString() : (+x.toFixed(2)).toString();
+  const pct = x => (x >= 0 ? "+" : "") + (Math.abs(x) >= 10 ? x.toFixed(0) : x.toFixed(1)) + "%";
+  let t = `${imp.name} ${n(imp.level_then)} at call, ${n(imp.level_now)} now: ${pct(imp.now[k])} (${pct(imp.at_call[k])}) to target`;
+  if (imp.now_pa[k] != null) t += ` · ${pct(imp.now_pa[k])} (${pct(imp.at_call_pa[k])}) a year over ${+imp.years.toFixed(1)}y`;
+  return t;
+}
+function scoreStats(ans) {
+  // Port of themes._score_stats: centre, confidence-weighted centre, spread and the bull/neutral/bear split.
+  const s = ans.map(r => r.score), n = s.length, w = ans.map(r => KDE_W[r.confidence] || .7);
+  const mean = s.reduce((x, y) => x + y, 0) / n;
+  const sd = n > 1 ? Math.sqrt(s.reduce((x, v) => x + (v - mean) ** 2, 0) / (n - 1)) : 0;
+  return { mean, median: median(s), wmean: s.reduce((x, v, i) => x + v * w[i], 0) / w.reduce((x, y) => x + y, 0), sd,
+    agreement: n === 1 ? "one view" : sd < 25 ? "consensus" : sd < 50 ? "split" : "polarised",
+    bull: s.filter(v => v >= 20).length / n, neutral: s.filter(v => v > -20 && v < 20).length / n, bear: s.filter(v => v <= -20).length / n };
+}
+
+// ============================================================================
+// UI STATE
+// ============================================================================
+const S = { expanded: new Set(P.themes.map(t => t.id)), cases: new Set(), view: null, compact: false, approvedOnly: false,
+            sel: null, drawer: null, editSources: null, pickOpen: false, pickQ: "" };
+
+// ============================================================================
+// GRID
+// ============================================================================
+function answersFor(C, subId) { return Object.values(C).filter(r => r.sub_theme_id === subId && (!S.approvedOnly || approved(r))); }
+function columns(C) {
+  // One column per commentator per call, newest call first; a row filter keeps only those who answered it.
+  const rows = Object.values(C).filter(r => !S.approvedOnly || approved(r));
+  const cols = {};
+  rows.forEach(r => { const k = colKey(r); cols[k] = cols[k] || { key: k, name: r.commentator, house: r.house, doc: r.doc_id, date: r.doc_date, source: r.source_label, title: r.doc_title }; });
+  let list = Object.values(cols).sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name));
+  // Per-row sort / filter (user, 2026-12-14): one row drives the column order and selection.
+  const v = S.view;
+  if (v) {
+    const val = c => rowValue(C, c, v.row, v.case);
+    const keep = { answered: c => val(c) != null, bull: c => val(c) != null && val(c) >= 20, bear: c => val(c) != null && val(c) <= -20,
+      approved: c => { const rs = rowRows(C, c, v.row); return rs.length && rs.every(approved); },
+      proposed: c => rowRows(C, c, v.row).some(r => !approved(r)) }[v.filter];
+    if (keep) list = list.filter(keep);
+    if (v.sort === "score_desc" || v.sort === "score_asc") {
+      // Columns without a value on that row stay at the end either way.
+      const has = list.filter(c => val(c) != null).sort((a, b) => v.sort === "score_desc" ? val(b) - val(a) : val(a) - val(b));
+      list = has.concat(list.filter(c => val(c) == null));
+    } else if (v.sort === "date_asc") list = [...list].sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
+    else if (v.sort === "date_desc") list = [...list].sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name));
+  }
+  return list;
+}
+function subsOf(row) { return SUBS[row] ? [row] : (P.themes.find(t => t.id === row) || { sub_themes: [] }).sub_themes.map(s => s.id); }
+function rowRows(C, c, row) { return subsOf(row).map(s => C[`${c.key}|${s}`]).filter(r => r && (!S.approvedOnly || approved(r))); }
+function rowValue(C, c, row, kase) {
+  // What one commentator column holds on a row: a stated bound on a case row, the mean of their
+  // sub-question scores on a theme row, else their score.
+  const rs = rowRows(C, c, row);
+  if (kase && kase !== "overall") { const r = rs[0]; return r ? caseValue(r.outcome, kase)[0] : null; }
+  if (!rs.length) return null;
+  return SUBS[row] ? rs[0].score : rs.reduce((x, r) => x + r.score, 0) / rs.length;
+}
+const SORTS = [["score_desc", "High → low"], ["score_asc", "Low → high"], ["date_desc", "Newest call first"], ["date_asc", "Oldest call first"]];
+const FILTERS = [["answered", "Answered only"], ["bull", "Bullish (≥ +20)"], ["bear", "Bearish (≤ −20)"], ["approved", "Approved only"], ["proposed", "Proposed only"]];
+const SORT_ICON = '<svg class="icon" viewBox="0 0 16 16" fill="currentColor"><path d="M1 3h14v1.6H1zM3.5 7.2h9v1.6h-9zM6 11.4h4V13H6z"/></svg>';
+function viewBtn(row, kase) {
+  const on = S.view && S.view.row === row && S.view.case === kase;
+  return `<button class="viewbtn ${on ? "on" : ""}" data-vrow="${row}" data-vcase="${kase}" title="Sort and filter the commentators by this row">${SORT_ICON}</button>`;
+}
+function summaryCell(vals, rowId) {
+  // Overall: the MEDIAN (user, 2026-12-14), n, and a min..max bar with the median ticked.
+  // Clicking it opens the question's Summary in the sidebar.
+  if (!vals.length) return '<td class="sumcell"><span class="sum-sub">—</span></td>';
+  const avg = median(vals), lo = Math.min(...vals), hi = Math.max(...vals);
+  const [bg] = scoreColour(avg);
+  const L = v => (v + 100) / 2;
+  return `<td class="sumcell" data-sum="${rowId}" title="Open the distribution"><div class="sum-top"><span class="chip roll" style="background:${bg};color:${scoreColour(avg)[1]}">${avg > 0 ? "+" : ""}${Math.round(avg)}</span><span class="sum-n">med · n=${vals.length}</span></div>
+    <div class="range"><div class="fill" style="left:${L(lo)}%;width:${Math.max(L(hi) - L(lo), 1)}%;background:linear-gradient(90deg,${scoreColour(lo)[0]},${scoreColour(hi)[0]})"></div><div class="mean" style="left:${L(avg)}%"></div></div></td>`;
+}
+function caseValue(o, bound) {
+  // Port of targets.case_value: a converted level target shows its return to target from today,
+  // with the return from the call-date level in brackets ("+97% (+97%)"); else the stated number.
+  o = o || {}; const imp = o.implied;
+  const pct = x => (x >= 0 ? "+" : "") + (Math.abs(x) >= 10 ? x.toFixed(0) : x.toFixed(1)) + "%";
+  if (imp && imp.now && imp.now[bound] != null) return [imp.now[bound], `${pct(imp.now[bound])} (${pct(imp.at_call[bound])})`, `% to ${imp.name} target, from today (from the call)`];
+  const v = o[bound]; if (v == null) return [null, "", o.unit || ""];
+  return [v, num(v) + ((o.unit || "").startsWith("%") ? "%" : ""), o.unit || ""];
+}
+function caseSummary(ans, bound, subId) {
+  const vals = ans.map(r => [r, caseValue(r.outcome, bound)[0], caseValue(r.outcome, bound)[2]]).filter(([, v]) => v != null);
+  if (!vals.length) return `<td class="sumcell" data-sum="${subId}" data-focus="returns"><span class="sum-sub">—</span></td>`;
+  const units = new Set(vals.map(([, , u]) => u)), nums = vals.map(([, v]) => v);
+  if (units.size === 1) {
+    const lo = Math.min(...nums), hi = Math.max(...nums), avg = median(nums), span = (hi - lo) || 1;
+    const u = [...units][0];
+    // Converted targets are returns: signed percentages, not 97.46.
+    const num = u.startsWith("% to") ? (x => (x >= 0 ? "+" : "") + (Math.abs(x) >= 10 ? x.toFixed(0) : x.toFixed(1)) + "%") : window.num;
+    return `<td class="sumcell" data-sum="${subId}" data-focus="returns"><div class="sum-top"><span class="sum-avg">Med ${num(avg)}</span><span class="sum-n">n=${nums.length}</span></div>
+      <div class="range"><div class="fill" style="left:0;width:100%;background:#bcd3fb"></div><div class="mean" style="left:${100 * (avg - lo) / span}%"></div></div>
+      <div class="sum-sub" title="${esc(u)}">${num(lo)}–${num(hi)} · ${esc(u)}</div></td>`;
+  }
+  return `<td class="sumcell" data-sum="${subId}" data-focus="returns"><div class="sum-avg">n=${nums.length} stated</div><div class="sum-sub" title="${esc([...units].join(" | "))}">mixed units</div></td>`;
+}
+function renderGrid() {
+  const C = cells(), cols = columns(C);
+  const sel = S.sel || {};
+  let h = `<thead><tr class="g"><th class="rowhead"></th><th class="sumcell">Summary</th><th colspan="${cols.length || 1}">Commentators</th></tr>
+    <tr class="h"><th class="rowhead" id="corner">Question<span class="grip-x" data-size="--rowhead-w" title="Drag to resize; double-click to reset"></span><span class="grip-y" data-size="--head-h" title="Drag to resize the header; double-click to reset"></span></th><th class="sumcell">Overall</th>`;
+  cols.forEach(c => { const i = info(c.name);
+    h += `<th class="colhead ${sel.key === c.key ? "sel" : ""}" title="${esc(c.title)}"><div class="who">${esc(c.name)}</div><div class="meta">${esc(i.role || c.house || "")}</div><div class="meta">${fmtDate(c.date)} · ${esc(c.source)}</div><span class="grip-x" data-size="--col-w" title="Drag to resize; double-click to reset"></span></th>`; });
+  h += "</tr></thead><tbody>";
+  P.themes.forEach(t => {
+    const subIds = t.sub_themes.map(s => s.id);
+    const open = S.expanded.has(t.id);
+    // Theme row: each commentator's rollup is the mean of the sub-themes they answered.
+    const rolls = cols.map(c => { const v = subIds.map(s => C[`${c.key}|${s}`]).filter(r => r && (!S.approvedOnly || approved(r))).map(r => r.score); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : null; });
+    const allVals = subIds.flatMap(s => answersFor(C, s).map(r => r.score));
+    h += `<tr class="theme"><th class="rowhead"><span class="tog" data-tog="${t.id}">${open ? "▾" : "▸"}</span><span class="rname" data-q="${t.id}">${esc(t.name)}</span>${viewBtn(t.id, "overall")}</th>${summaryCell(allVals, t.id)}`;
+    rolls.forEach(v => { h += `<td class="cell">${v == null ? "" : chipHTML({ score: v }, "roll")}</td>`; });
+    h += "</tr>";
+    if (!open) return;
+    t.sub_themes.forEach(s => {
+      const ans = answersFor(C, s.id), caseOpen = S.cases.has(s.id);
+      h += `<tr class="sub"><th class="rowhead"><span class="rname" data-q="${s.id}">${esc(s.name)}</span><span class="casebtn ${caseOpen ? "on" : ""}" data-case="${s.id}">B/B/B ${caseOpen ? "▴" : "▾"}</span>${viewBtn(s.id, "overall")}</th>${summaryCell(ans.map(r => r.score), s.id)}`;
+      cols.forEach(c => { const r = C[`${c.key}|${s.id}`]; const show = r && (!S.approvedOnly || approved(r));
+        h += `<td class="cell ${sel.row === s.id && sel.key === c.key ? "sel" : ""}" ${show ? `data-cell="${esc(cellKey(r))}"` : ""}>${show ? chipHTML(r) : ""}</td>`; });
+      h += "</tr>";
+      if (!caseOpen) return;
+      [["Bear case", "low"], ["Base case", "mid"], ["Bull case", "high"]].forEach(([label, bound]) => {
+        h += `<tr class="case"><th class="rowhead">${label}${viewBtn(s.id, bound)}</th>${caseSummary(ans, bound, s.id)}`;
+        cols.forEach(c => { const r = C[`${c.key}|${s.id}`]; const v = r && (r.outcome || {})[bound];
+          const cv = r ? caseValue(r.outcome, bound) : [null];
+          h += `<td class="cell">${cv[0] != null ? `<span class="casechip" title="${esc(r.outcome.unit || "")}${r.outcome.implied ? " · " + esc(impliedText(r.outcome.implied)) : ""}">${esc(cv[1])}</span>` : ""}</td>`; });
+        h += "</tr>";
+      });
+    });
+  });
+  h += "</tbody>";
+  document.getElementById("grid").innerHTML = h;
+  const docs = new Set(Object.values(C).map(r => r.doc_id)), dates = Object.values(C).map(r => r.doc_date).sort();
+  document.getElementById("stats").textContent = dates.length ? `${Object.keys(C).length} answers · ${cols.length} commentator-calls · ${docs.size} calls · ${fmtDate(dates[0])} – ${fmtDate(dates[dates.length - 1])}` : "No scores";
+  const fc = document.getElementById("filterChip");
+  if (S.view) { const v = S.view, lab = Object.fromEntries(SORTS.concat(FILTERS));
+    const caseWord = { low: " · Bear case", mid: " · Base case", high: " · Bull case" }[v.case] || "";
+    fc.style.display = ""; fc.innerHTML = `${esc((SUBS[v.row] || P.themes.find(t => t.id === v.row)).name)}${caseWord}: ${[v.sort, v.filter].filter(Boolean).map(x => lab[x]).join(" · ")} · ${cols.length} shown ✕`; }
+  else fc.style.display = "none";
+}
+
+// ============================================================================
+// CHARTS — hand-drawn SVG so the file works with no network.
+// ============================================================================
+function histSVG({ bins, kdeX, kdeY, xmin, xmax, xlabel, colours, vlines }) {
+  const W = 400, H = 170, L = 30, R = 10, T = vlines ? 20 : 8, B = 28;
+  const ymax = Math.max(1, ...bins.map(b => b.n), ...(kdeY || []).map(y => y)) * 1.1;
+  const X = x => L + (x - xmin) / (xmax - xmin) * (W - L - R), Y = y => H - B - y / ymax * (H - T - B);
+  let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-size="10" font-family="inherit">`;
+  for (let k = 0; k <= Math.floor(ymax); k += Math.max(1, Math.ceil(ymax / 4))) s += `<line x1="${L}" x2="${W - R}" y1="${Y(k)}" y2="${Y(k)}" stroke="#eef0f3"/><text x="${L - 4}" y="${Y(k) + 3}" text-anchor="end" fill="#888">${k}</text>`;
+  bins.forEach((b, i) => { if (!b.n) return; s += `<rect ${b.keys ? `class="bar" data-keys="${esc(b.keys.join("||"))}" data-label="${num(b.x0)}% to ${num(b.x1)}%"` : ""} x="${X(b.x0) + 1}" y="${Y(b.n)}" width="${Math.max(X(b.x1) - X(b.x0) - 2, 1)}" height="${Y(0) - Y(b.n)}" rx="2" fill="${colours ? colours(b) : "#bcd3fb"}" stroke="#9aa3b2" stroke-width=".6"/>`; });
+  if (kdeY) s += `<polyline fill="none" stroke="#0f2241" stroke-width="1.8" points="${kdeX.map((x, i) => `${X(x).toFixed(1)},${Y(kdeY[i]).toFixed(1)}`).join(" ")}"/>`;
+  (vlines || []).forEach(v => { s += `<line x1="${X(v.x)}" x2="${X(v.x)}" y1="${T - 4}" y2="${H - B}" stroke="${v.c}" stroke-dasharray="4 3"/><text x="${X(v.x)}" y="${T - 7}" text-anchor="middle" fill="${v.c}" font-weight="600">${v.label}</text>`; });
+  s += `<line x1="${L}" x2="${W - R}" y1="${Y(0)}" y2="${Y(0)}" stroke="#9aa3b2"/>`;
+  const ticks = 5; for (let k = 0; k <= ticks; k++) { const x = xmin + (xmax - xmin) * k / ticks; s += `<text x="${X(x)}" y="${H - B + 13}" text-anchor="middle" fill="#666">${num(x)}</text>`; }
+  s += `<text x="${(L + W - R) / 2}" y="${H - 3}" text-anchor="middle" fill="#666">${esc(xlabel)}</text></svg>`;
+  return s;
+}
+function scoreChart(ans) {
+  // Bars stacked: approved solid, proposed hatched; KDE over them; a rug tick per answer below the axis.
+  const W = 400, H = 180, L = 30, R = 10, T = 8, B = 36;
+  const bins = []; for (let x = -100; x < 100; x += 20) {
+    const inBin = r => r.score >= x && (r.score < x + 20 || (x === 80 && r.score === 100));
+    bins.push({ x0: x, x1: x + 20, a: ans.filter(r => inBin(r) && approved(r)).length, p: ans.filter(r => inBin(r) && !approved(r)).length,
+                keys: ans.filter(inBin).map(cellKey) });
+  }
+  const gx = Array.from({ length: 101 }, (_, i) => -100 + 2 * i);
+  const gy = kde(ans.map(r => r.score), gx, ans.map(r => KDE_W[r.confidence] || .7), 15).map(y => y * 20);
+  const ymax = Math.max(1, ...bins.map(b => b.a + b.p), ...gy) * 1.12;
+  const X = x => L + (x + 100) / 200 * (W - L - R), Y = y => H - B - y / ymax * (H - T - B);
+  let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-size="10"><defs><pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="#1f2328" stroke-width="1.2" opacity=".55"/></pattern></defs>`;
+  for (let k = 0; k <= Math.floor(ymax); k += Math.max(1, Math.ceil(ymax / 4))) s += `<line x1="${L}" x2="${W - R}" y1="${Y(k)}" y2="${Y(k)}" stroke="#eef0f3"/><text x="${L - 4}" y="${Y(k) + 3}" text-anchor="end" fill="#888">${k}</text>`;
+  bins.forEach(b => { const c = scoreColour((b.x0 + b.x1) / 2)[0], x = X(b.x0) + 1, w = X(b.x1) - X(b.x0) - 2;
+    // Every bar carries its respondents' cell keys: hover shows them, a tap lists them below.
+    const bar = `class="bar" data-keys="${esc(b.keys.join("||"))}" data-label="${b.x0 > -1 ? "+" : ""}${b.x0} to ${b.x1 > 0 ? "+" : ""}${b.x1}"`;
+    if (b.a) s += `<rect ${bar} x="${x}" y="${Y(b.a)}" width="${w}" height="${Y(0) - Y(b.a)}" fill="${c}" stroke="#9aa3b2" stroke-width=".6"/>`;
+    if (b.p) { s += `<rect x="${x}" y="${Y(b.a + b.p)}" width="${w}" height="${Y(b.a) - Y(b.a + b.p)}" fill="${c}" opacity=".6" stroke="#9aa3b2" stroke-width=".6"/><rect ${bar} x="${x}" y="${Y(b.a + b.p)}" width="${w}" height="${Y(b.a) - Y(b.a + b.p)}" fill="url(#hatch)"/>`; } });
+  s += `<polyline fill="none" stroke="#0f2241" stroke-width="1.8" points="${gx.map((x, i) => `${X(x).toFixed(1)},${Y(gy[i]).toFixed(1)}`).join(" ")}"/>`;
+  s += `<line x1="${L}" x2="${W - R}" y1="${Y(0)}" y2="${Y(0)}" stroke="#9aa3b2"/>`;
+  ans.forEach(r => { s += `<line x1="${X(r.score)}" x2="${X(r.score)}" y1="${Y(0) + 3}" y2="${Y(0) + 11}" stroke="${scoreColour(r.score)[0] === "rgb(255,255,255)" ? "#9aa3b2" : scoreColour(r.score)[0]}" stroke-width="2.5"><title>${esc(r.commentator)} · ${fmtDate(r.doc_date)}: ${r.score > 0 ? "+" : ""}${r.score}</title></line>`; });
+  [-100, -50, 0, 50, 100].forEach(x => { s += `<text x="${X(x)}" y="${H - B + 23}" text-anchor="middle" fill="#666">${x > 0 ? "+" : ""}${x}</text>`; });
+  return s + `<text x="${(L + W - R) / 2}" y="${H - 2}" text-anchor="middle" fill="#666">Score</text></svg>`;
+}
+function timelineChart(ans) {
+  // One dot per answer at its call date; the step line is the running mean of everything said so far.
+  const rows = [...ans].sort((a, b) => a.doc_date.localeCompare(b.doc_date)), dates = [...new Set(rows.map(r => r.doc_date))];
+  const W = 400, H = 130, L = 30, R = 10, T = 8, B = 22;
+  const t = d => new Date(d + "T12:00:00Z").getTime(), t0 = t(dates[0]), t1 = t(dates[dates.length - 1]);
+  const X = d => L + (t1 === t0 ? .5 : (t(d) - t0) / (t1 - t0)) * (W - L - R), Y = v => T + (100 - v) / 200 * (H - T - B);
+  let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-size="10">`;
+  [-100, 0, 100].forEach(v => { s += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v ? "#eef0f3" : "#c9ced6"}"/><text x="${L - 4}" y="${Y(v) + 3}" text-anchor="end" fill="#888">${v > 0 ? "+" : ""}${v}</text>`; });
+  let seen = [], pts = [];
+  dates.forEach(d => { seen = seen.concat(rows.filter(r => r.doc_date === d).map(r => r.score)); pts.push([X(d), Y(seen.reduce((x, y) => x + y, 0) / seen.length)]); });
+  s += `<polyline fill="none" stroke="#2f6fde" stroke-width="1.8" points="${pts.map((p, i) => (i ? `${p[0]},${pts[i - 1][1]} ` : "") + `${p[0]},${p[1]}`).join(" ")}"/>`;
+  rows.forEach(r => { s += `<circle cx="${X(r.doc_date)}" cy="${Y(r.score)}" r="4.5" fill="${scoreColour(r.score)[0]}" stroke="#555" stroke-width=".7"><title>${esc(r.commentator)} · ${fmtDate(r.doc_date)}: ${r.score > 0 ? "+" : ""}${r.score}</title></circle>`; });
+  [dates[0], dates[dates.length - 1]].forEach(d => { s += `<text x="${X(d)}" y="${H - 6}" text-anchor="middle" fill="#666">${fmtDate(d)}</text>`; });
+  return s + "</svg>";
+}
+function returnChart(ans, a) {
+  const imp = ans.map(r => ({ r, v: impute(r, a) }));
+  const mids = imp.map(o => o.v[1]);
+  let lo = Math.min(a.bear, ...imp.map(o => o.v[0])), hi = Math.max(a.bull, ...imp.map(o => o.v[2]));
+  const pad = (hi - lo) * .12 || 1; lo -= pad; hi += pad;
+  const nb = 10, w = (hi - lo) / nb, bins = [];
+  for (let i = 0; i < nb; i++) { const inB = m => m >= lo + i * w && (m < lo + (i + 1) * w || i === nb - 1);
+    bins.push({ x0: lo + i * w, x1: lo + (i + 1) * w, n: mids.filter(inB).length, keys: imp.filter(o => inB(o.v[1])).map(o => cellKey(o.r)) }); }
+  const gx = Array.from({ length: 121 }, (_, i) => lo + (hi - lo) * i / 120);
+  const gy = kde(mids, gx, imp.map(o => KDE_W[o.r.confidence] || .7)).map(y => y * w);
+  const svg = histSVG({ bins, kdeX: gx, kdeY: gy, xmin: lo, xmax: hi, xlabel: "Implied return, %",
+    vlines: [{ x: a.bear, label: "Bear", c: "#991b1b" }, { x: a.base, label: "Base", c: "#374151" }, { x: a.bull, label: "Bull", c: "#166534" }] });
+  const list = imp.sort((x, y) => y.v[1] - x.v[1]).map(o => `<div><span>${esc(o.r.commentator)} <span class="tag ${o.v[3]}">${o.v[3]}</span></span><span>${num(o.v[0])}–${num(o.v[2])}%</span></div>`).join("");
+  return svg + `<div class="implist">${list}</div>`;
+}
+
+// ============================================================================
+// SIDEBAR
+// ============================================================================
+function qName(id) { return SUBS[id] ? [THEME_OF[id].name, SUBS[id].name] : ["Theme", (P.themes.find(t => t.id === id) || {}).name]; }
+function rowAnswers(C, id) {
+  const subs = SUBS[id] ? [id] : (P.themes.find(t => t.id === id) || { sub_themes: [] }).sub_themes.map(s => s.id);
+  return subs.flatMap(s => answersFor(C, s)).sort((a, b) => b.doc_date.localeCompare(a.doc_date) || a.commentator.localeCompare(b.commentator));
+}
+function renderSide() {
+  const side = document.getElementById("side");
+  if (!S.sel) { document.body.classList.remove("side-open"); side.innerHTML = ""; return; }
+  document.body.classList.add("side-open");
+  const C = cells(), ans = rowAnswers(C, S.sel.row), [crumb, q] = qName(S.sel.row);
+  let cur = S.sel.key ? ans.find(r => colKey(r) === S.sel.key && (SUBS[S.sel.row] ? r.sub_theme_id === S.sel.row : true)) : null;
+  if (S.sel.tab === "who" && !cur) cur = ans[0];
+  let h = `<button class="x" id="closeSide">✕</button><div class="crumb">${esc(crumb)}</div><div class="qtitle">${esc(q)}</div>`;
+  // Tabs: Summary pill, the interviewee picker (curvy card, searchable), and up/down through the answers.
+  h += `<div class="tabs"><button class="pill ${S.sel.tab === "summary" ? "on" : ""}" data-tab="summary">Summary</button>
+        <button class="pill ${S.sel.tab === "who" ? "on" : ""}" id="whoPill">${cur && S.sel.tab === "who" ? esc(cur.commentator) : "Interviewee"} ▾</button>
+        <span style="flex:1"></span><button class="arrow" data-step="-1">↑</button><button class="arrow" data-step="1">↓</button>
+        <div class="pop ${S.pickOpen ? "open" : ""}" id="pop"><input id="popQ" placeholder="Search interviewees" value="${esc(S.pickQ)}">${
+          ans.filter(r => !S.pickQ || (r.commentator + " " + r.house).toLowerCase().includes(S.pickQ.toLowerCase())).map(r =>
+            `<div class="it" data-pick="${esc(cellKey(r))}">${chipHTML(r)}<span class="nm">${esc(r.commentator)}<div class="sm">${esc(SUBS[r.sub_theme_id].name)} · ${fmtDate(r.doc_date)} · ${esc(r.source_label)}</div></span></div>`).join("") || '<div class="muted" style="padding:8px">No answers</div>'}</div></div>`;
+  if (S.sel.tab === "summary" || !cur) h += summaryTab(ans); else h += whoTab(cur);
+  side.innerHTML = h;
+  // A Bear / Base / Bull summary click lands on the implied-returns section.
+  if (S.sel.focus === "returns") { const f = side.querySelector("details.focus"); if (f) f.scrollIntoView({ block: "start" }); S.sel.focus = null; }
+}
+function summaryTab(ans) {
+  if (!ans.length) return '<div class="card">No answers on this question yet.</div>';
+  const n = ans.length, avg = ans.reduce((x, r) => x + r.score, 0) / n, nApp = ans.filter(approved).length;
+  let h = `<div class="card"><h4>Summary<span class="r"><button class="btn ok" id="approveAll">Approve all (${n - nApp})</button></span></h4>
+    <div class="kv"><span>Average</span><span>${chipHTML({ score: avg }, "roll")}</span><span>Answers</span><span>${n} · ${nApp} approved · ${ans.filter(r => r.flagged).length} flagged</span>
+    <span>Range</span><span>${Math.min(...ans.map(r => r.score))} to ${Math.max(...ans.map(r => r.score))}</span></div></div>`;
+  const st = scoreStats(ans), pc = x => Math.round(x * 100) + "%", sg = x => (x > 0 ? "+" : "") + Math.round(x);
+  h += `<div class="card chart"><h4>Distribution of scores</h4>
+    <div class="stats2"><span>Mean</span><b>${sg(st.mean)}</b><span>Weighted</span><b>${sg(st.wmean)}</b><span>Median</span><b>${sg(st.median)}</b>
+      <span>Spread</span><b>${Math.round(st.sd)} · ${st.agreement}</b><span>Bull / neutral / bear</span><b class="wide">${pc(st.bull)} / ${pc(st.neutral)} / ${pc(st.bear)}</b></div>
+    ${scoreChart(ans)}<div class="binlist"></div><div class="muted" style="font-size:11px">Bars: answers per 20 points (hatched = proposed, not yet approved). Line: KDE weighted by confidence (high 1, medium 0.7, low 0.4). Ticks: one per answer.</div>
+    ${new Set(ans.map(r => r.doc_date)).size > 1 ? `<div class="subt">Over time</div>${timelineChart(ans)}<div class="muted" style="font-size:11px">Dots: each answer at its call date. Line: running mean.</div>` : ""}</div>`;
+  // Implied returns: open whenever a question has a return scale. A theme row shows one
+  // section per sub-question (returns only compare within one exposure).
+  const subIds = SUBS[S.sel.row] ? [S.sel.row] : (P.themes.find(t => t.id === S.sel.row) || { sub_themes: [] }).sub_themes.map(x => x.id);
+  subIds.forEach(sid => {
+    const sa = ans.filter(r => r.sub_theme_id === sid); if (!sa.length) return;
+    const a = anchors(sa), nNum = a ? sa.filter(r => impute(r, a)[3] !== "imputed").length : 0;
+    if (!a && subIds.length > 1) return;
+    const title = (subIds.length > 1 ? esc(SUBS[sid].name) + " · " : "") + (a ? `Implied returns · ${nNum} number${nNum === 1 ? "" : "s"} to anchor on` : "Implied returns · needs two stated returns or targets");
+    h += `<details class="card fold ${S.sel.focus === "returns" ? "focus" : ""}" ${a ? "open" : ""}><summary><h4>${title}</h4></summary>${a
+      ? `<div class="chart">${returnChart(sa, a)}</div><div class="binlist"></div><div class="muted" style="font-size:11px;margin-top:6px">Bear ${num(a.bear)}% · Base ${num(a.base)}% · Bull ${num(a.bull)}% from stated returns and level targets (per year, from today's level). Other answers mapped quantile-wise: −100 → 10th pct (bear), 0 → base, +100 → 90th pct (bull), width by confidence.</div>`
+      : `<span class="muted">A question gets a return scale once two answers give a return or a level target (converted from the level on the call date).</span>`}</details>`;
+  });
+  const stated = ans.filter(r => r.outcome && Object.keys(r.outcome).some(k => k !== "unit"));
+  if (stated.length) h += `<div class="card"><h4>Stated numbers</h4>${stated.map(r => { const o = r.outcome;
+    return `<div class="ans" data-pick="${esc(cellKey(r))}"><span class="nm" style="min-width:120px">${esc(r.commentator)}</span><span class="sm">${["low", "mid", "high"].filter(k => o[k] != null).map(k => `${k} ${num(o[k])}`).join(" · ")} <span class="muted">${esc(o.unit || "")}</span>${o.implied ? `<div class="implied">${esc(impliedText(o.implied))}</div>` : ""}</span></div>`; }).join("")}</div>`;
+  h += `<div class="card"><h4>Answers</h4>${ans.map(r => `<div class="ans" data-pick="${esc(cellKey(r))}">${chipHTML(r)}<div><div class="nm">${esc(r.commentator)} <span class="muted" style="font-weight:400">· ${fmtDate(r.doc_date)}</span></div><div class="sm">${esc(r.summary)}</div></div></div>`).join("")}</div>`;
+  return h;
+}
+function whoTab(r) {
+  const i = info(r.commentator), k = cellKey(r), editing = S.editSources === k;
+  let h = `<div class="card"><h4>Interviewee</h4><div style="font-weight:700;font-size:14px">${esc(r.commentator)}</div>
+    <div class="muted">${esc(i.role || "")}${i.role ? " · " : ""}${esc(i.company || r.house)}</div>
+    <div class="muted" style="margin-top:4px">${esc(r.doc_title)} · ${fmtDate(r.doc_date)} · ${esc(r.source_label)}</div></div>`;
+  h += `<div class="card"><h4>Response<span class="r">
+      <button class="btn ${r.flagged ? "warn" : ""}" id="flagBtn">${r.flagged ? "⚑ Flagged" : "⚐ Flag"}</button>
+      <button class="btn ${approved(r) ? "ok" : "primary"}" id="approveBtn" title="${approved(r) ? "Click to mark it proposed again" : "Approve this score"}">${approved(r) ? "✓ Approved" : "Approve"}</button></span></h4>
+    <div style="display:flex;align-items:center;gap:10px">${chipHTML(r)}<span class="muted">${esc(r.status)} · ${esc(r.confidence)} confidence · ${esc(r.horizon)}</span></div>
+    <input type="range" class="slider" id="scoreSlider" min="-100" max="100" step="5" value="${r.score}">
+    <div style="display:flex;gap:8px;align-items:center"><span class="muted">Confidence</span>
+      <select id="confSel">${["low", "medium", "high"].map(c => `<option ${c === r.confidence ? "selected" : ""}>${c}</option>`).join("")}</select>
+      ${EDITS[k] ? '<button class="btn" id="undoBtn" style="margin-left:auto">Undo my edits</button>' : ""}</div></div>`;
+  const o = r.outcome || {};
+  if (Object.keys(o).length) h += `<div class="card"><h4>Stated number</h4><div>${["low", "mid", "high"].filter(k => o[k] != null).map(k => `${k} ${num(o[k])}`).join(" · ")} <span class="muted">${esc(o.unit || "")}</span></div>${o.implied ? `<div class="implied">${esc(impliedText(o.implied))}</div>` : ""}</div>`;
+  h += `<div class="card"><h4>Justification</h4><div>${esc(r.summary)}</div></div>`;
+  const pids = r.passage_ids || [];
+  h += `<div class="card"><h4>Used ${pids.length} source${pids.length === 1 ? "" : "s"}<span class="r"><button class="btn" id="gearBtn">${editing ? "Done" : GEAR + " Edit sources"}</button></span></h4>
+    ${editing ? '<div class="muted" style="font-size:11px">Untick to drop a source. Open the call (eye) and use “+ Add” on any passage to add it.</div>' : ""}
+    ${pids.map(pid => { const p = PASS[pid] || {};
+      return `<div class="src"><div class="hd">${editing ? `<input type="checkbox" checked data-drop="${esc(pid)}">` : ""}<b>${esc(speakerMap(r.doc_id, cells())[p.speaker] || p.speaker || r.commentator)}</b>${pid === r.best_passage_id ? " · best quote" : ""}
+        <button class="eye" data-view="${esc(pid)}" title="View source">${EYE}</button></div><div class="tx">${quoteHTML(pid, (r.quote_spans || {})[pid])}</div></div>`; }).join("")}</div>`;
+  return h;
+}
+
+// ============================================================================
+// CALL VIEW DRAWER — the whole call, scrolled to the cited passage.
+// ============================================================================
+function speakerMap(docId, C) {
+  // Omny labels speakers by number; a scored quote ties a label to the commentator who said it.
+  const m = {}; Object.values(C).filter(r => r.doc_id === docId).forEach(r => (r.passage_ids || []).forEach(pid => { const p = PASS[pid]; if (p && p.speaker) m[p.speaker] = m[p.speaker] || r.commentator; }));
+  return m;
+}
+function renderDrawer() {
+  const dr = document.getElementById("drawer");
+  if (!S.drawer) { document.body.classList.remove("drawer-open"); dr.innerHTML = ""; return; }
+  document.body.classList.add("drawer-open");
+  const C = cells(), d = P.docs[S.drawer.doc], names = speakerMap(d.doc_id, C);
+  const used = new Set(Object.values(C).filter(r => r.doc_id === d.doc_id).flatMap(r => r.passage_ids || []));
+  const editRow = S.editSources ? C[S.editSources] : null;
+  const cur = S.drawer.target ? Object.values(C).find(r => (r.passage_ids || []).includes(S.drawer.target)) : null;
+  const who = S.drawer.who;
+  let h = `<div class="dh"><button class="x" id="closeDrawer" style="position:absolute;right:12px;top:10px;border:0;background:none;font-size:18px">✕</button>
+    <div class="t">${esc(d.title)}</div><div class="m">${esc(d.source)} · ${fmtDate(d.date)} · ${d.passages.length} passages</div>
+    <div class="row">${who ? `<label><input type="checkbox" id="onlyWho" ${S.drawer.only ? "checked" : ""}> Only ${esc(who)}’s sections</label>` : ""}
+    ${S.drawer.target ? '<button class="btn" id="toTarget">Jump to quote</button>' : ""}</div></div><div class="db">`;
+  d.passages.forEach(p => {
+    const label = names[p.speaker] || p.speaker || "";
+    if (S.drawer.only && who && label !== who) return;
+    const isT = p.id === S.drawer.target, span = isT && cur ? (cur.quote_spans || {})[p.id] : null;
+    const canAdd = editRow && editRow.doc_id === d.doc_id && !(editRow.passage_ids || []).includes(p.id);
+    h += `<div class="para ${used.has(p.id) ? "used" : ""} ${isT ? "target" : ""}" id="para-${p.i}">${canAdd ? `<button class="add" data-add="${esc(p.id)}">+ Add</button>` : ""}<div class="sp">${esc(label)}</div>${isT ? quoteHTML(p.id, span) : esc(p.text)}</div>`;
+  });
+  dr.innerHTML = h + "</div>";
+  const t = dr.querySelector(".para.target"); if (t) t.scrollIntoView({ block: "center" });
+}
+
+// ============================================================================
+// CALLS VIEW — one row per call, its scored speakers as chips.
+// ============================================================================
+function renderCalls() {
+  const C = cells(), docs = Object.values(P.docs).sort((a, b) => b.date.localeCompare(a.date));
+  let h = `<table><thead><tr><th>Date</th><th>Source</th><th>Call</th><th>Speakers scored</th><th>Answers</th></tr></thead><tbody>`;
+  docs.forEach(d => { const rs = Object.values(C).filter(r => r.doc_id === d.doc_id), who = {};
+    rs.forEach(r => who[r.commentator] = (who[r.commentator] || 0) + 1);
+    h += `<tr><td>${fmtDate(d.date)}</td><td>${esc(d.source)}</td><td><span class="open" data-open="${esc(d.doc_id)}">${esc(d.title)} ↗</span></td>
+      <td>${Object.entries(who).map(([n, c]) => `<span class="who" data-open="${esc(d.doc_id)}" data-who="${esc(n)}">${esc(n)} · ${c}</span>`).join("")}</td><td>${rs.length}</td></tr>`; });
+  document.getElementById("callsView").innerHTML = h + "</tbody></table>";
+}
+
+function renderEditCount() { const n = Object.keys(EDITS).length; document.getElementById("editCount").textContent = n ? `${n} local edit${n > 1 ? "s" : ""}${store ? "" : " (not saved: storage blocked)"}` : (store ? "Edits stay in this browser" : "Edits last this visit"); }
+function renderAll() { renderGrid(); renderSide(); renderDrawer(); if (document.getElementById("callsView").style.display !== "none") renderCalls(); renderEditCount(); }
+
+// ============================================================================
+// EVENTS — one delegated listener per surface.
+// ============================================================================
+const C_ = () => cells();
+document.getElementById("grid").addEventListener("click", e => {
+  if (e.target.closest(".grip-x,.grip-y")) return;
+  const vb = e.target.closest(".viewbtn"); if (vb) { openViewMenu(vb); return; }
+  const t = e.target.closest("[data-tog],[data-case],[data-q],[data-cell],[data-sum]"); if (!t) return;
+  if (t.dataset.tog) { S.expanded.has(t.dataset.tog) ? S.expanded.delete(t.dataset.tog) : S.expanded.add(t.dataset.tog); }
+  else if (t.dataset.case) { S.cases.has(t.dataset.case) ? S.cases.delete(t.dataset.case) : S.cases.add(t.dataset.case); }
+  else if (t.dataset.q) { S.sel = { row: t.dataset.q, tab: "summary" }; S.pickOpen = false; }
+  else if (t.dataset.sum) { S.sel = { row: t.dataset.sum, tab: "summary", focus: t.dataset.focus || null }; S.pickOpen = false; }
+  else if (t.dataset.cell) { const r = C_()[t.dataset.cell]; S.sel = { row: r.sub_theme_id, key: colKey(r), tab: "who" }; S.pickOpen = false; }
+  renderAll();
+});
+const tip = document.getElementById("tip");
+document.getElementById("grid").addEventListener("mousemove", e => {
+  const td = e.target.closest("[data-cell]"); if (!td) { tip.style.display = "none"; return; }
+  const r = C_()[td.dataset.cell]; if (!r) return;
+  tip.innerHTML = `<div class="t1">${esc(r.commentator)} · ${r.score > 0 ? "+" : ""}${r.score}</div><div class="t2">${esc(SUBS[r.sub_theme_id].name)} · ${fmtDate(r.doc_date)} · ${esc(r.status)}</div>${esc(r.summary)}<q>${esc(quoteOnly(r))}</q>`;
+  tip.style.display = "block";
+  const x = Math.min(e.clientX + 14, innerWidth - 380), y = Math.min(e.clientY + 14, innerHeight - tip.offsetHeight - 10);
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+});
+document.getElementById("grid").addEventListener("mouseleave", () => tip.style.display = "none");
+
+document.getElementById("side").addEventListener("click", e => {
+  const C = C_(), t = e.target;
+  const ans = S.sel ? rowAnswers(C, S.sel.row) : [];
+  const cur = () => ans.find(r => colKey(r) === S.sel.key && (SUBS[S.sel.row] ? r.sub_theme_id === S.sel.row : true)) || ans[0];
+  if (t.id === "closeSide") { S.sel = null; S.editSources = null; }
+  else if (t.dataset.tab) { S.sel.tab = t.dataset.tab; S.pickOpen = false; }
+  else if (t.closest("#whoPill")) { S.pickOpen = !S.pickOpen; renderSide(); const q = document.getElementById("popQ"); if (q && S.pickOpen) q.focus(); return; }
+  else if (t.closest("[data-pick]")) { const r = C[t.closest("[data-pick]").dataset.pick]; S.sel = { ...S.sel, key: colKey(r), tab: "who", row: SUBS[S.sel.row] ? S.sel.row : S.sel.row }; S.sel.pick = cellKey(r); S.pickOpen = false; S.pickQ = ""; }
+  else if (t.dataset.step) { if (!ans.length) return; const i = Math.max(0, ans.indexOf(cur())); const r = ans[(i + +t.dataset.step + ans.length) % ans.length]; S.sel = { ...S.sel, key: colKey(r), tab: "who" }; }
+  else if (t.id === "approveAll") { ans.filter(r => !approved(r)).forEach(r => { const k = cellKey(r); EDITS[k] = { ...(EDITS[k] || {}), status: "accepted", author: "user", created: new Date().toISOString().slice(0, 19) + "+00:00" }; }); saveEdits(); }
+  else if (t.id === "approveBtn") { const r = cur(); edit(r, { status: approved(r) ? "proposed" : "accepted" }); return; }
+  else if (t.id === "flagBtn") { const r = cur(); edit(r, { flagged: !r.flagged }); return; }
+  else if (t.id === "undoBtn") { delete EDITS[cellKey(cur())]; saveEdits(); }
+  else if (t.id === "gearBtn") { const k = cellKey(cur()); S.editSources = S.editSources === k ? null : k; }
+  else if (t.dataset.drop) { const r = cur(); edit(r, { passage_ids: r.passage_ids.filter(p => p !== t.dataset.drop), status: "edited" }); return; }
+  else if (t.dataset.view) { const p = PASS[t.dataset.view], r = cur(); S.drawer = { doc: p.doc, target: t.dataset.view, who: r ? r.commentator : null, only: false }; }
+  else return;
+  renderAll();
+});
+// Bars: hover lists who is in the bar; a tap pins the list under the chart (each name opens that answer).
+function barPeople(el) { const C = C_(); return (el.dataset.keys || "").split("||").map(k => C[k]).filter(Boolean); }
+document.getElementById("side").addEventListener("mousemove", e => {
+  const b = e.target.closest(".bar"); if (!b) { tip.style.display = "none"; return; }
+  const ppl = barPeople(b);
+  tip.innerHTML = `<div class="t1">${esc(b.dataset.label)} · ${ppl.length}</div>` + ppl.map(r => `<div>${esc(r.commentator)} <span class="muted">${r.score > 0 ? "+" : ""}${r.score} · ${fmtDate(r.doc_date)}${approved(r) ? "" : " · proposed"}</span></div>`).join("");
+  tip.style.display = "block";
+  tip.style.left = Math.max(8, Math.min(e.clientX - 380, innerWidth - 380)) + "px"; tip.style.top = Math.min(e.clientY + 14, innerHeight - tip.offsetHeight - 10) + "px";
+});
+document.getElementById("side").addEventListener("mouseleave", () => tip.style.display = "none");
+document.getElementById("side").addEventListener("click", e => {
+  const b = e.target.closest(".bar"); if (!b) return;
+  const list = b.closest(".card").querySelector(".binlist"), ppl = barPeople(b);
+  list.innerHTML = `<div class="bh">${esc(b.dataset.label)} · ${ppl.length} respondent${ppl.length === 1 ? "" : "s"}</div>` +
+    ppl.map(r => `<div class="bi" data-pick="${esc(cellKey(r))}">${chipHTML(r)}<span>${esc(r.commentator)} <span class="muted">· ${fmtDate(r.doc_date)} · ${esc(SUBS[r.sub_theme_id].name)}</span></span></div>`).join("");
+}, true);
+// Picker filter: typing narrows the list without closing the card.
+document.getElementById("side").addEventListener("input", e => {
+  if (e.target.id === "popQ") { S.pickQ = e.target.value; renderSide(); const q = document.getElementById("popQ"); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+  if (e.target.id === "scoreSlider") { const chip = e.target.parentElement.querySelector(".chip"); const v = +e.target.value; const [bg, fg] = scoreColour(v); chip.style.background = bg; chip.style.color = fg; chip.textContent = (v > 0 ? "+" : "") + v; }
+});
+document.getElementById("side").addEventListener("change", e => {
+  const C = C_(), ans = rowAnswers(C, S.sel.row), r = ans.find(x => colKey(x) === S.sel.key && (SUBS[S.sel.row] ? x.sub_theme_id === S.sel.row : true)) || ans[0];
+  if (e.target.id === "scoreSlider") edit(r, { score: +e.target.value, status: "edited" });
+  if (e.target.id === "confSel") edit(r, { confidence: e.target.value, status: "edited" });
+});
+document.getElementById("drawer").addEventListener("click", e => {
+  const t = e.target;
+  if (t.id === "closeDrawer") S.drawer = null;
+  else if (t.id === "toTarget") { const el = document.querySelector(".para.target"); if (el) el.scrollIntoView({ block: "center" }); return; }
+  else if (t.dataset.add) { const r = C_()[S.editSources]; edit(r, { passage_ids: [...(r.passage_ids || []), t.dataset.add], status: "edited" }); return; }
+  else return;
+  renderAll();
+});
+document.getElementById("drawer").addEventListener("change", e => { if (e.target.id === "onlyWho") { S.drawer.only = e.target.checked; renderDrawer(); } });
+document.getElementById("callsView").addEventListener("click", e => {
+  const t = e.target.closest("[data-open]"); if (!t) return;
+  S.drawer = { doc: t.dataset.open, target: null, who: t.dataset.who || null, only: !!t.dataset.who }; renderDrawer();
+});
+document.querySelectorAll(".nav .tab").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".nav .tab").forEach(x => x.classList.toggle("on", x === b));
+  const v = b.dataset.view; document.getElementById("themesView").style.display = v === "themes" ? "" : "none";
+  document.getElementById("callsView").style.display = v === "calls" ? "" : "none";
+  if (v === "calls") { S.sel = null; renderCalls(); } renderSide();
+}));
+document.getElementById("expandAll").onclick = () => { P.themes.forEach(t => S.expanded.add(t.id)); renderGrid(); };
+document.getElementById("collapseAll").onclick = () => { S.expanded.clear(); S.cases.clear(); renderGrid(); };
+document.getElementById("casesAll").onclick = e => { const any = S.cases.size; S.cases.clear(); if (!any) Object.keys(SUBS).forEach(s => S.cases.add(s)); e.target.classList.toggle("on", !any); renderGrid(); };
+document.getElementById("density").onclick = e => { S.compact = !S.compact; document.body.classList.toggle("compact", S.compact); e.target.classList.toggle("on", S.compact); };
+document.getElementById("approvedOnly").onclick = e => { S.approvedOnly = !S.approvedOnly; e.target.classList.toggle("on", S.approvedOnly); renderAll(); };
+document.getElementById("filterChip").onclick = () => { S.view = null; renderGrid(); };
+// ---- The row menu: one floating card, filled for the row whose button was clicked. ----
+const vmenu = document.getElementById("vmenu");
+function openViewMenu(btn) {
+  const row = btn.dataset.vrow, kase = btn.dataset.vcase, v = S.view && S.view.row === row && S.view.case === kase ? S.view : null;
+  const sorts = kase === "overall" ? SORTS : [["score_desc", "Number: high → low"], ["score_asc", "Number: low → high"]].concat(SORTS.slice(2));
+  const filters = kase === "overall" ? FILTERS : [["answered", "Stated a number"]];
+  const item = ([op, label]) => { const on = v && (v.sort === op || v.filter === op); return `<button data-op="${op}" class="${on ? "on" : ""}">${on ? "✓ " : ""}${label}</button>`; };
+  vmenu.innerHTML = `<div class="h">Sort</div>${sorts.map(item).join("")}<div class="h">Filter</div>${filters.map(item).join("")}<button data-op="clear" class="clear">Clear</button>`;
+  vmenu.dataset.row = row; vmenu.dataset.case = kase; vmenu.classList.add("open");
+  const r = btn.getBoundingClientRect();
+  vmenu.style.top = Math.min(r.bottom + 4, innerHeight - vmenu.offsetHeight - 8) + "px";
+  vmenu.style.left = Math.min(r.left, innerWidth - vmenu.offsetWidth - 8) + "px";
+}
+vmenu.addEventListener("click", e => {
+  const b = e.target.closest("[data-op]"); if (!b) return;
+  const op = b.dataset.op, row = vmenu.dataset.row, kase = vmenu.dataset.case;
+  if (op === "clear") S.view = null;
+  else {
+    // A sort or filter on the row already driving the view combines with it; another row starts afresh.
+    const same = S.view && S.view.row === row && S.view.case === kase;
+    const v = same ? { ...S.view } : { row, case: kase, sort: null, filter: null };
+    const key = SORTS.some(([o]) => o === op) ? "sort" : "filter";
+    v[key] = v[key] === op ? null : op;
+    S.view = v.sort || v.filter ? v : null;
+  }
+  vmenu.classList.remove("open"); renderGrid();
+});
+document.addEventListener("click", e => { if (!e.target.closest("#vmenu,.viewbtn")) vmenu.classList.remove("open"); });
+document.getElementById("resetBtn").onclick = () => { if (confirm("Drop every local edit?")) { EDITS = {}; saveEdits(); renderAll(); } };
+// Export: full ledger rows for every edited cell, ready to append (supersession keeps history).
+function exportRows() { const C = cells(); return Object.keys(EDITS).map(k => { const base = P.rows.find(r => cellKey(r) === k); return JSON.stringify({ ...base, ...EDITS[k] }); }).join("\n"); }
+document.getElementById("exportBtn").onclick = () => { document.getElementById("jsonl").value = exportRows() || "(no edits yet)"; document.getElementById("modal").classList.add("open"); };
+document.getElementById("closeModal").onclick = () => document.getElementById("modal").classList.remove("open");
+document.getElementById("dlBtn").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([exportRows() + "\n"], { type: "application/json" })); a.download = "perspectives_edits.jsonl"; a.click(); };
+document.addEventListener("keydown", e => { if (e.key === "Escape") { S.pickOpen = false; document.getElementById("modal").classList.remove("open"); renderSide(); } });
+
+// ============================================================================
+// DRAG TO RESIZE: question column, commentator columns (together), header row.
+// Sizes are CSS variables, so every redraw keeps them; saved like the edits.
+// ============================================================================
+const SIZE_KEY = "persp-playground-sizes-v1";
+let SIZES = {}; try { SIZES = JSON.parse((store && store.getItem(SIZE_KEY)) || "{}"); } catch (e) { SIZES = {}; }
+Object.entries(SIZES).forEach(([k, v]) => document.documentElement.style.setProperty(k, v + "px"));
+const LIMITS = { "--rowhead-w": [120, 600], "--col-w": [56, 280], "--head-h": [40, 220] };
+// POINTER events so the same drag works with a mouse and on an iPad (touch never fires mousedown);
+// the grip captures the pointer and has touch-action: none, so the table does not scroll instead.
+document.getElementById("grid").addEventListener("pointerdown", e => {
+  const g = e.target.closest(".grip-x,.grip-y"); if (!g) return;
+  e.preventDefault(); e.stopPropagation();
+  try { g.setPointerCapture(e.pointerId); } catch (err) {}
+  const prop = g.dataset.size, th = g.parentElement, isX = g.classList.contains("grip-x");
+  const start = isX ? e.clientX : e.clientY, base = isX ? th.getBoundingClientRect().width : th.getBoundingClientRect().height;
+  g.classList.add("on"); document.body.classList.add("resizing");
+  const move = ev => { const [lo, hi] = LIMITS[prop]; SIZES[prop] = Math.round(Math.max(lo, Math.min(hi, base + (isX ? ev.clientX : ev.clientY) - start)));
+    document.documentElement.style.setProperty(prop, SIZES[prop] + "px"); };
+  const up = () => { g.classList.remove("on"); document.body.classList.remove("resizing");
+    g.removeEventListener("pointermove", move); g.removeEventListener("pointerup", up); g.removeEventListener("pointercancel", up);
+    if (store) store.setItem(SIZE_KEY, JSON.stringify(SIZES)); };
+  g.addEventListener("pointermove", move); g.addEventListener("pointerup", up); g.addEventListener("pointercancel", up);
+});
+document.getElementById("grid").addEventListener("dblclick", e => {
+  const g = e.target.closest(".grip-x,.grip-y"); if (!g) return;
+  delete SIZES[g.dataset.size]; document.documentElement.style.removeProperty(g.dataset.size); if (store) store.setItem(SIZE_KEY, JSON.stringify(SIZES));
+});
+
+renderAll();
+</script>
+</body>
+</html>

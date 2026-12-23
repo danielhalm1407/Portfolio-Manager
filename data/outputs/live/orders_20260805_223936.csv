@@ -1,0 +1,21 @@
+symbol,conId,exchange,currency,quote_price,fx_ratio,current_qty,base_price,current_value,target_value,current_weight,target_weight,weight_diff,raw_delta_units,units,action,notional_base,status,dry_run,mode_reason,orderId,verdict,reason,status_ack,acknowledged,n_errors,n_notices,notice_1
+BARC,908940,LSE,GBP,5.27278805,1.0000001732870964,3918.0,5.272787136294027,20658.78,20418.4658,0.020235389085893025,0.02,-0.00023538908589302437,-45.57633898847007,-45,SELL,-237.27542113323122,OK,False,--live given,25,PENDING_OPEN,"399 Order Message:
+SELL 45 BARC LSE
+Warning: Your order will not be placed at the exchange until 2026-08-06 09:00:00 MET.",PreSubmitted,True,0,1,"399 Order Message:
+SELL 45 BARC LSE
+Warning: Your order will not be placed at the exchange until 2026-08-06 09:00:00 MET."
+CSPX,76023663,LSEETF,USD,834.17266845,1.3466051487764128,34.0,619.4634479215882,21061.757229333998,20418.4658,0.020630107507229066,0.02,-0.0006301075072290656,-1.0384657326112503,-1,SELL,-619.4634479215882,OK,False,--live given,26,PENDING_OPEN,"399 Order Message:
+SELL 1 CSPX LSEETF
+Warning: Your order will not be placed at the exchange until 2026-08-06 09:00:00 MET.",PreSubmitted,True,0,1,"399 Order Message:
+SELL 1 CSPX LSEETF
+Warning: Your order will not be placed at the exchange until 2026-08-06 09:00:00 MET."
+HSBA,909083,LSE,GBP,15.09978485,1.0000001261119829,1290.0,15.099782945736434,19478.72,20418.4658,0.019079513799709673,0.02,0.0009204862002903276,62.23570692634121,62,BUY,936.186542635659,OK,False,--live given,27,PENDING_OPEN,"399 Order Message:
+BUY 62 HSBA LSE
+Warning: Your order will not be placed at the exchange until 2026-08-06 09:00:00 MET.",PreSubmitted,True,0,1,"399 Order Message:
+BUY 62 HSBA LSE
+Warning: Your order will not be placed at the exchange until 2026-08-06 09:00:00 MET."
+LNG,4728003,NYSE,USD,255.16000365,1.3466051335074807,106.0,189.483908312,20085.294281072,20418.4658,0.01967365665746738,0.02,0.0003263433425326201,1.758309652562275,1,BUY,189.483908312,OK,False,--live given,28,PENDING_OPEN,"399 Order Message:
+BUY 1 LNG NYSE
+Warning: Your order will not be placed at the exchange until 2026-08-06 09:30:00 US/Eastern.",PreSubmitted,True,0,1,"399 Order Message:
+BUY 1 LNG NYSE
+Warning: Your order will not be placed at the exchange until 2026-08-06 09:30:00 US/Eastern."

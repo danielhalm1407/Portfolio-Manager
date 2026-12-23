@@ -130,7 +130,7 @@ on every call — they are the base quantity, and the grouped frames are just a 
 them. `grouped_contrib` and `cum_grouped` are `None` unless a `group_map` is supplied. So a caller
 that does not care about sectors (the `fig_attribution` case, one leg per ticker) never has to
 invent the `{t: [t] for t in weights}` singleton-list trick that
-[rebalance_realisation.py:84](../../research/rebalance_realisation.py#L84)
+[rebalance_realisation.py:84](../../research/rebalancing/rebalance_realisation.py#L84)
 and hedge_sleeves.py both currently need — it just reads `cum_col`.
 
 Field **order** is fixed by back-compat: the first five are exactly panel.py's current 5-tuple, so
@@ -193,7 +193,7 @@ That keeps every internal call site working with no edit — [panel.py:109](../.
 [877](../../src/portutils/viz/panel.py#L877),
 [882](../../src/portutils/viz/panel.py#L882)
 — plus `hedge_sleeves.py`, whose comment at
-[line 203](../../research/hedge_sleeves/hedge_sleeves.py#L203)
+[line 203](../../research/themes/hedge_sleeves.py#L203)
 names `PanelBuilder._daily_returns` explicitly. That comment gets updated to point at the new
 home, not deleted.
 
@@ -227,8 +227,8 @@ return **the legacy five fields as a tuple** — `(grouped_contrib, portfolio_da
 wealth_change, wealth)`, which are exactly the historical
 `(sector_contrib, portfolio_daily, sector_cum, portfolio_series_change, portfolio_series)`.
 Returning the full 7-field result would break every caller (exact-arity unpacking). This keeps
-[hedge_sleeves.py:249](../../research/hedge_sleeves/hedge_sleeves.py#L249),
-[rebalance_realisation.py:87](../../research/rebalance_realisation.py#L87)
+[hedge_sleeves.py:249](../../research/themes/hedge_sleeves.py#L249),
+[rebalance_realisation.py:87](../../research/rebalancing/rebalance_realisation.py#L87)
 and `notebooks/exploration/ff.ipynb` working untouched. Its docstring gains a line pointing at
 `performance.ReturnAttribution` as the real implementation.
 
@@ -265,8 +265,8 @@ home rather than dropping either.
 - [src/portutils/analysis/returns.py](../../src/portutils/analysis/returns.py) — **new** wide-matrix `normalise` / `pct_returns` / `daily_returns` / `log_returns`. `ReturnsCalculator` untouched.
 - [src/portutils/viz/panel.py](../../src/portutils/viz/panel.py) — `attribution`, the four return helpers and `simulate_weights` all reduced to delegating wrappers. Loading/theming/figure code untouched.
 - [src/pipelines/rebalance_study.py](../../src/pipelines/rebalance_study.py) — `fig_attribution` calls the class; residual leg wired into the figure.
-- [research/rebalance_realisation.py](../../research/rebalance_realisation.py) — §7 narrative comment updated (chart now base-100 and ties to book equity, so it is directly comparable to the §3-4 strawman). No API change needed at §3.
-- [research/hedge_sleeves/hedge_sleeves.py](../../research/hedge_sleeves/hedge_sleeves.py) — comment-only: [line 203](../../research/hedge_sleeves/hedge_sleeves.py#L203) names `PanelBuilder._daily_returns`, repointed to the new home. Code unchanged.
+- [research/rebalance_realisation.py](../../research/rebalancing/rebalance_realisation.py) — §7 narrative comment updated (chart now base-100 and ties to book equity, so it is directly comparable to the §3-4 strawman). No API change needed at §3.
+- [research/hedge_sleeves/hedge_sleeves.py](../../research/themes/hedge_sleeves.py) — comment-only: [line 203](../../research/themes/hedge_sleeves.py#L203) names `PanelBuilder._daily_returns`, repointed to the new home. Code unchanged.
 - Unchanged: `notebooks/exploration/ff.ipynb`.
 
 ## Verification

@@ -1,7 +1,7 @@
 # `research/` — narrative in, tilts out
 
-The human-readable half of the project. Where [`models/`](../models/) holds executable logic and
-[`src/`](../src/) holds the machinery, this folder holds **reasoning**: what the market is saying,
+The human-readable half of the project. Where [`src/portutils/`](../src/portutils/) holds executable logic and
+[`src/pipelines/`](../src/pipelines/) runs it, this folder holds **reasoning**: what the market is saying,
 what that implies, and how much conviction it deserves.
 
 ## The intended flow
@@ -18,10 +18,7 @@ target weights               config/asset_universe.yaml
 the execution stack                                 ← EXECUTION_STACK.md
 ```
 
-**Current state, stated plainly:** `themes/` and `archive/` exist but are empty, and `conviction/`
-has not been created yet. The pipeline that would fill them
-([`theme_scan.py`](../src/pipelines/theme_scan.py)) exists. This part of the project is scaffolded,
-not yet populated.
+**Current state, stated plainly:** `themes/` holds the study `hedge_sleeves.py` and, from 2026-12-13, a hand-written set of theme briefs under one hub, [`themes/current-view.md`](themes/current-view.md), built from podcast transcripts that [`ingest_podcasts.py`](../src/pipelines/ingest_podcasts.py) pulls into `data/raw/commentary/`. `archive/` is empty, and `conviction/` has not been created yet. The automated scorer ([`theme_scan.py`](../src/pipelines/theme_scan.py)) is still a stub.
 
 ## Format rules
 
@@ -40,9 +37,33 @@ Ad-hoc `# %%` cell scripts — exploratory, run by hand, each with a companion w
 | script | question it answers | write-up |
 |---|---|---|
 | [`check_existing_port.py`](check_existing_port.py) | What is the realised/unrealised P&L of every holding in the paper account, using broker data rather than simulated fills? | [check_existing_port.md](check_existing_port.md) |
-| [`rebalance_realisation.py`](rebalance_realisation.py) | How does rebalancing itself generate realised P&L? | [rebalance_realisation.md](rebalance_realisation.md) |
-| [`hedge_sleeves/hedge_sleeves.py`](hedge_sleeves/hedge_sleeves.py) | How should a hedge sleeve be sized and rotated? | — |
-| [`option_overlay_probe.py`](option_overlay_probe.py) | Does the synthetic vol surface plus a European put price a sane strike ladder on the real SPY path? | [option_overlay_probe.md](option_overlay_probe.md) |
+| [`rebalancing/rebalance_realisation.py`](rebalancing/rebalance_realisation.py) | How does rebalancing itself generate realised P&L? | [rebalancing/rebalance_realisation.md](rebalancing/rebalance_realisation.md) |
+| [`themes/hedge_sleeves.py`](themes/hedge_sleeves.py) | Which sleeves of the capital-efficient book made its return this year, and which took it away? | [themes/hedge_sleeves.md](themes/hedge_sleeves.md) |
+| [`put_option_hedging/option_ladder_prices_probe.py`](put_option_hedging/option_ladder_prices_probe.py) | Does the synthetic vol surface plus a European put price a sane strike ladder on the real SPY path? | [put_option_hedging/option_ladder_prices_probe.md](put_option_hedging/option_ladder_prices_probe.md) |
+| [`put_option_hedging/option_hedge_structures_probe.py`](put_option_hedging/option_hedge_structures_probe.py) | Protective put, put spread and collar under one monetisation policy over the GFC, every fill marked | [put_option_hedging/option_hedge_structures_probe.md](put_option_hedging/option_hedge_structures_probe.md) |
+| [`put_option_hedging/option_moneyness_optimisation.py`](put_option_hedging/option_moneyness_optimisation.py) | How far out of the money should the put be struck, scored on drawdown AND calm windows? | [put_option_hedging/option_moneyness_optimisation.md](put_option_hedging/option_moneyness_optimisation.md) |
+| [`data_inspection/ibkr_option_contracts_probe.py`](data_inspection/ibkr_option_contracts_probe.py) | Which listed options (SPY, SMH, SPX, ES, NQ) can the paper account reach, and how? | [data_inspection/ibkr_options_probe.md](data_inspection/ibkr_options_probe.md) |
+| [`put_option_hedging/synthetic_vs_listed_put_prices.py`](put_option_hedging/synthetic_vs_listed_put_prices.py) | Do our synthetic put prices move like real listed SPY, QQQ, SMH, ES and NQ puts in the November sell-off? | [data_inspection/ibkr_options_probe.md](data_inspection/ibkr_options_probe.md) |
+
+### `hedge_sleeves.py` vs `rebalance_realisation.py`
+
+The two scripts draw the same return-attribution chart and are easy to confuse. They answer
+different questions:
+
+| | [`themes/hedge_sleeves.py`](themes/hedge_sleeves.py) | [`rebalancing/rebalance_realisation.py`](rebalancing/rebalance_realisation.py) |
+|---|---|---|
+| question | which sleeves made the book's return? | what does rebalancing itself realise, and what does it cost? |
+| book | the 12-ticker capital-efficient book, gross ~1.6 | SPY 60 / KMLM 40 (`spy_kmlm`) |
+| data | live IBKR pull, needs TWS; writes `portfolio_prices.csv` | cached parquet in `data/processed/`, no TWS |
+| weights | literals in the script (mirrored in `asset_universe.yaml`) | read from `config/asset_universe.yaml` |
+| model | constant weights × returns: no units, no cost basis | fill-based `Book`: units, cost basis, trades, slippage |
+| shows | cumulative contribution per sleeve | the same chart, then realised vs unrealised P&L, turnover, drift, slippage sweep |
+| blind spot | constant weights mean rebalancing **daily**, so realised P&L and turnover are hidden | not a return-compounding backtester; no FX, dividends or financing |
+
+In short: `hedge_sleeves.py` is the picture; `rebalance_realisation.py` shows what that picture
+assumes. Its cells 3–4 rebuild the `hedge_sleeves.py` chart on purpose, so the two models can be
+compared on one book. [`check_existing_port.py`](check_existing_port.py) asks the same realised-P&L
+question of the real paper account.
 
 These use `CLIENT_ID = 141` when they connect, distinct from the pipeline's 151 and the debug
 harness's 161 — TWS misbehaves silently when two connections share an id.

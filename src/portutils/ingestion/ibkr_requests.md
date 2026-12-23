@@ -5,9 +5,9 @@ lists the traps; this file walks the individual functions — what they take, ho
 return, and where the sharp edges are, with line links into
 [`ibkr_requests.py`](ibkr_requests.py).
 
-**Scope of this first pass: historical data and market data only.** Account, position, order,
-execution and P&L requests are deliberately not covered yet; they follow the same handshake and can
-be added below as separate sections.
+**Scope: historical data, market data, and listed options (section 5, added 2026-12-06 by plan
+12-02).** Account, position, order, execution and P&L requests are deliberately not covered yet;
+they follow the same handshake and can be added below as separate sections.
 
 ---
 
@@ -400,5 +400,95 @@ Repeated from [README.md](README.md) because they cost real time:
 
 ---
 
-*Covers historical and market data as of 2026-08-31. Account, position, order, execution and P&L
-requests follow the same handshake and are not documented here yet.*
+## 5. Options: describing, discovering and quoting (12-02)
+
+Everything under `strategies/instruments/` prices SYNTHETIC options. This section is how the library
+addresses the LISTED ones at IBKR. Nothing here places an order: an option order is the existing
+`Order` with quantity in contracts, and `limit_order` is the sensible default because option spreads
+make market orders costly.
+
+### 5.1 `contract()` for every instrument class
+
+[`contract()`](ibkr_requests.py#L124) gained `strike`, `right`, `multiplier` and `trading_class`, all
+defaulting to `None`, so every existing caller builds the identical `Contract` it always did.
+
+| Underlying | Underlying contract | Options on it |
+|---|---|---|
+| SPY, QQQ, SMH, SOXX | `STK`, SMART, `primary_exchange` ARCA/NASDAQ | `OPT`, SMART, multiplier 100 |
+| SPX | `IND`, CBOE: quotable, not tradable | `OPT`, **SMART** (not CBOE, see below), `trading_class` `SPX` (monthly, AM-settled, last trade the Thursday, e.g. `20270318`) or `SPXW` (weekly/daily, PM-settled) |
+| NDX | `IND`, NASDAQ | `OPT`, `trading_class` `NDX` / `NDXP` |
+| ES, NQ | `FUT`, CME (multiplier 50 / 20) | `FOP`, CME, `trading_class` picks the quarterly/monthly/weekly series |
+
+**Measured on paper TWS, 2026-12-06:** SPY, SMH and SPX puts resolve as above. Two specs get NO
+reply at all (no error, so the call times out): SPX options with `exchange="CBOE"`, and every CME
+futures lookup (ES, NQ, MES) on this account, which is an account-side permission or feed issue
+rather than a spelling one (`GLOBEX` is refused at once with error 200). SPY's chain also lists the
+non-standard `2SPY` and `B1SPY` classes, so name the trading class rather than taking the first row.
+The NDX/ES/NQ rows are still from general knowledge, not the TWS docs, and are confirmed or corrected
+by [`research/data_inspection/ibkr_option_contracts_probe.py`](../../../research/data_inspection/ibkr_option_contracts_probe.py).
+`right` accepts P/PUT/C/CALL in any case and is stored as `P` or `C`; anything else raises
+`ValueError` before TWS ever sees it. `multiplier` is a string on ibapi's `Contract`, so it is
+coerced with `str()`.
+
+### 5.2 The two-step flow: chain, then resolve
+
+```python
+chain = get_option_chain(app, "SPY")                     # which expiries / strikes / classes exist
+spec  = contract("SPY", sec_type="OPT", exchange="SMART",
+                 last_trade_date_or_contract_month="20270115",
+                 strike=550, right="P", multiplier=100)
+put   = resolve_contract(app, spec).contract             # exactly one real listing, with its conId
+```
+
+- [`get_option_chain()`](ibkr_requests.py#L3130) wraps `reqSecDefOptParams(reqId, symbol,
+  futFopExchange, underlyingSecType, underlyingConId)`. It needs the UNDERLYING's conId and resolves
+  it first if none is given. `fut_fop_exchange` is `''` for stock and index options and `'CME'` for
+  futures options. Returns one row per (exchange, trading_class) with sorted expirations and strikes.
+  Not throttled.
+- [`resolve_contract()`](ibkr_requests.py#L3091) wraps `reqContractDetails` and demands exactly one
+  match: zero or several raise `LookupError` listing the candidates' trading class and exchange, and a
+  refusal raises `RuntimeError` with TWS's own code and text. **Throttled by IB**: resolve only the
+  contracts actually chosen, never a whole chain.
+- The chain's expiry and strike lists are UNIONS across every listing, and IB warns that not every
+  pair lists. That is why step 2 exists. To pick a contract near a target, try fully specified
+  candidates nearest the target, closest first, and keep the first that resolves: a fully specified
+  lookup answers within a second either way, while a partial spec (no strike) proved unreliable
+  (refused for an SPY expiry the chain lists, silent on SPX). [`get_contract_details()`](ibkr_requests.py#L3033)
+  returns every match when a list is genuinely wanted.
+- Both helpers register their Event in the dicts `error()` sweeps
+  ([`:1021`](ibkr_requests.py#L1021)), so a refused request returns at once rather than after the
+  timeout. Callbacks: [`securityDefinitionOptionParameter`](ibkr_requests.py#L1376) and
+  [`contractDetails`](ibkr_requests.py#L1409).
+- The search itself is library code (extracted from the 12-02 scripts, 2026-12-06):
+  [`select_chain_row()`](ibkr_requests.py#L3195) names the standard trading class (SPY also lists
+  `2SPY`/`B1SPY`); [`candidate_expiries()`](ibkr_requests.py#L3215) orders expiries by
+  `rule='nearest'` or `rule='at_least'` (never shorter than the target, the hedge default);
+  [`find_listed_option()`](ibkr_requests.py#L3239) tries fully specified candidates and returns
+  `(ContractDetails or None, tried)`.
+- [`last_option_price()`](ibkr_requests.py#L3282): latest hourly MIDPOINT, then TRADES. TWS
+  refuses daily bars for options, and serves hourly/4-hour bars only back to about six weeks
+  before today, whatever duration is asked; expired options have none. Long history is at the
+  underlying level instead: `OPTION_IMPLIED_VOLATILITY` daily bars on the ETF (SMH from 2011-12,
+  SOXX from 2010-10, QQQ from 2006-12, measured 2026-12-06).
+- A resolved contract is orderable as is: `OrderApp(app).place_order(details.contract,
+  limit_order("BUY", n, price))` (paper-proven by `orders/paper_put_order.py`).
+
+### 5.3 Implied vol and greeks
+
+Open a normal `reqMktData` subscription on the resolved option (as `orders/kts.py` does for
+equities). [`tickOptionComputation`](ibkr_requests.py#L1428) then stores
+`app.option_greeks[reqId][label]` with `impliedVol`, `delta`, `gamma`, `vega`, `theta`, `optPrice`,
+`pvDividend`, `undPrice`, a `delayed` flag and an arrival `ts`. Labels: `bid`, `ask`, `last`,
+`model` from tick types 10-13 live or 80-83 delayed (`reqMarketDataType(3)`).
+
+- IB marks uncomputed fields with sentinels (-1, -2, `Double.MAX_VALUE`).
+  [`_clean_greek`](ibkr_requests.py#L225) turns them into `None` by each field's valid range; theta
+  is legitimately negative, so only its exact -2 sentinel is dropped.
+- Live greeks need market-data entitlements for BOTH the option and its underlying. Without them
+  nothing arrives at all; check `app.req_messages[reqId]` for the entitlement message.
+
+---
+
+*Covers historical and market data as of 2026-08-31, and listed options as of 2026-12-06 (12-02).
+Account, position, order, execution and P&L requests follow the same handshake and are not
+documented here yet.*

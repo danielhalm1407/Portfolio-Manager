@@ -8,7 +8,7 @@
 - Model parameters from `config/settings.yaml`
 
 **Outputs:**
-- Structural models written to `models/structural/`
+- Structural models written to `src/portutils/analysis/` (pure, importable functions)
 - Conviction write-ups written to `research/conviction/`
 
 **Behaviour:**

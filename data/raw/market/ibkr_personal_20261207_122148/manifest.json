@@ -1,0 +1,1527 @@
+{
+  "2PAL": {
+    "isin": "IE00B94QLN63",
+    "currency": "USD",
+    "error": "RuntimeError: TWS refused contract details for STK SMART: 200 No security definition has been found for the request"
+  },
+  "3SOI": {
+    "isin": "XS2819844387",
+    "con_id": 717308220,
+    "symbol": "3SOI",
+    "primary_exchange": "LSEETF",
+    "currency": "GBP",
+    "rows": 1242,
+    "first": "2021-12-08",
+    "last": "2026-12-07"
+  },
+  "5MVL": {
+    "isin": "IE00BG0SKF03",
+    "con_id": 395578220,
+    "symbol": "5MVL",
+    "primary_exchange": "IBIS2",
+    "currency": "EUR",
+    "rows": 1274,
+    "first": "2021-12-08",
+    "last": "2026-12-07"
+  },
+  "8PSB": {
+    "isin": "IE00B43VDT70",
+    "con_id": 515606240,
+    "symbol": "8PSB",
+    "primary_exchange": "FWB2",
+    "currency": "EUR",
+    "rows": 1274,
+    "first": "2021-12-08",
+    "last": "2026-12-07"
+  },
+  "AAPL": {
+    "isin": "US0378331005",
+    "con_id": 265598,
+    "symbol": "AAPL",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "ABNB": {
+    "isin": "US0090661010",
+    "con_id": 459530964,
+    "symbol": "ABNB",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "ACGL": {
+    "isin": "BMG0450A1053",
+    "con_id": 10763362,
+    "symbol": "ACGL",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "AGNC": {
+    "isin": "US00123Q1040",
+    "con_id": 249963585,
+    "symbol": "AGNC",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "AIAA": {
+    "isin": "IE000Q9W2IR3",
+    "con_id": 747339244,
+    "symbol": "AIAA",
+    "primary_exchange": "IBIS2",
+    "currency": "EUR",
+    "rows": 507,
+    "first": "2024-12-10",
+    "last": "2026-12-07"
+  },
+  "AINF": {
+    "isin": "IE000X59ZHE2",
+    "con_id": 747043250,
+    "symbol": "AINF",
+    "primary_exchange": "LSEETF",
+    "currency": "GBP",
+    "rows": 450,
+    "first": "2024-12-10",
+    "last": "2026-12-07"
+  },
+  "AIRC": {
+    "isin": "US03750L1098",
+    "currency": "USD",
+    "error": "RuntimeError: TWS refused contract details for STK SMART: 200 No security definition has been found for the request"
+  },
+  "ALAG": {
+    "isin": "LU1681045297",
+    "con_id": 310035764,
+    "symbol": "ALAG",
+    "primary_exchange": "LSE",
+    "currency": "GBP",
+    "rows": 758,
+    "first": "2021-12-13",
+    "last": "2026-12-04"
+  },
+  "ALB": {
+    "isin": "US0126531013",
+    "con_id": 4347,
+    "symbol": "ALB",
+    "primary_exchange": "NYSE",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "AMAT": {
+    "isin": "US0382221051",
+    "con_id": 266093,
+    "symbol": "AMAT",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "AMD": {
+    "isin": "US0079031078",
+    "con_id": 4391,
+    "symbol": "AMD",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "AMZN": {
+    "isin": "US0231351067",
+    "con_id": 3691937,
+    "symbol": "AMZN",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "ANET": {
+    "isin": "US0404132054",
+    "con_id": 740948854,
+    "symbol": "ANET",
+    "primary_exchange": "NYSE",
+    "currency": "USD",
+    "rows": 1253,
+    "first": "2021-12-08",
+    "last": "2026-12-04"
+  },
+  "ARMR": {
+    "isin": "IE000JCW3DZ3",
+    "currency": "USD",
+    "error": "RuntimeError: TWS refused contract details for STK SMART: 200 No security definition has been found for the request"
+  },
+  "ASML": {
+    "isin": "NL0010273215",
+    "con_id": 117589399,
+    "symbol": "ASML",
+    "primary_exchange": "AEB",
+    "currency": "EUR",
+    "rows": 1279,
+    "first": "2021-12-09",
+    "last": "2026-12-07"
+  },
+  "ATKR": {
+    "isin": "US0476491081",
+    "currency": "USD",
+    "error": "RuntimeError: TWS refused contract details for STK SMART: 200 No security definition has been found for the request"
+  },
+  "ATVI": {
+    "isin": "US00507V1098",
+    "currency": "USD",
+    "error": "RuntimeError: TWS refused contract details for STK SMART: 200 No security definition has been found for the request"
+  },
+  "AZO": {
+    "isin": "US0533321024",
+    "con_id": 4750,
+    "symbol": "AZO",
+    "primary_exchange": "NYSE",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "BABA": {
+    "isin": "US01609W1027",
+    "con_id": 166090175,
+    "symbol": "BABA",
+    "primary_exchange": "NYSE",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "BATG": {
+    "isin": "IE00BF0M2Z96",
+    "con_id": 304021380,
+    "symbol": "BATG",
+    "primary_exchange": "LSEETF",
+    "currency": "GBP",
+    "rows": 1259,
+    "first": "2021-12-09",
+    "last": "2026-12-07"
+  },
+  "BATS": {
+    "isin": "GB0002875804",
+    "con_id": 908931,
+    "symbol": "BATS",
+    "primary_exchange": "LSE",
+    "currency": "GBP",
+    "rows": 1260,
+    "first": "2021-12-09",
+    "last": "2026-12-07"
+  },
+  "BHP": {
+    "isin": "AU000000BHP4",
+    "con_id": 542125739,
+    "symbol": "BHP",
+    "primary_exchange": "LSE",
+    "currency": "GBP",
+    "rows": 1226,
+    "first": "2022-01-31",
+    "last": "2026-12-07"
+  },
+  "BKCG": {
+    "isin": "IE000XAGSCY5",
+    "con_id": 541416720,
+    "symbol": "BKCG",
+    "primary_exchange": "LSEETF",
+    "currency": "GBP",
+    "rows": 1204,
+    "first": "2022-01-27",
+    "last": "2026-12-04"
+  },
+  "BNKE": {
+    "isin": "LU1829219390",
+    "con_id": 375664602,
+    "symbol": "BNKE",
+    "primary_exchange": "LSE",
+    "currency": "GBP",
+    "rows": 1084,
+    "first": "2021-12-09",
+    "last": "2026-12-07"
+  },
+  "BRK.B": {
+    "isin": "US0846707026",
+    "con_id": 72063691,
+    "symbol": "BRK B",
+    "primary_exchange": "NYSE",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "BRLA": {
+    "isin": "GB0005058408",
+    "con_id": 70942394,
+    "symbol": "BRLA",
+    "primary_exchange": "LSE",
+    "currency": "GBP",
+    "rows": 1208,
+    "first": "2021-12-09",
+    "last": "2026-12-07"
+  },
+  "BRO": {
+    "isin": "US1152361010",
+    "con_id": 6607613,
+    "symbol": "BRO",
+    "primary_exchange": "NYSE",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "BTEC": {
+    "isin": "IE00BYXG2H39",
+    "currency": "USD",
+    "error": "RuntimeError: TWS refused contract details for STK SMART: 200 No security definition has been found for the request"
+  },
+  "BX": {
+    "isin": "US09260D1072",
+    "con_id": 372834689,
+    "symbol": "BX",
+    "primary_exchange": "NYSE",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "BYDDY": {
+    "isin": "US05606L1008",
+    "con_id": 54740723,
+    "symbol": "BYDDY",
+    "primary_exchange": "PINK",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "CBUK": {
+    "isin": "IE000NFR7C63",
+    "con_id": 603522561,
+    "symbol": "CBUK",
+    "primary_exchange": "IBIS2",
+    "currency": "EUR",
+    "rows": 1011,
+    "first": "2022-12-16",
+    "last": "2026-12-07"
+  },
+  "CCJ": {
+    "isin": "CA13321L1085",
+    "con_id": 1447060,
+    "symbol": "CCJ",
+    "primary_exchange": "NYSE",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "CELH": {
+    "isin": "US15118V2079",
+    "con_id": 71364351,
+    "symbol": "CELH",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "CHTR": {
+    "isin": "US16119P1084",
+    "con_id": 233674866,
+    "symbol": "CHTR",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "CNX1": {
+    "isin": "IE00B53SZB19",
+    "con_id": 78999236,
+    "symbol": "CNX1",
+    "primary_exchange": "LSEETF",
+    "currency": "GBP",
+    "rows": 1259,
+    "first": "2021-12-09",
+    "last": "2026-12-04"
+  },
+  "COPG": {
+    "isin": "IE0003Z9E2Y3",
+    "con_id": 528621070,
+    "symbol": "COPG",
+    "primary_exchange": "LSEETF",
+    "currency": "GBP",
+    "rows": 1252,
+    "first": "2021-12-09",
+    "last": "2026-12-07"
+  },
+  "CPRT": {
+    "isin": "US2172041061",
+    "con_id": 4728523,
+    "symbol": "CPRT",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "CRM": {
+    "isin": "US79466L3024",
+    "con_id": 29624264,
+    "symbol": "CRM",
+    "primary_exchange": "NYSE",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "CROX": {
+    "isin": "US2270461096",
+    "con_id": 37792836,
+    "symbol": "CROX",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "DECK": {
+    "isin": "US2435371073",
+    "con_id": 268376,
+    "symbol": "DECK",
+    "primary_exchange": "NYSE",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "DNN": {
+    "isin": "CA2483561072",
+    "con_id": 41983555,
+    "symbol": "DNN",
+    "primary_exchange": "AMEX",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "DOC": {
+    "isin": "US42250P1030",
+    "con_id": 389700396,
+    "symbol": "DOC",
+    "primary_exchange": "NYSE",
+    "currency": "USD",
+    "rows": 1253,
+    "first": "2021-12-08",
+    "last": "2026-12-04"
+  },
+  "DOCT": {
+    "isin": "IE00BK5BC677",
+    "currency": "USD",
+    "error": "RuntimeError: TWS refused contract details for STK SMART: 200 No security definition has been found for the request"
+  },
+  "EMLB": {
+    "isin": "IE00B4P11460",
+    "currency": "USD",
+    "error": "RuntimeError: TWS refused contract details for STK SMART: 200 No security definition has been found for the request"
+  },
+  "EMLC": {
+    "isin": "IE00BDS67326",
+    "currency": "USD",
+    "error": "RuntimeError: TWS refused contract details for STK SMART: 200 No security definition has been found for the request"
+  },
+  "ENVX": {
+    "isin": "US2935941078",
+    "con_id": 502252061,
+    "symbol": "ENVX",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "EQGB": {
+    "isin": "IE00BYVTMW98",
+    "con_id": 292729981,
+    "symbol": "EQGB",
+    "primary_exchange": "LSEETF",
+    "currency": "GBP",
+    "rows": 1260,
+    "first": "2021-12-09",
+    "last": "2026-12-07"
+  },
+  "EQQQ": {
+    "isin": "IE0032077012",
+    "con_id": 35628280,
+    "symbol": "EQQQ",
+    "primary_exchange": "LSEETF",
+    "currency": "GBP",
+    "rows": 1260,
+    "first": "2021-12-09",
+    "last": "2026-12-07"
+  },
+  "ESIF": {
+    "isin": "IE00BMW42306",
+    "con_id": 456674962,
+    "symbol": "ESIF",
+    "primary_exchange": "LSEETF",
+    "currency": "GBP",
+    "rows": 1222,
+    "first": "2021-12-09",
+    "last": "2026-12-07"
+  },
+  "ETN": {
+    "isin": "IE00B8KQN827",
+    "con_id": 118017869,
+    "symbol": "ETN",
+    "primary_exchange": "NYSE",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "EXPE": {
+    "isin": "US30212P3038",
+    "con_id": 98542021,
+    "symbol": "EXPE",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "FCHP": {
+    "isin": "IE000KXTLDE2",
+    "con_id": 747742127,
+    "symbol": "FCHP",
+    "primary_exchange": "LSEETF",
+    "currency": "GBP",
+    "rows": 284,
+    "first": "2024-12-24",
+    "last": "2026-12-07"
+  },
+  "FGRD": {
+    "isin": "IE000J80JTL1",
+    "con_id": 557964615,
+    "symbol": "FGRD",
+    "primary_exchange": "LSEETF",
+    "currency": "GBP",
+    "rows": 1140,
+    "first": "2022-04-25",
+    "last": "2026-12-07"
+  },
+  "FJTSY": {
+    "isin": "US3595903044",
+    "con_id": 65133963,
+    "symbol": "FJTSY",
+    "primary_exchange": "PINK",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "FTNT": {
+    "isin": "US34959E1091",
+    "con_id": 70236214,
+    "symbol": "FTNT",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "GDGB": {
+    "isin": "IE00BQQP9F84",
+    "con_id": 279156962,
+    "symbol": "GDGB",
+    "primary_exchange": "LSEETF",
+    "currency": "GBP",
+    "rows": 1260,
+    "first": "2021-12-09",
+    "last": "2026-12-07"
+  },
+  "GGRG": {
+    "isin": "IE00BZ56SW52",
+    "con_id": 236177965,
+    "symbol": "GGRG",
+    "primary_exchange": "LSEETF",
+    "currency": "GBP",
+    "rows": 1260,
+    "first": "2021-12-09",
+    "last": "2026-12-07"
+  },
+  "GOLD": {
+    "isin": "FR0013416716",
+    "con_id": 368504689,
+    "symbol": "GOLD",
+    "primary_exchange": "SBF",
+    "currency": "EUR",
+    "rows": 1279,
+    "first": "2021-12-09",
+    "last": "2026-12-07"
+  },
+  "GOOGL": {
+    "isin": "US02079K3059",
+    "con_id": 208813719,
+    "symbol": "GOOGL",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "GRMN": {
+    "isin": "CH0114405324",
+    "con_id": 76791198,
+    "symbol": "GRMN",
+    "primary_exchange": "NYSE",
+    "currency": "USD",
+    "rows": 1254,
+    "first": "2021-12-07",
+    "last": "2026-12-04"
+  },
+  "GWW": {
+    "isin": "US3848021040",
+    "con_id": 7867,
+    "symbol": "GWW",
+    "primary_exchange": "NYSE",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "HEMC": {
+    "isin": "IE000KCS7J59",
+    "con_id": 570487066,
+    "symbol": "HEMC",
+    "primary_exchange": "LSEETF",
+    "currency": "GBP",
+    "rows": 1051,
+    "first": "2022-06-30",
+    "last": "2026-12-04"
+  },
+  "HUBB": {
+    "isin": "US4435106079",
+    "con_id": 216386790,
+    "symbol": "HUBB",
+    "primary_exchange": "NYSE",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "HWM": {
+    "isin": "US4432011082",
+    "con_id": 403121976,
+    "symbol": "HWM",
+    "primary_exchange": "NYSE",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "IAIX": {
+    "isin": "IE000LGWDNE5",
+    "con_id": 739040292,
+    "symbol": "IAIX",
+    "primary_exchange": "LSEETF",
+    "currency": "GBP",
+    "rows": 432,
+    "first": "2024-11-11",
+    "last": "2026-12-07"
+  },
+  "IBM": {
+    "isin": "US4592001014",
+    "con_id": 8314,
+    "symbol": "IBM",
+    "primary_exchange": "NYSE",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "IBN": {
+    "isin": "US45104G1040",
+    "con_id": 8068883,
+    "symbol": "IBN",
+    "primary_exchange": "NYSE",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "IGUS": {
+    "isin": "IE00B3Y8X563",
+    "con_id": 79667181,
+    "symbol": "IGUS",
+    "primary_exchange": "LSEETF",
+    "currency": "GBP",
+    "rows": 1260,
+    "first": "2021-12-09",
+    "last": "2026-12-07"
+  },
+  "IJPH": {
+    "isin": "IE00B7XYN974",
+    "con_id": 111605942,
+    "symbol": "IJPH",
+    "primary_exchange": "LSEETF",
+    "currency": "GBP",
+    "rows": 1259,
+    "first": "2021-12-09",
+    "last": "2026-12-07"
+  },
+  "INTC": {
+    "isin": "US4581401001",
+    "con_id": 270639,
+    "symbol": "INTC",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "INTU": {
+    "isin": "US4612021034",
+    "con_id": 270662,
+    "symbol": "INTU",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "IUKP": {
+    "isin": "IE00B1TXLS18",
+    "con_id": 43490728,
+    "symbol": "IUKP",
+    "primary_exchange": "LSEETF",
+    "currency": "GBP",
+    "rows": 1260,
+    "first": "2021-12-09",
+    "last": "2026-12-07"
+  },
+  "IWFQ": {
+    "isin": "IE00BP3QZ601",
+    "con_id": 169449228,
+    "symbol": "IWFQ",
+    "primary_exchange": "LSEETF",
+    "currency": "GBP",
+    "rows": 1260,
+    "first": "2021-12-09",
+    "last": "2026-12-07"
+  },
+  "JPM": {
+    "isin": "US46625H1005",
+    "con_id": 1520593,
+    "symbol": "JPM",
+    "primary_exchange": "NYSE",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "KOO": {
+    "isin": "GB00BMCZLK30",
+    "con_id": 443363790,
+    "symbol": "KOO",
+    "primary_exchange": "LSE",
+    "currency": "GBP",
+    "rows": 908,
+    "first": "2021-12-24",
+    "last": "2026-12-04"
+  },
+  "KSPI": {
+    "isin": "US48581R2058",
+    "con_id": 679110496,
+    "symbol": "KSPI",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 722,
+    "first": "2024-01-22",
+    "last": "2026-12-04"
+  },
+  "L": {
+    "isin": "CA5394811015",
+    "con_id": 5027049,
+    "symbol": "L",
+    "primary_exchange": "TSE",
+    "currency": "CAD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "LIN": {
+    "isin": "IE000S9YS762",
+    "con_id": 617155599,
+    "symbol": "LIN",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1253,
+    "first": "2021-12-08",
+    "last": "2026-12-04"
+  },
+  "LITG": {
+    "isin": "IE00BLCHJN13",
+    "con_id": 531668608,
+    "symbol": "LITG",
+    "primary_exchange": "LSEETF",
+    "currency": "GBP",
+    "rows": 1197,
+    "first": "2021-12-10",
+    "last": "2026-12-07"
+  },
+  "LKOR": {
+    "isin": "LU1900066975",
+    "con_id": 354785695,
+    "symbol": "KRW",
+    "primary_exchange": "SBF",
+    "currency": "EUR",
+    "rows": 1275,
+    "first": "2021-12-09",
+    "last": "2026-12-07"
+  },
+  "LLY": {
+    "isin": "US5324571083",
+    "con_id": 9160,
+    "symbol": "LLY",
+    "primary_exchange": "NYSE",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "LPLA": {
+    "isin": "JE00B2NFV134",
+    "currency": "USD",
+    "error": "RuntimeError: TWS refused contract details for STK SMART: 200 No security definition has been found for the request"
+  },
+  "LQDA": {
+    "isin": "IE00BYXYYJ35",
+    "currency": "USD",
+    "error": "RuntimeError: TWS refused contract details for STK SMART: 200 No security definition has been found for the request"
+  },
+  "LTAM": {
+    "isin": "IE00B27YCK28",
+    "con_id": 59731450,
+    "symbol": "LTAM",
+    "primary_exchange": "LSEETF",
+    "currency": "GBP",
+    "rows": 1259,
+    "first": "2021-12-09",
+    "last": "2026-12-07"
+  },
+  "META": {
+    "isin": "US30303M1027",
+    "con_id": 107113386,
+    "symbol": "META",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1253,
+    "first": "2021-12-08",
+    "last": "2026-12-04"
+  },
+  "MSCI": {
+    "isin": "US55354G1004",
+    "con_id": 47101335,
+    "symbol": "MSCI",
+    "primary_exchange": "NYSE",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "MSFT": {
+    "isin": "US5949181045",
+    "con_id": 272093,
+    "symbol": "MSFT",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "MU": {
+    "isin": "US5951121038",
+    "con_id": 9939,
+    "symbol": "MU",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "MUFG": {
+    "isin": "US6068221042",
+    "con_id": 9394,
+    "symbol": "MUFG",
+    "primary_exchange": "NYSE",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "MUV2": {
+    "isin": "DE0008430026",
+    "con_id": 14189,
+    "symbol": "MUV2",
+    "primary_exchange": "IBIS",
+    "currency": "EUR",
+    "rows": 1273,
+    "first": "2021-12-09",
+    "last": "2026-12-07"
+  },
+  "NECB": {
+    "isin": "US6641211007",
+    "con_id": 501785740,
+    "symbol": "NECB",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "NRJL": {
+    "isin": "FR0010524777",
+    "con_id": 452198536,
+    "symbol": "NRJL",
+    "primary_exchange": "LSE",
+    "currency": "GBP",
+    "rows": 810,
+    "first": "2021-12-09",
+    "last": "2026-12-03"
+  },
+  "NUCG": {
+    "isin": "IE000M7V94E1",
+    "con_id": 612858529,
+    "symbol": "NUCG",
+    "primary_exchange": "LSEETF",
+    "currency": "GBP",
+    "rows": 962,
+    "first": "2023-02-13",
+    "last": "2026-12-07"
+  },
+  "NVDA": {
+    "isin": "US67066G1040",
+    "con_id": 4815747,
+    "symbol": "NVDA",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "NVO": {
+    "isin": "US6701002056",
+    "con_id": 10611,
+    "symbol": "NVO",
+    "primary_exchange": "NYSE",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "ON": {
+    "isin": "US6821891057",
+    "con_id": 8677881,
+    "symbol": "ON",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "ORA": {
+    "isin": "FR0000133308",
+    "con_id": 29612252,
+    "symbol": "ORA",
+    "primary_exchange": "SBF",
+    "currency": "EUR",
+    "rows": 1279,
+    "first": "2021-12-09",
+    "last": "2026-12-07"
+  },
+  "ORLY": {
+    "isin": "US67103H1077",
+    "con_id": 82457808,
+    "symbol": "ORLY",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "PAVE": {
+    "isin": "IE00BLCHJ534",
+    "currency": "USD",
+    "error": "RuntimeError: TWS refused contract details for STK SMART: 200 No security definition has been found for the request"
+  },
+  "PCAR": {
+    "isin": "US6937181088",
+    "con_id": 272992,
+    "symbol": "PCAR",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "PGR": {
+    "isin": "US7433151039",
+    "con_id": 11080,
+    "symbol": "PGR",
+    "primary_exchange": "NYSE",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "PGY": {
+    "isin": "IL0011858912",
+    "con_id": 689365099,
+    "symbol": "PGY",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1253,
+    "first": "2021-12-08",
+    "last": "2026-12-04"
+  },
+  "PH": {
+    "isin": "US7010941042",
+    "con_id": 11094,
+    "symbol": "PH",
+    "primary_exchange": "NYSE",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "PHM": {
+    "isin": "US7458671010",
+    "con_id": 11109,
+    "symbol": "PHM",
+    "primary_exchange": "NYSE",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "PYPL": {
+    "isin": "US70450Y1038",
+    "con_id": 199169591,
+    "symbol": "PYPL",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "RIO": {
+    "isin": "GB0007188757",
+    "con_id": 2852762,
+    "symbol": "RIO",
+    "primary_exchange": "LSE",
+    "currency": "GBP",
+    "rows": 1260,
+    "first": "2021-12-09",
+    "last": "2026-12-07"
+  },
+  "RTX": {
+    "isin": "US75513E1010",
+    "con_id": 415342104,
+    "symbol": "RTX",
+    "primary_exchange": "NYSE",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "S2HGBA": {
+    "isin": "LU1169830525",
+    "con_id": 196689613,
+    "symbol": "S2HGBA",
+    "primary_exchange": "EBS",
+    "currency": "GBP",
+    "rows": 740,
+    "first": "2021-12-09",
+    "last": "2026-12-04"
+  },
+  "SBUX": {
+    "isin": "US8552441094",
+    "con_id": 274105,
+    "symbol": "SBUX",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "SDG9": {
+    "isin": "IE0005E47AH7",
+    "con_id": 609504787,
+    "symbol": "SDG9",
+    "primary_exchange": "IBIS2",
+    "currency": "EUR",
+    "rows": 987,
+    "first": "2023-01-20",
+    "last": "2026-12-07"
+  },
+  "SDHA": {
+    "isin": "IE00BZ17CN18",
+    "currency": "USD",
+    "error": "RuntimeError: TWS refused contract details for STK SMART: 200 No security definition has been found for the request"
+  },
+  "SDHG": {
+    "isin": "IE00BCRY6003",
+    "con_id": 136370295,
+    "symbol": "SDHG",
+    "primary_exchange": "LSEETF",
+    "currency": "GBP",
+    "rows": 1072,
+    "first": "2021-12-09",
+    "last": "2026-12-04"
+  },
+  "SGLP": {
+    "isin": "IE00B579F325",
+    "con_id": 98753345,
+    "symbol": "SGLP",
+    "primary_exchange": "LSEETF",
+    "currency": "GBP",
+    "rows": 1260,
+    "first": "2021-12-09",
+    "last": "2026-12-07"
+  },
+  "SLB": {
+    "isin": "AN8068571086",
+    "con_id": 12200,
+    "symbol": "SLB",
+    "primary_exchange": "NYSE",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "SLVP": {
+    "isin": "IE00B43VDT70",
+    "con_id": 325898320,
+    "symbol": "SLVP",
+    "primary_exchange": "LSEETF",
+    "currency": "GBP",
+    "rows": 1256,
+    "first": "2021-12-09",
+    "last": "2026-12-07"
+  },
+  "SMCI": {
+    "isin": "US86800U3023",
+    "con_id": 731466419,
+    "symbol": "SMCI",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1253,
+    "first": "2021-12-08",
+    "last": "2026-12-04"
+  },
+  "SMSN": {
+    "isin": "US7960508882",
+    "currency": "USD",
+    "error": "RuntimeError: TWS refused contract details for STK SMART: 200 No security definition has been found for the request"
+  },
+  "SPFD": {
+    "isin": "IE00BK8JH525",
+    "con_id": 392294736,
+    "symbol": "SPFD",
+    "primary_exchange": "IBIS2",
+    "currency": "EUR",
+    "rows": 1272,
+    "first": "2021-12-09",
+    "last": "2026-12-04"
+  },
+  "SPXP": {
+    "isin": "IE00B3YCGJ38",
+    "con_id": 158859569,
+    "symbol": "SPXP",
+    "primary_exchange": "LSEETF",
+    "currency": "GBP",
+    "rows": 1260,
+    "first": "2021-12-09",
+    "last": "2026-12-07"
+  },
+  "SRSA": {
+    "isin": "IE00B52XQP83",
+    "con_id": 72140887,
+    "symbol": "SRSA",
+    "primary_exchange": "LSEETF",
+    "currency": "GBP",
+    "rows": 1228,
+    "first": "2021-12-09",
+    "last": "2026-12-07"
+  },
+  "STLA": {
+    "isin": "NL00150001Q9",
+    "con_id": 463647466,
+    "symbol": "STLA",
+    "primary_exchange": "NYSE",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "SXR8": {
+    "isin": "IE00B5BMR087",
+    "con_id": 75776072,
+    "symbol": "SXR8",
+    "primary_exchange": "IBIS2",
+    "currency": "EUR",
+    "rows": 1283,
+    "first": "2021-12-09",
+    "last": "2026-12-07"
+  },
+  "TAYD": {
+    "isin": "US8771631053",
+    "con_id": 13450896,
+    "symbol": "TAYD",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "TKOMY": {
+    "isin": "US8890941086",
+    "con_id": 52288706,
+    "symbol": "TKOMY",
+    "primary_exchange": "PINK",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "TMUS": {
+    "isin": "US8725901040",
+    "con_id": 125980227,
+    "symbol": "TMUS",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "TRI": {
+    "isin": "CA8849038812",
+    "con_id": 879574622,
+    "symbol": "TRI",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1253,
+    "first": "2021-12-08",
+    "last": "2026-12-04"
+  },
+  "TSM": {
+    "isin": "US8740391003",
+    "con_id": 6223250,
+    "symbol": "TSM",
+    "primary_exchange": "NYSE",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "TTWO": {
+    "isin": "US8740541094",
+    "con_id": 6478131,
+    "symbol": "TTWO",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "TXN": {
+    "isin": "US8825081040",
+    "con_id": 13096,
+    "symbol": "TXN",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "UBER": {
+    "isin": "US90353T1007",
+    "con_id": 365207014,
+    "symbol": "UBER",
+    "primary_exchange": "NYSE",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "UEC": {
+    "isin": "US9168961038",
+    "con_id": 37451201,
+    "symbol": "UEC",
+    "primary_exchange": "AMEX",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "ULVR": {
+    "isin": "GB00BVZK7T90",
+    "con_id": 837455630,
+    "symbol": "ULVR",
+    "primary_exchange": "LSE",
+    "currency": "GBP",
+    "rows": 1261,
+    "first": "2021-12-08",
+    "last": "2026-12-07"
+  },
+  "UNIT": {
+    "isin": "US9129321009",
+    "con_id": 803736050,
+    "symbol": "UNIT",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1253,
+    "first": "2021-12-08",
+    "last": "2026-12-04"
+  },
+  "URI": {
+    "isin": "US9113631090",
+    "con_id": 3629755,
+    "symbol": "URI",
+    "primary_exchange": "NYSE",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "URNG": {
+    "isin": "IE000NDWFGA5",
+    "con_id": 557964621,
+    "symbol": "URNG",
+    "primary_exchange": "LSEETF",
+    "currency": "GBP",
+    "rows": 1167,
+    "first": "2022-04-25",
+    "last": "2026-12-07"
+  },
+  "URNM": {
+    "isin": "IE0005YK6564",
+    "currency": "USD",
+    "error": "RuntimeError: TWS refused contract details for STK SMART: 200 No security definition has been found for the request"
+  },
+  "URW": {
+    "isin": "FR0013326246",
+    "con_id": 320358733,
+    "symbol": "URW",
+    "primary_exchange": "SBF",
+    "currency": "EUR",
+    "rows": 1280,
+    "first": "2021-12-08",
+    "last": "2026-12-07"
+  },
+  "V": {
+    "isin": "US92826C8394",
+    "con_id": 49462172,
+    "symbol": "V",
+    "primary_exchange": "NYSE",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "VER": {
+    "isin": "AT0000746409",
+    "con_id": 3306518,
+    "symbol": "VER",
+    "primary_exchange": "VSE",
+    "currency": "EUR",
+    "rows": 1269,
+    "first": "2021-12-09",
+    "last": "2026-12-07"
+  },
+  "VHYL": {
+    "isin": "IE00B8GKDB10",
+    "con_id": 128357266,
+    "symbol": "VHYL",
+    "primary_exchange": "LSEETF",
+    "currency": "GBP",
+    "rows": 1260,
+    "first": "2021-12-09",
+    "last": "2026-12-07"
+  },
+  "VPNG": {
+    "isin": "IE00BMH5Y327",
+    "con_id": 531668602,
+    "symbol": "VPNG",
+    "primary_exchange": "LSEETF",
+    "currency": "GBP",
+    "rows": 1199,
+    "first": "2021-12-10",
+    "last": "2026-12-07"
+  },
+  "VRTX": {
+    "isin": "US92532F1003",
+    "con_id": 275850,
+    "symbol": "VRTX",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "VUAG": {
+    "isin": "IE00BFMXXD54",
+    "con_id": 366244330,
+    "symbol": "VUAG",
+    "primary_exchange": "LSEETF",
+    "currency": "GBP",
+    "rows": 1260,
+    "first": "2021-12-09",
+    "last": "2026-12-07"
+  },
+  "VUSA": {
+    "isin": "IE00B3XXRP09",
+    "con_id": 107968728,
+    "symbol": "VUSA",
+    "primary_exchange": "LSEETF",
+    "currency": "GBP",
+    "rows": 1260,
+    "first": "2021-12-09",
+    "last": "2026-12-07"
+  },
+  "VWESQ": {
+    "isin": "US92747V1061",
+    "currency": "USD",
+    "error": "RuntimeError: TWS refused contract details for STK SMART: 200 No security definition has been found for the request"
+  },
+  "WDAY": {
+    "isin": "US98138H1014",
+    "con_id": 115324104,
+    "symbol": "WDAY",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "WDEP": {
+    "isin": "IE0002Y8CX98",
+    "con_id": 767907362,
+    "symbol": "WDEP",
+    "primary_exchange": "LSEETF",
+    "currency": "GBP",
+    "rows": 440,
+    "first": "2025-03-13",
+    "last": "2026-12-07"
+  },
+  "WELL": {
+    "isin": "US95040Q1040",
+    "con_id": 207739931,
+    "symbol": "WELL",
+    "primary_exchange": "NYSE",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "WENS": {
+    "isin": "IE00BJ5JP105",
+    "con_id": 570639951,
+    "symbol": "WENS",
+    "primary_exchange": "LSEETF",
+    "currency": "GBP",
+    "rows": 1119,
+    "first": "2022-07-01",
+    "last": "2026-12-07"
+  },
+  "WREE": {
+    "isin": "IE000KHX9DX6",
+    "con_id": 695992713,
+    "symbol": "WREE",
+    "primary_exchange": "LSEETF",
+    "currency": "GBP",
+    "rows": 550,
+    "first": "2024-04-11",
+    "last": "2026-12-04"
+  },
+  "XFVT": {
+    "isin": "LU0322252924",
+    "con_id": 59226797,
+    "symbol": "XFVT",
+    "primary_exchange": "LSEETF",
+    "currency": "GBP",
+    "rows": 1225,
+    "first": "2021-12-08",
+    "last": "2026-12-07"
+  },
+  "XLFS": {
+    "isin": "IE00B42Q4896",
+    "currency": "USD",
+    "error": "RuntimeError: TWS refused contract details for STK SMART: 200 No security definition has been found for the request"
+  },
+  "XOM": {
+    "isin": "US30233Q1085",
+    "con_id": 895178251,
+    "symbol": "XOM",
+    "primary_exchange": "NYSE",
+    "currency": "USD",
+    "rows": 1253,
+    "first": "2021-12-08",
+    "last": "2026-12-04"
+  },
+  "XSMW": {
+    "isin": "IE00BM67HS53",
+    "con_id": 647600323,
+    "symbol": "XSMW",
+    "primary_exchange": "LSEETF",
+    "currency": "GBP",
+    "rows": 432,
+    "first": "2023-08-21",
+    "last": "2026-12-04"
+  },
+  "Z": {
+    "isin": "US98954M2008",
+    "con_id": 201942684,
+    "symbol": "Z",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "ZM": {
+    "isin": "US98980L1017",
+    "con_id": 361181057,
+    "symbol": "ZM",
+    "primary_exchange": "NASDAQ",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  },
+  "ZTS": {
+    "isin": "US98978V1035",
+    "con_id": 121665622,
+    "symbol": "ZTS",
+    "primary_exchange": "NYSE",
+    "currency": "USD",
+    "rows": 1255,
+    "first": "2021-12-06",
+    "last": "2026-12-04"
+  }
+}

@@ -2,7 +2,7 @@
 
 Breaks down realised vs unrealised P&L for every holding in the IBKR paper account, using data pulled from the broker rather than simulated fills.
 
-Companion to [rebalance_realisation.py](rebalance_realisation.md): same cell-script idiom, same plotting. The difference is the source of truth — that file simulates a policy over cached prices, this one reads the account that exists.
+Companion to [rebalancing/rebalance_realisation.py](rebalancing/rebalance_realisation.md): same cell-script idiom, same plotting. The difference is the source of truth — that file simulates a policy over cached prices, this one reads the account that exists.
 
 ## How far back it can honestly see
 

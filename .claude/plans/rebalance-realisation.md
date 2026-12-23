@@ -6,7 +6,7 @@
 
 Phase 1 (extracting the P&L engine out of `orders/kts.py` into `portutils.portfolio`) is **done** — 22 tests green, parity with the original engine pinned at 1e-9. Progress log: [.claude/plans/pnl-accounting-extraction.md](pnl-accounting-extraction.md).
 
-This plan is the follow-up, prompted by a correct observation about what [research/hedge_sleeves/hedge_sleeves.py](../../research/hedge_sleeves/hedge_sleeves.py) actually models.
+This plan is the follow-up, prompted by a correct observation about what [research/hedge_sleeves/hedge_sleeves.py](../../research/themes/hedge_sleeves.py) actually models.
 
 **The finding.** `hedge_sleeves.py` builds a constant weight vector and hands it to `PanelBuilder.attribution`, which computes `contrib = weights * rets` ([panel.py:276](../../src/portutils/viz/panel.py#L276)). Holding weights *fixed* on every bar is mathematically a **daily-rebalanced constant-mix portfolio** — it already assumes you trade back to target every day, which mechanically sells whatever rallied and buys whatever fell. When KMLM rallies into an equity drawdown, that model is silently selling the hedge at the high and buying equity at the low, every single day.
 

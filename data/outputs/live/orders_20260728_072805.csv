@@ -1,0 +1,2 @@
+symbol,conId,exchange,currency,quote_price,base_price,fx_ratio,current_qty,current_weight,target_weight,weight_diff,raw_delta_units,units,action,notional_base,status,dry_run,mode_reason,orderId,acknowledged,error
+BARC,908940,LSE,GBP,5.294652,5.294651414438089,1.0000001105949883,6469.0,0.03362800633435075,0.02,-0.01362800633435075,-2621.611644838112,-2621,SELL,-13877.281357242231,PreSubmitted,False,--live given,14,True,

@@ -8,8 +8,8 @@ of them, why?". Hence the name: the default run is cells **1, 2, 3, 15** of
 
 Why it exists at all, given the cell file already runs in a notebook:
 
-- Running the WHOLE file in a terminal is not an option. It would walk straight through the
-  order-transmitting cells, and ``ARM_LIVE`` is sometimes left True.
+- Running the WHOLE file in a terminal is rarely what you want. It would walk straight
+  through the order-transmitting cells (11, 11c) and trade the account TWS is logged into.
 - Running it in a notebook HIDES what you need. IB's callbacks and its ``IB Error ...``
   messages arrive on the reader thread and land on stdout; a notebook cell shows you its own
   return value and swallows the traffic that arrived while it was working. When a request
@@ -33,12 +33,15 @@ USAGE
 Run it with ``python -u`` if your shell buffers stdout; the script already flushes its own
 banners, but ``-u`` also unbuffers whatever the cells print.
 
-THE SAFETY GATE
-===============
-Cells 11 and 11c transmit real orders, and ``ARM_LIVE = True`` has been left committed in the
-cell file before now. A mistyped cell number must not be a trade, so those two are REFUSED
-unless ``--allow-sending`` is passed. They are identified by their `# %%` LABEL, not by
-position, so inserting a cell above them cannot slide the guard onto the wrong code.
+ORDER-SENDING CELLS
+===================
+Cells 11 and 11c transmit orders. They are no longer refused here (the ``--allow-sending``
+gate was removed 2026-12-07): the cell file itself runs ``live.check_account_allowed`` in
+cell 3 and again in cell 11, which lets a paper ("DU") account trade freely and refuses a
+real account unless the file is approved in ``live_trading.real_account_files`` in
+config/settings.yaml. This runner only ANNOUNCES the sending cells before running them. They
+are identified by their `# %%` LABEL, not by position, so inserting a cell above them cannot
+slide the announcement onto the wrong code.
 
 This file is a runner, not a library. It has no importable side effects, but there is nothing
 in it worth importing either.
@@ -59,7 +62,8 @@ DEFAULT_CELL_FILE = HERE / "rebalance_live_debug.py"
 # Cells 4-14 are the order-building path and are not needed to ask TWS what it filled.
 DEFAULT_CELLS = ["1", "2", "3", "15"]
 
-# Cells that can put an order on the wire. Refused unless --allow-sending.
+# Cells that can put an order on the wire. Announced before running and flagged by --list;
+# the account check inside the cell file decides whether they may trade.
 SENDING_CELLS = {"11", "11c"}
 # Cells that change broker state without placing a new order. Allowed, but announced, because
 # "cancel everything" is not something to run by accident either.
@@ -120,8 +124,6 @@ def main(argv=None):
     parser.add_argument("--file", default=str(DEFAULT_CELL_FILE),
                         help="cell script to run cells from")
     parser.add_argument("--list", action="store_true", help="list the cells and exit")
-    parser.add_argument("--allow-sending", action="store_true",
-                        help="permit the order-transmitting cells (11, 11c). Think first.")
     args = parser.parse_args(argv)
 
     path = pathlib.Path(args.file).resolve()
@@ -146,13 +148,11 @@ def main(argv=None):
         print(f"unknown cell(s): {', '.join(unknown)}. Run --list to see the labels.")
         return 2
 
-    if not args.allow_sending:
-        blocked = [c for c in requested if c in SENDING_CELLS]
-        if blocked:
-            print(f"REFUSING to run order-sending cell(s): {', '.join(blocked)}.")
-            print("Those cells transmit real orders when ARM_LIVE is True.")
-            print("Re-run with --allow-sending if that is genuinely what you want.")
-            return 3
+    # Announce, do not block: on a paper account a sent order carries no risk, and a real
+    # account is refused by the cell file's own account check unless approved in config.
+    sending = [c for c in requested if c in SENDING_CELLS]
+    if sending:
+        print(f"note: cell(s) {', '.join(sending)} SEND ORDERS to the account TWS is logged into.")
 
     # One namespace shared by every cell, exactly as a notebook kernel shares one. `__file__`
     # must be present because cell 1 derives REPO from it to put src/ on sys.path; without it

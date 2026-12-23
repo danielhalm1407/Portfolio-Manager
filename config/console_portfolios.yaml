@@ -1,0 +1,42 @@
+# MACHINE-WRITTEN by the portfolio console (app/console_data.py).
+# User portfolios: {targets, rebalance} or {weights_file}. Built-ins stay in asset_universe.yaml.
+portfolios:
+  HS low KMLM:
+    targets:
+      ACWX: 0.3
+      FTXL: 0.3
+      KMLM: 0.2
+      MNA: 0.2
+      RNR: 0.1
+      JPM: 0.1
+      CPER: 0.05
+      DBB: 0.05
+      DGRE: 0.05
+      EQLT: 0.05
+      DVYE: 0.05
+      QDIV: 0.05
+    rebalance: QE
+  Tech and gas EW:
+    targets:
+      MSFT: 0.3333333333333333
+      GOOGL: 0.3333333333333333
+      LNG: 0.3333333333333333
+    rebalance: QE
+  Paper portfolio:
+    weights_file: data/processed/saved_portfolios/paper/weights.csv
+    # Split-adjusted GBP marks, for returns (2026-12-07): prices_gbp.csv beside it holds the
+    # as-traded marks that value the units. Splits are read from the daily snapshots.
+    prices_file: data/processed/saved_portfolios/paper/return_prices_gbp.csv
+    holdings_file: data/processed/saved_portfolios/paper/quantities.csv
+    currency: GBP
+    status: IBKR paper account, one snapshot a day from the order log (plan 10-08). Trades are
+      its own fills; realised and unrealised are IBKR's average-cost figures in GBP.
+  Personal portfolio:
+    weights_file: data/processed/saved_portfolios/personal/weights.csv
+    prices_file: data/processed/saved_portfolios/personal/return_prices_gbp.csv
+    holdings_file: data/processed/saved_portfolios/personal/quantities.csv
+    history_file: data/processed/saved_portfolios/personal/transactions.csv
+    currency: GBP
+    status: Actual buys/sells since the account opened (31 Aug 2022). Cash excluded.
+      Chart shows holdings-weighted price return; realised/unrealised are GBP average-cost
+      book P&L.

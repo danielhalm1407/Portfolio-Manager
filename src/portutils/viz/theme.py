@@ -6,7 +6,7 @@ WHY THIS MODULE EXISTS
 "Off-white" was spelled four different ways (`#f2f5fa`, `#e0e0e0`, `#ffffff`, the CSS keyword
 `white`) across `dash_timeseries_app.py`, `panel.py` and the pipelines, and the semantic palettes
 (which colour is KMLM, which is the `mix` book) lived in `pipelines/rebalance_study.py` — a
-PIPELINE owning a definition that `research/rebalance_realisation.py` then reached back into.
+PIPELINE owning a definition that `research/rebalancing/rebalance_realisation.py` then reached back into.
 One import-light module fixes both: anything can ask for a colour without pulling in the
 1,700-line Dash app, and there is one place to change when the palette changes.
 
@@ -42,23 +42,15 @@ div — so the browser painted its own white. Chrome's dark mode styles its UI, 
 # white — full-strength white on a near-black background glares and makes thin type shimmer.
 INK = "#e0e0e0"
 
-# Gridlines and axis ticks: white at 10% opacity. Visible enough to read a value off, dim enough
-# that the data sits in front of it rather than competing with it.
-#
-# CHANGED 2026-08-31, from the solid "#526070" plotly_dark grid tone. Two grid colours were in
-# use — this token, and the rgba literal inside PanelBuilder.dark_axis_style — and when
-# dark_axis_style was lifted into this module the two had to become one. The rgba won because it
-# is the one the panel figures have actually been rendering with, and because a TRANSPARENT grid
-# composites correctly against any surface: the same figure now sits on VS Code's editor
-# background, on the Dash page div and on a static page, and a solid tone that suits one of those
-# is wrong on the others. Consequence: figures exported through apply_export_theme (the
-# rebalance_study scenarios) now carry a slightly fainter grid than before. Deliberate.
-GRID = "rgba(255,255,255,0.1)"
+# Gridlines, zerolines and axis ticks. The plotly_dark grid tone: visible enough to read a value
+# off, dim enough that the data sits in front of it rather than competing with it.
+GRID = "#526070"
 
-# The zero line, kept SOLID and therefore brighter than the grid: it is a reference value, not
-# background rule, and should read as such. Consumed by dash_timeseries_app's BaseFigureConfig
-# (:134). NOTE: apply_export_theme below passes `grid` for zerolinecolor rather than this token —
-# left as written, since changing it would move existing exports for a reason nobody asked for.
+# The grid inside apply_dark_theme figures: white at 10%, so it composites against any surface.
+# Kept apart from GRID, which the published pages and the console's style.css also use for solid
+# borders and rules, where 10% white would all but vanish (merge of 2026-12-23).
+PANEL_GRID = "rgba(255,255,255,0.1)"
+
 ZEROLINE = "#526070"
 
 # Background outside the plot frame (the "paper") and inside it (the axes region). Kept equal so
@@ -91,9 +83,9 @@ HOVER_BG = "white"
 # Book colours, fixed so every figure in a study is mutually consistent: the same book is the same
 # colour whether you are looking at equity, P&L split or weights.
 BOOK_COLOURS = {
-    "drift": "#8b949e",        # grey — the do-nothing baseline
-    "mix": "#1f77b4",          # steel blue — the rebalanced book
-    "mix+overlay": "#d62728",  # crimson — the discretionary overlay on top
+    "buy and hold": "#8b949e",                   # grey — the do-nothing baseline
+    "daily rebalance": "#1f77b4",                # steel blue — the rebalanced book
+    "daily rebalance + drawdown cut": "#d62728", # crimson — the discretionary overlay on top
 }
 
 # Ticker colours follow the hedge_sleeves.py scheme so charts read the same across the repo:
@@ -131,6 +123,50 @@ CATEGORICAL = [
     "#9085e9",  # 7 violet
     "#e66767",  # 8 red
 ]
+
+
+# ============================================================================
+# PUT-STRIKE RAMP — one sequential orange-to-yellow scale for every put strike.
+#
+# WHY A RAMP AND NOT CATEGORICAL SLOTS (user request, 2026-11-13). Strikes are ORDERED: a 0.80x
+# put is "between" a 0.90x and a 0.70x one, and categorical slots threw that ordering away (the
+# 0.80x line was aqua, between an orange 0.95x and a yellow 0.70x). With one hue family, every
+# put reads as "a put" before it reads as "which put", and the darker the orange the nearer the
+# money. The underlying keeps CATEGORICAL[0] blue, so it stays the one cool line on the panel.
+#
+# The stops are the user's own: the existing CATEGORICAL orange moves to 0.90x, a slightly
+# darker orange takes 0.95x, and a brighter yellow than CATEGORICAL's #c98500 takes 0.70x.
+# Strikes between stops are interpolated linearly in RGB, and strikes outside the range clamp
+# to the end colour. Every stop is at least 3.4:1 against PLOT_BG (rgb(17,17,17)); the darkest,
+# at 1.00x, is the tightest.
+# ============================================================================
+PUT_STRIKE_STOPS = (
+    (0.70, "#f5c22a"),  # bright yellow: deepest out of the money
+    (0.80, "#e9842b"),  # amber: midway between the user's yellow and orange
+    (0.90, "#d95926"),  # CATEGORICAL[1], the orange the 0.95x line used to carry
+    (0.95, "#c94d1f"),  # slightly darker orange
+    (1.00, "#b8401a"),  # burnt orange: at the money
+)
+
+
+def put_strike_colour(moneyness):
+    """Hex colour for a put struck at ``moneyness`` (strike / spot) on the orange-yellow ramp."""
+    m = float(moneyness)
+    stops = PUT_STRIKE_STOPS
+    # Clamp outside the ramp rather than extrapolating, so no strike gets a colour that is not
+    # on the scale the reader has learned.
+    if m <= stops[0][0]:
+        return stops[0][1]
+    if m >= stops[-1][0]:
+        return stops[-1][1]
+    # Find the bracketing pair and interpolate each RGB channel between them.
+    for (m0, c0), (m1, c1) in zip(stops, stops[1:]):
+        if m0 <= m <= m1:
+            w = (m - m0) / (m1 - m0)
+            rgb0 = [int(c0[i:i + 2], 16) for i in (1, 3, 5)]
+            rgb1 = [int(c1[i:i + 2], 16) for i in (1, 3, 5)]
+            return "#" + "".join(f"{round(a + w * (b - a)):02x}" for a, b in zip(rgb0, rgb1))
+    return stops[-1][1]
 
 
 def ticker_colour_map(symbols, overrides=None):
@@ -205,7 +241,7 @@ RESIDUAL_COLOUR = MUTED
 # as thin wrappers, so every existing call site is untouched.
 # ============================================================================
 
-def dark_axis_style(ink=INK, grid=GRID):
+def dark_axis_style(ink=INK, grid=PANEL_GRID):
     """
     Return the standard axis-style dict
 
@@ -230,7 +266,7 @@ def apply_dark_theme(fig, # important: usually a now enriched figure object that
                      width=None, # pixel width; None likewise — see the note on responsiveness below
                      second_axis=False, # whether to apply the standard axis styling to a secondary y-axis (useful for the PCA waterfall plot where we have a secondary y axis for the cumulative variance)
                      ink=INK,
-                     grid=GRID,
+                     grid=PANEL_GRID,
                      **layout_overrides
                      # note that the ** syntax allows us to accept any number of additional keyword
                      #  arguments that will be collected into a dictionary called layout_overrides;
@@ -327,13 +363,183 @@ def apply_dark_theme(fig, # important: usually a now enriched figure object that
 # EXPORT THEMING
 # ============================================================================
 
+# ---------------------------------------------------------------------------
+# SPACING ON A FIGURE THAT CARRIES A SECONDARY (RIGHT-HAND) Y-AXIS.
+# Moved here from pipelines/option_probe_figures.py on 2026-09-20: these are
+# presentation numbers, and presentation numbers belong beside the palette they
+# are tuned against rather than in whichever pipeline needed them first.
+#
+# One builder serves BOTH the interactive window and the published page, and the
+# page renders the figure much wider. `legend.x` is a fraction of the PLOT AREA's
+# width while the margin is in pixels, so the GAP between the plot's right edge
+# and the legend is `(x - 1.0) * plot_width` PIXELS — it scales with the render.
+#
+# CORRECTED 2026-09-20. The reasoning here was previously inverted: it claimed a
+# single x was "too tight once the page stretches the plot", but stretching the
+# plot makes the same fraction a WIDER pixel gap, not a narrower one. The
+# consequence of that inversion was a real bug — the NARROW inline render was
+# given the SMALL fraction (1.04) and the wide export the large one (1.10), i.e.
+# exactly backwards. What has to fit in the gap is the y2 tick labels (~22px),
+# the title standoff (24px) and the rotated y2 title: about 60px. Inline, with a
+# ~880px plot area, 1.04 bought only ~35px, so the y2 title rendered straight
+# through the legend; the export's ~1180px plot area at 1.10 bought ~118px and
+# looked fine, which is why the bug showed up inline ONLY.
+#
+# Both values are now 1.10, which clears 60px at either width (88px inline,
+# 118px on the page). They stay as two constants — rather than collapsing into
+# one — so the page value can still be tuned independently if a longer series
+# name ever needs a different gap there; `apply_export_spacing` keeps swapping.
+# ---------------------------------------------------------------------------
+
+# Legend's left edge INLINE, as a fraction of the plot area's width (1.0 = the plot's right edge).
+# Larger than it looks it should be ON PURPOSE: the inline plot area is the NARROW one, so it needs
+# the bigger fraction to buy the same pixel gap. See the correction note above.
+SECONDARY_AXIS_LEGEND_X = 1.10
+
+# Legend's left edge in the EXPORTED figure (standalone page and report page). Applied only by
+# `apply_export_spacing`, so changing it cannot affect what the interactive window shows.
+SECONDARY_AXIS_LEGEND_X_EXPORT = 1.10
+
+# Right margin in pixels — the strip the y2 ticks, the y2 title and the legend share.
+SECONDARY_AXIS_MARGIN_R = 340
+
+# Gap in pixels between the y2 tick labels and the rotated y2 title.
+SECONDARY_AXIS_TITLE_STANDOFF = 24
+
+# ---------------------------------------------------------------------------
+# SIDE LEGEND FOR A FIGURE WITH NO SECONDARY AXIS.
+#
+# WHY THIS EXISTS SEPARATELY FROM THE BLOCK ABOVE. `apply_secondary_axis_spacing`
+# solves a collision between a legend and a RIGHT-HAND AXIS, and it reserves 340px
+# because three things share that strip: y2 ticks, the rotated y2 title and the
+# legend. A stacked figure with no y2 has only the legend out there, so it needs a
+# narrower strip — and it must not go through that function at all, whose own
+# auto-detection would (correctly) decline to do anything.
+#
+# WHY NOT A HORIZONTAL LEGEND ACROSS THE TOP, which is what `fig_ladder` uses and
+# what `fig_moneyness_stack` copied from it. That works at SEVEN entries and breaks
+# at TEN: one series per moneyness level, plus the underlying, plus the real-IV
+# path, plus the three lifecycle shape keys wraps onto a second row, and the second
+# row renders straight through the figure title and its sub-line. Measured on the
+# four-strike panels, 2026-10-17. A vertical legend grows DOWNWARD into space that
+# is already reserved, so it cannot collide with the title however many entries it
+# carries.
+#
+# `SIDE_LEGEND_X` is a fraction of the PLOT AREA's width, exactly like
+# SECONDARY_AXIS_LEGEND_X — see the correction note above for why that unit makes
+# the inline and exported values differ in meaning. It is deliberately NOT equal to
+# SECONDARY_AXIS_LEGEND_X, so `apply_export_spacing`'s identity test does not fire
+# on these figures: there is no y2 here whose ticks the gap would need to clear, and
+# widening it on export would only steal width from three stacked panels.
+# ---------------------------------------------------------------------------
+SIDE_LEGEND_X = 1.02
+
+# Right margin in pixels, reserved for the legend alone. Raise this if a longer
+# series name is ever clipped — the legend grows rightwards into this strip.
+SIDE_LEGEND_MARGIN_R = 260
+
+# ---------------------------------------------------------------------------
+# STACKED-SUBPLOT HEIGHT. Plotly's default figure height is 450px regardless of how many rows
+# `make_subplots` was given — it sizes the FIGURE, not the panels inside it. A 2- or 3-row stacked
+# figure left at that default renders every row squeezed into a fraction of 450px, which is
+# unreadable once `.figure` (build_report._CSS) stretches the same figure to ~1600px wide on a
+# published page: the chart gets wider and wider while staying exactly as short.
+#
+# Keyed by row count so a new stacked figure picks its height by asking "how many rows do I have"
+# rather than by choosing a number: `fig_overlay_values` (2 rows) and `fig_put_paths_market` /
+# `fig_ladder` (3 rows) all read from here. Values are the ones already in use across the repo,
+# centralised here rather than left as three separate literals that could drift.
+STACKED_FIGURE_HEIGHT = {2: 820, 3: 900}
+
+
+def _is_secondary_axis(fig, key):
+    # `overlaying` names whichever axis is underneath, which is "y" on a single-panel figure but
+    # "y3" for a secondary axis inside a subplot row — so test that it is SET, not that it is "y".
+    return (key.startswith("yaxis") and key != "yaxis"
+            and getattr(fig.layout, key).overlaying not in (None, ""))
+
+
+def apply_secondary_axis_spacing(fig, *, enabled=None):
+    """Clear the legend of a right-hand axis, in place, and return the figure.
+
+    Plotly puts the legend immediately right of the plot area and does NOT count a right-hand axis
+    as something to clear, so on a two-axis figure the y2 tick labels and its title render straight
+    through the legend text. Pushing the legend further right, reserving margin for it and pushing
+    the y2 title clear of its own ticks separates the three.
+
+    Called during construction, so the interactive window and the export agree on everything but
+    the one value `apply_export_spacing` changes.
+
+    ``enabled`` overrides the auto-detection, which asks only WHETHER a secondary axis exists, not
+    whether it is anywhere near the legend: on a stacked subplot the legend is anchored to the top
+    of the figure, so a secondary axis in a lower row never reaches it and the reserved strip would
+    only steal width from every panel. ``pipelines.option_probe_figures.fig_overlay_values`` passes
+    its own data-driven flag for exactly that reason.
+    """
+    has_secondary = (any(_is_secondary_axis(fig, key) for key in fig.layout)
+                     if enabled is None else enabled)
+    if not has_secondary:
+        return fig
+
+    fig.update_layout(
+        # Fraction of the PLOT AREA's width, not pixels. Anchored left so the legend grows
+        # rightwards into the margin reserved below.
+        legend=dict(x=SECONDARY_AXIS_LEGEND_X, xanchor="left", y=1.0, yanchor="top"),
+        # The margin, in PIXELS, that the legend now lives in. Too small and the legend is
+        # clipped; this is the number to raise if a longer series name is ever cut off.
+        margin=dict(r=SECONDARY_AXIS_MARGIN_R),
+    )
+    # Push the y2 TITLE clear of its own tick labels. Plotly's default standoff assumes there is
+    # nothing to its right, so on a wide render the rotated title drifts into the legend.
+    for key in fig.layout:
+        if _is_secondary_axis(fig, key):
+            fig.layout[key].title.standoff = SECONDARY_AXIS_TITLE_STANDOFF
+    return fig
+
+
+def apply_export_spacing(fig):
+    """Widen the legend gap for a figure about to be SAVED, in place, and return it.
+
+    The one layout difference between what the interactive window shows and what is published.
+    Every colour, font and grid line is already identical because both go through
+    ``apply_export_theme``; spacing has to differ because ``legend.x`` is a fraction of the plot
+    area's width, so the same number is a narrower gap inline than on the full-width page.
+
+    Only figures that went through ``apply_secondary_axis_spacing`` carry a legend x at all, which
+    is exactly the set this needs to touch — hence the identity test against the inline constant
+    rather than a flag threaded through every caller. Idempotent.
+    """
+    if fig.layout.legend.x == SECONDARY_AXIS_LEGEND_X:
+        fig.update_layout(legend=dict(x=SECONDARY_AXIS_LEGEND_X_EXPORT))
+    return fig
+
+
+def apply_side_legend(fig, *, margin_r=SIDE_LEGEND_MARGIN_R, x=SIDE_LEGEND_X):
+    """Put the legend down the RIGHT-HAND SIDE and reserve room for it, in place.
+
+    For a figure with many series and NO secondary axis — a stacked multi-series panel, where a
+    horizontal legend across the top wraps onto a second row and renders through the title.
+    Anchored top-left so it grows downward and rightwards into the margin reserved here, never
+    upward into the title.
+
+    Called during construction, like ``apply_secondary_axis_spacing``, so the interactive window
+    and the export agree. ``apply_export_spacing`` deliberately does NOT touch these figures —
+    see ``SIDE_LEGEND_X``'s own note for why widening the gap on export would be wrong here.
+    """
+    fig.update_layout(
+        legend=dict(orientation="v", x=x, xanchor="left", y=1.0, yanchor="top"),
+        margin=dict(r=margin_r),
+    )
+    return fig
+
+
 def apply_export_theme(fig, *, ink=INK, grid=GRID, paper=PAPER_BG, plot=PLOT_BG):
     """Stamp the dark palette onto a FINISHED figure, in place, and return it.
 
     Called immediately before ``write_html``. Applied to a completed figure rather than threaded
     through figure construction on purpose: the ``fig_*`` builders in
     ``pipelines/rebalance_study.py`` serve BOTH the pipeline (which saves HTML) and
-    ``research/rebalance_realisation.py`` (which shows the same figures inline). Theming at the
+    ``research/rebalancing/rebalance_realisation.py`` (which shows the same figures inline). Theming at the
     point of export means one implementation serves both, with no ``theme=`` argument to thread
     through five signatures and no change to what the interactive window sees.
 
@@ -361,3 +567,69 @@ def apply_export_theme(fig, *, ink=INK, grid=GRID, paper=PAPER_BG, plot=PLOT_BG)
         title_font=dict(color=ink), tickfont=dict(color=ink),
     )
     return fig
+
+
+# ============================================================================
+# THE PAGE SURFACE — CSS, not Plotly attributes.
+#
+# `apply_export_theme` above darkens the FIGURE. It cannot darken the PAGE: a document written by
+# `fig.write_html(full_html=True)` carries a bare `<body>` with no background of its own, so the
+# margin around the figure div is whatever the browser paints — white. The figure is then a dark
+# rectangle on a white sheet, which is the half-fixed version of the failure the module docstring
+# records.
+#
+# These live HERE rather than in either pipeline because BOTH produce pages off the same palette:
+# `pipelines/option_probe_figures.write_index` and `research/put_option_hedging/option_hedge_structures_probe`'s
+# GFC index. Two copies of "what colour is the page" is two things to forget to change.
+# ============================================================================
+
+# The minimum rule that makes a page dark: the surface behind the figure, the default text colour
+# for anything the figure does not draw, and no body margin (Plotly's own div manages its spacing).
+BODY_CSS = f"html,body{{background:{PAGE_BG};color:{INK};margin:0}}"
+
+# The same rule as a complete <style> element, ready to inject into a document that already has a
+# <head>. Kept as a constant rather than built per call so `darken_page`'s idempotence check below
+# is an exact string comparison.
+BODY_STYLE_TAG = f"<style>{BODY_CSS}</style>"
+
+
+def darken_page(html):
+    """Inject the page background into an already-written HTML document, before ``</head>``.
+
+    Post-processing the document rather than assembling it by hand: ``fig.write_html`` owns the
+    script tags, the div id and the config JSON, and re-implementing all of that just to add one
+    ``<style>`` would be a second thing to keep in step with Plotly's output format.
+
+    Idempotent — a document that already carries the tag is returned unchanged, so re-running an
+    export does not grow the file. Returns the HTML rather than writing it, so the caller keeps
+    control of encoding and of the path.
+    """
+    if BODY_STYLE_TAG in html:
+        return html
+    return html.replace("</head>", f"{BODY_STYLE_TAG}</head>", 1)
+
+
+def page_css(max_width="46rem"):
+    """The full stylesheet body for a HAND-ROLLED page — an index, a narrative report.
+
+    Everything `BODY_CSS` covers, plus the typographic and link treatment those pages share:
+    readable measure, system font stack, links in the first categorical colour (so a link and the
+    first series on the page below it are the same hue), `MUTED` for caveat lines, `GRID` for
+    table rules — the same tone the gridlines inside the figures use, so a table and a chart on
+    one page do not disagree about what a faint line looks like.
+
+    `max_width` is the one thing that legitimately varies: a link list wants a narrow measure, a
+    page with a wide summary table wants more. Returned WITHOUT the enclosing <style> tag so a
+    caller can append its own page-specific rules.
+    """
+    return (
+        f"body{{background:{PAGE_BG};color:{INK};"
+        "font:16px/1.6 system-ui,-apple-system,sans-serif;"
+        f"max-width:{max_width};margin:0 auto;padding:3rem 1.5rem}}"
+        f"a{{color:{CATEGORICAL[0]}}}"
+        "li{margin:.5rem 0}"
+        f"p.note,.note{{color:{MUTED};font-size:.9rem}}"
+        "table{border-collapse:collapse}"
+        f"td,th{{border:1px solid {GRID};padding:.35rem .6rem;text-align:right}}"
+        "th:first-child,td:first-child{text-align:left}"
+    )

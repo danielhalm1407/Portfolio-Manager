@@ -1,0 +1,16 @@
+{
+  "name": "daily rebalance",
+  "source": "src/pipelines/rebalance_study.py",
+  "portfolio": "spy_kmlm",
+  "price_source": "data/processed/prices_spy_kmlm.parquet",
+  "weights": {
+    "SPY": 0.6,
+    "KMLM": 0.4
+  },
+  "capital": 1000000.0,
+  "slippage_k": 0.0,
+  "first_bar": "2025-07-28T00:00:00",
+  "last_bar": "2026-07-24T00:00:00",
+  "bars": 250,
+  "fills": 500
+}

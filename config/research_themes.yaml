@@ -1,0 +1,92 @@
+# Research taxonomy for the theme perspectives page (PAUL phase 17: .paul/phases/17-theme-scoring-console/CONTEXT.md).
+#
+# WHY A SEPARATE FILE FROM themes.yaml
+# ------------------------------------
+# themes.yaml groups the TICKERS the console holds or watches, and every theme there has a colour
+# and a tradable flag the watch list depends on. Commentary is about more than the book: housing,
+# neoclouds, the dollar, Nvidia as a single name. Those need rows on the perspectives page even
+# though nothing in the book maps to them. Keeping them here means scoring a new research topic
+# can never move a number on the console's watch list.
+#
+# Where a theme or sub-theme matches one in themes.yaml, `book_theme` names it, so scores can be
+# joined to holdings later (PAUL phase 18: .paul/phases/18-views-to-weights/CONTEXT.md).
+#
+# SIGN CONVENTION
+# ---------------
+# Every row is an EXPOSURE. A positive score means the source's view is favourable to holding it;
+# a negative score, unfavourable. For "US dollar" positive means dollar strength; for the
+# duration rows positive means yields falling (bond prices rising).
+#
+# Read it via portutils.utils.config (RESEARCH_THEMES), never by opening it directly.
+
+themes:
+  - id: rates
+    name: "Rates & the Fed"
+    book_theme: "Fixed income"
+    sub_themes:
+      - {id: ust_belly, name: "Front-end & belly duration"}
+      - {id: ust_long, name: "Long-end duration"}
+      - {id: ig_credit, name: "Investment-grade credit", book_sub_theme: "Corporate bonds"}
+      - {id: usd, name: "US dollar"}
+      - {id: non_us_govt, name: "Gilts, Bunds & other govt bonds"}
+
+  - id: us_equity
+    name: "US equities"
+    book_theme: "Global & quality equity"
+    sub_themes:
+      - {id: us_broad, name: "Broad US equity", book_sub_theme: "US large cap"}
+      - {id: quality_cyclicals, name: "Quality cyclicals", book_sub_theme: "Consumer & industrials"}
+      - {id: us_banks, name: "US banks & financials", book_sub_theme: "US banks"}
+      - {id: consumer, name: "US consumer & retail"}
+      - {id: housing, name: "Housing & mortgage-exposed"}
+      - {id: healthcare, name: "Healthcare", book_sub_theme: "Healthcare & biotech"}
+
+  - id: ai_enablers
+    name: "AI enablers"
+    book_theme: "AI enablers"
+    sub_themes:
+      - {id: semis, name: "Semiconductors", book_sub_theme: "Semiconductors"}
+      - {id: nvidia, name: "Nvidia"}
+      - {id: memory, name: "Memory"}
+      - {id: ai_power_dc, name: "Power & data-centre infrastructure", book_sub_theme: "AI infrastructure"}
+      - {id: neoclouds, name: "Neoclouds"}
+
+  - id: ai_platforms
+    name: "Hyperscalers & AI platforms"
+    book_theme: "Hyperscalers & broad tech"
+    sub_themes:
+      - {id: hyperscalers, name: "Hyperscalers", book_sub_theme: "Hyperscalers"}
+      - {id: frontier_labs, name: "Frontier AI labs"}
+      - {id: ai_adopters, name: "AI adopters", book_sub_theme: "AI adopters"}
+      - {id: physical_ai, name: "Physical AI & robotics"}
+      - {id: cyber_quantum, name: "Cybersecurity & quantum-safe"}
+
+  - id: em
+    name: "Emerging markets"
+    book_theme: "Emerging markets"
+    sub_themes:
+      - {id: korea, name: "Korea"}
+      - {id: india, name: "India"}
+      - {id: asia_capex, name: "Asia capex & industrials", book_sub_theme: "Asia"}
+
+  - id: dm_ex_us
+    name: "Europe & Japan"
+    sub_themes:
+      - {id: europe_equity, name: "European equities"}
+      - {id: europe_banks, name: "European banks", book_sub_theme: "European banks"}
+      - {id: luxury, name: "Luxury"}
+      - {id: japan, name: "Japan"}
+
+  - id: energy
+    name: "Energy & commodities"
+    book_theme: "Energy"
+    sub_themes:
+      - {id: crude, name: "Crude oil", book_sub_theme: "Integrated energy"}
+      - {id: lng_gas, name: "LNG & gas", book_sub_theme: "LNG export"}
+      - {id: power_grid, name: "Power & grid", book_sub_theme: "Energy infrastructure"}
+
+  - id: geopolitics
+    name: "Policy & geopolitics"
+    sub_themes:
+      - {id: defence, name: "Defence", book_sub_theme: "Defence"}
+      - {id: china_tech, name: "China-exposed tech (export controls)"}

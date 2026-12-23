@@ -22,7 +22,7 @@ REPO = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "src"))
 
 from pipelines.rebalance_live import (base_currency_marks, build_orders,       # noqa: E402
-                                      live_settings, resolve_mode)
+                                      check_account_allowed, live_settings, resolve_mode)
 from portutils.portfolio import book_from_portfolio                            # noqa: E402
 
 
@@ -1344,29 +1344,61 @@ def test_debug_cell_script_is_never_imported_by_src():
                 f"{path.name} imports the debug cell script: {line.strip()}"
 
 
-def test_debug_cell_script_is_disarmed_and_gated():
-    """The live cell must refuse to run unless deliberately armed.
+def test_debug_cell_script_checks_the_account_before_any_live_submit():
+    """The live cells must run the paper-or-approved account check first.
 
-    Pins two things: the committed state is disarmed, and the live submit is guarded by
-    an assert so 'Run All' stops rather than trading. This is exactly what
-    rebalance_port_basic.py lacks — its module level ends with a live dry_run=False call.
+    There is no arm switch any more (ARM_LIVE / ARM_SMOKE removed 2026-12-07): paper
+    orders go freely, and a real account needs the file approved in config. What is
+    pinned instead: the harness checks the account straight after connecting, and again
+    at the top of cell 11, and no `dry_run=False` submit appears before that cell-11 check.
     """
     path = REPO / "orders" / "rebalance_live_debug.py"
     src = path.read_text(encoding="utf-8")
 
-    assert "ARM_LIVE = False" in src, "the committed file must be disarmed"
-    assert "assert ARM_LIVE" in src, "the live cell must be gated by an assert"
+    # The arm switches are gone, so a committed file can no longer be "left armed".
+    assert "ARM_LIVE =" not in src and "ARM_SMOKE =" not in src
 
-    # Every live submit must come after the gate. Comments are skipped — the file's
-    # header explains the hazard in prose and mentions `dry_run=False` while doing so,
-    # which is documentation, not a call.
+    # Every live submit must come after the cell-11 account check. Comments are skipped:
+    # the file's header explains the hazard in prose and mentions `dry_run=False` while
+    # doing so, which is documentation, not a call.
     lines = src.splitlines()
-    gate_line = next(i for i, ln in enumerate(lines) if ln.strip().startswith("assert ARM_LIVE"))
+    checks = [i for i, ln in enumerate(lines)
+              if ln.strip().startswith("live.check_account_allowed(")]
+    # One check in cell 3 (after connecting) and one at the top of cell 11.
+    assert len(checks) >= 2, "the account must be checked after connecting and before cell 11 submits"
+    gate_line = checks[1]
     for i, line in enumerate(lines):
         if line.strip().startswith("#"):
             continue
         assert "dry_run=False" not in line or i > gate_line, \
-            f"a dry_run=False submit appears before the ARM_LIVE gate (line {i + 1})"
+            f"a dry_run=False submit appears before the account check (line {i + 1})"
+
+
+def test_paper_account_is_always_allowed():
+    # A "DU" id passes for any caller, approved or not: paper orders carry no risk.
+    s = {"require_paper": True, "real_account_files": []}
+    check_account_allowed(["DUP102412"], "orders/anything.py", s)
+    check_account_allowed("DUP102412", "orders/anything.py", s)
+
+
+def test_real_account_refused_unless_file_approved():
+    # A real id is refused by default, because real_account_files starts empty.
+    s = {"require_paper": True, "real_account_files": []}
+    with pytest.raises(SystemExit):
+        check_account_allowed(["U1234567"], "orders/rebalance_live_debug.py", s)
+    # Once the file is listed, the same call passes; Windows separators are normalised.
+    s["real_account_files"] = ["orders/rebalance_live_debug.py"]
+    check_account_allowed(["U1234567"], "orders\\rebalance_live_debug.py", s)
+    # Approval is per file: a different file is still refused.
+    with pytest.raises(SystemExit):
+        check_account_allowed(["U1234567"], "src/pipelines/rebalance_live.py", s)
+
+
+def test_unknown_account_is_refused():
+    # TWS reporting no account means the order destination is unknown: refuse.
+    s = {"require_paper": True, "real_account_files": []}
+    with pytest.raises(SystemExit):
+        check_account_allowed([], "orders/rebalance_live_debug.py", s)
 
 
 def test_units_are_whole_shares_and_truncated():
