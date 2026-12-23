@@ -45,7 +45,7 @@ from portutils.portfolio.rules import BuyAndHoldRule
 from portutils.portfolio.simulator import PortfolioSimulator
 from portutils.strategies import scoring, surface
 from portutils.strategies.rules.options import (BudgetMatchedPutRule, PortfolioBudgetPutRule,
-                                                ProtectivePutRule)
+                                                ProtectivePutRule, SellToFundRule)
 from portutils.viz import theme
 
 # The figure builders. Imported at module scope and not deferred: there is no cycle —
@@ -180,7 +180,7 @@ def load_full(reload=False):
 def run_config(floor=0.90, monetise_drawdown=None, window=None, rule_cls=BudgetMatchedPutRule,
                spot=None, iv=None, reentry_iv=LADDER_REENTRY_IV,
                max_flat_bars=LADDER_MAX_FLAT_BARS, quiet=False, underlying=UNDERLYING,
-               **rule_kwargs):
+               fund_premium=False, **rule_kwargs):
     """One parameter combination over one window. THE single code path for every step of 13-02.
 
     Parameters
@@ -204,6 +204,9 @@ def run_config(floor=0.90, monetise_drawdown=None, window=None, rule_cls=BudgetM
         so every existing caller is unchanged. A caller pricing another underlying (QQQ for the
         2026 illustrative window) passes its OWN ``spot`` and ``iv`` with it — ``load_full()`` is
         SPY only, and pricing a QQQ rule off SPY's closes would be wrong without failing.
+    fund_premium : bool
+        False (V1, every published page) pays premium from cash that may go negative at no charge.
+        True (put hedge V2, 2026-12-23) sells the underlying whenever cash cannot cover it.
 
     Returns
     -------
@@ -267,7 +270,10 @@ def run_config(floor=0.90, monetise_drawdown=None, window=None, rule_cls=BudgetM
     # ladder probe.
     # ------------------------------------------------------------------------
     sim = PortfolioSimulator(spot.to_frame(underlying),
-                             [BuyAndHoldRule({underlying: 1.0}), rule],
+                             # The wrapper replaces the rule in the list; `rule` itself is still what
+                             # the events, history and sizing below are read from.
+                             [BuyAndHoldRule({underlying: 1.0}),
+                              SellToFundRule(rule) if fund_premium else rule],
                              book=Book(base_equity=float(spot.iloc[0])),
                              starting_capital=float(spot.iloc[0]),
                              ledger=NarrowLedger())

@@ -59,7 +59,7 @@ import numpy as np
 from portutils.portfolio.rules import RebalanceRule
 
 from ..instruments.options import OptionLeg
-from ..instruments.vol import synthetic_iv_surface
+from ..instruments.vol import damp_spike, synthetic_iv_surface
 from ..schedule import RollCalendar
 
 
@@ -71,12 +71,18 @@ class OptionOverlayRule(RebalanceRule):
                  vol_mode="v1", iv_series=None, vol_kwargs=None,
                  monetise_drawdown=None, monetise_multiple=None,
                  reentry_iv=None, reentry_iv_pctile=None, pctile_window=252,
-                 max_flat_bars=None, gate_rolls=False):
+                 max_flat_bars=None, gate_rolls=False, spike_speed=None, half_spread=0.0):
         # The ticker the legs are written on AND the Book position they hedge. 12-01 leaves
         # "hedge one symbol, hold another" (crash.py's basis-risk setup) open; here they are one.
         self.underlying = underlying
         # Bar-counted cadence. The roll fires reset_bars after the period started, never on a date.
         self.calendar = RollCalendar(reset_bars)
+        # v2 only: damp a vol spike for the option's own tenor (instruments/vol.damp_spike). None =
+        # off, the published behaviour. The re-entry gate still reads the raw 30-day vol.
+        self.spike_speed = None if spike_speed is None else float(spike_speed)
+        # Bid/ask cost as a share of the option's mid price, paid on every purchase and every early
+        # sale. 0.0 = fills at the model mark, the published behaviour.
+        self.half_spread = float(half_spread)
         # Carried onto every OptionLeg so each leg prices itself with the same carry.
         self.rate = float(rate)
         self.div_yield = float(div_yield)
@@ -242,8 +248,10 @@ class OptionOverlayRule(RebalanceRule):
         # v2: both terms from THIS bar — the measured level as `base`, the current spot as the
         # moneyness reference. Same call shape as iv_paths_market() in option_probe_figures.py,
         # which is where this combination was first measured.
-        return float(synthetic_iv_surface(leg.strike, tau, spot,
-                                          base=self._iv_now(), **self.vol_kwargs))
+        base = self._iv_now()
+        if self.spike_speed is not None:
+            base = damp_spike(base, tau, speed=self.spike_speed)
+        return float(synthetic_iv_surface(leg.strike, tau, spot, base=base, **self.vol_kwargs))
 
     def _price(self, entry, spot):
         # Mark one open leg at this bar's spot. On (or after) its expiry bar the leg is worth its
@@ -613,6 +621,15 @@ class OptionOverlayRule(RebalanceRule):
                 "flat_bars": (self._bar - self._flat_since_bar
                               if self._flat_since_bar is not None else 0),
             }
+        # BID/ASK, applied last so the history above stays at the mid. The simulator fills at these
+        # marks: a buyer pays above the mid, a seller receives below it. A leg settling at expiry
+        # is exercised rather than sold, so it pays nothing.
+        if self.half_spread:
+            opened = {leg.symbol for leg, _ in self._opening}
+            traded = [(e["leg"], e["qty"]) for e in self._legs if e["leg"].symbol in opened]
+            traded += [(leg, -qty) for leg, _, qty in self._closing if not leg.is_expired(self._bar)]
+            for leg, qty in traded:
+                marks[leg.symbol] *= 1.0 + self.half_spread * np.sign(qty)
         return marks
 
     # ---- read-out helpers for figures ------------------------------------------
@@ -969,3 +986,63 @@ class PortfolioBudgetPutRule(_ProfitableMonetiseMixin, ProtectivePutRule):
         if action == "open" and symbol in self._sizing:
             extra = {**self._sizing[symbol], **extra}
         super()._log(ts, action, symbol, qty, price, reason, **extra)
+
+
+# ============================================================================
+# PREMIUM FUNDING (put hedge V2, step 1, 2026-12-23)
+#
+# WHY THIS EXISTS. The simulator starts with exactly one unit of SPY and therefore no cash, and
+# the Book lets cash go negative at no charge. Every premium in V1 was paid from that free
+# overdraft, so the hedged book kept a full unit of SPY AND owned the puts. A real holder has to
+# find the money, and here finds it by selling SPY.
+# ============================================================================
+
+def book_cash(book):
+    """Uninvested money in a Book: what it started with, plus realised P&L, less the cost of what
+    it still holds. Needs no marks. Negative means the book is borrowing."""
+    invested = 0.0
+    for sym in book.symbols:
+        pos = book.position(sym)
+        # A flat leg costs nothing now, and its stale average price must not be read.
+        if pos.qty:
+            invested += pos.qty * pos.avg_entry
+    return book.base_equity + book.realised - invested
+
+
+class SellToFundRule(RebalanceRule):
+    """Wrap an option rule so that premium is paid from cash first, then by selling the underlying.
+
+    Put this in the simulator's rule list IN PLACE OF the option rule, not beside it: it passes the
+    option rule's trades and marks through, and adds the SPY sale the premium needs on the same bar.
+    Money from selling puts stays in cash and earns nothing, as in V1, so only the funding changes.
+    The number of puts is still sized on the units held BEFORE the funding sale.
+    """
+
+    def __init__(self, overlay):
+        # The option rule being funded. It keeps its own state, events and history.
+        self.overlay = overlay
+
+    def reset(self):
+        self.overlay.reset()
+
+    def propose(self, ts, prices, book):
+        deltas = dict(self.overlay.propose(ts, prices, book))
+        # Bars with no option trade need no money.
+        if not deltas:
+            return deltas
+        # The option rule only names its new legs inside propose, so their prices are read after it.
+        # The simulator asks for the same marks again; the call is repeatable within a bar.
+        marks = self.overlay.synthetic_marks(ts, prices, book)
+        # Money left after this bar's option trades. A roll nets the old put against the new one.
+        cash = book_cash(book) - sum(qty * marks[sym] for sym, qty in deltas.items())
+        if cash < -1e-9:
+            underlying = self.overlay.underlying
+            units = -cash / prices[underlying]
+            # Selling more than is held would be a short position, which is borrowing again.
+            if units > book.position(underlying).qty:
+                raise ValueError(f"{ts}: premium exceeds the {underlying} held")
+            deltas[underlying] = deltas.get(underlying, 0.0) - units
+        return deltas
+
+    def synthetic_marks(self, ts, prices, book):
+        return self.overlay.synthetic_marks(ts, prices, book)
