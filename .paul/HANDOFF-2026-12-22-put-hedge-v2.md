@@ -44,21 +44,67 @@ Script: `research/put_option_hedging/reentry_and_reinvestment_scan.py` (45 secon
 - Reinvesting recovers cost in a typical year and gives back much of the protection in a long crisis.
 - The same cash cannot serve liquidity and reinvestment. A split is needed.
 
-## Known problem to fix first
+## Step 1 done, 2026-12-23: premium funding
+
+`run_config(fund_premium=True)` now sells SPY whenever cash cannot cover a premium (`SellToFundRule` in `src/portutils/strategies/rules/options.py`, tests in `tests/test_premium_funding.py`). The default is still off, so published V1 pages do not change. Script: `research/put_option_hedging/premium_funding_restatement.py`. In-sample, modelled prices, no trading costs.
+
+| Chosen Hedge, 237 One-Year Windows | V1 as Published | Premium Funded by Selling SPY |
+|---|---|---|
+| Median score | 1.24 | 1.30 |
+| Smaller drawdown than SPY | 86% | 89% |
+| Median cost, points of return | 2.0 | 2.1 |
+| Mean cost | 0.0 | 0.4 |
+| Cost exceeded in the worst tenth | 7.0 | 7.7 |
+| Median cost, 70 windows with no sale | 5.4 | 5.9 |
+| Bad drawdown (90th percentile) | 23.5% | 22.2% |
+| Largest free overdraft, share of starting value | 4.4% median, 19.7% worst | none |
+| Return, 2006 to 2026 | 593% | 545% |
+
+- The overdraft flattered V1's return, by 0.3 points in the median window and 0.4 on average. It did not flatter the drawdown: borrowing kept more SPY in the portfolio.
+- Do not read the higher score as a better hedge. The funded version holds about 4% less SPY by the end of a typical year, and the score rewards that on its own: the same smaller holding with no puts scores 1.04, which accounts for nearly all of the rise from 1.24 to 1.30.
+- 0.90x is still the best strike at the 8% trigger (1.300, with 0.925x at 1.295). Other triggers were not rerun.
+- The gate of a median cost at or below 2 points is now narrowly missed (2.1), and the 5-point gate for years with no sale is missed (5.9), before any trading costs.
+
+## Step 2 done, 2026-12-23: spike haircut and bid/ask costs
+
+Both are options on the put rule, off by default: `spike_speed` (uses `damp_spike` in `src/portutils/strategies/instruments/vol.py`) and `half_spread`. Tests: `tests/test_put_costs.py`. Script: `research/put_option_hedging/spike_and_spread_restatement.py`. All cases fund premium by selling SPY. In-sample.
+
+| 0.90x, 8% Trigger, 237 One-Year Windows | Step 1 | Half Haircut, 2% Spread | Full Haircut, 2% Spread | Full Haircut, 5% Spread |
+|---|---|---|---|---|
+| Median score | 1.30 | 1.27 | 1.26 | 1.24 |
+| Smaller drawdown than SPY | 89% | 89% | 90% | 89% |
+| Median cost, points of return | 2.1 | 2.5 | 2.5 | 2.8 |
+| Median cost, windows with no sale | 5.9 | 6.0 | 6.0 | 6.1 |
+| Median sale price as a multiple of cost | 3.2 | 2.9 | 2.8 | 2.7 |
+| 2007-09 return (SPY -48.5%) | -31.6% | -32.9% | -34.1% | not run |
+| 2006 to 2026 return (SPY 466%) | 545% | 510% | 486% | not run |
+
+- **Gates:** the drawdown gate passes (90% against 75%), in-sample only. Both cost gates fail (2.5 against 2, 6.0 against 5).
+- **Strike:** with the full haircut and 2% spread, 0.90x and 0.925x score the same (1.255 and 1.254). 0.925x is slightly cheaper (2.3 points, 5.6 with no sale) and has a smaller drawdown than SPY in 93% of windows. No strike from 0.70x to 1.00x passes either cost gate, so changing the strike does not fix the cost.
+- **Haircut:** a 30-day volatility is restated for the option's own remaining life. Fitted to the listed SPY 0.90x put on 28 days, it gives +185% for the November sell-off against +186% listed and about +281% before. On the ES March 2027 put it cuts the error after 27 October from about 2.6 to 0.9 volatility points, but it made calm days worse, so it applies only above 15% volatility.
+- **Limits:** the haircut rests on one short spike. In a long crisis such as 2008 it is probably too harsh, hence the half-strength case. The 2% spread is an assumption: last trades sat a median 1.5% from the midpoint, 5.5% in the worst tenth. No quoted bid/ask history was available, and spreads widen in a crash.
+- **Correction needed on the published Appendix A** (`option_ladder_prices_probe.md`, and the same reading in `ibkr_options_probe.md`): both blame the skew of out-of-the-money volatility. By 20 November the 695 put was at the money (SPY 689.81), so skew added almost nothing. The gap is tenor: 30-day volatility was applied to a four-month put. Not edited, because it is published prose.
+
+## Outside reference: Quant Guild lecture 138
+
+"How to Protect your Stock Portfolio Against a Market Crash", `crash.ipynb`. It sells a 1.5x at-the-money SPY put at the exact 2025 low (8 April) and puts all proceeds into CAT and NVDA the same day. The date is found with hindsight, so it is not a usable rule. Selling and reinvesting one day later ends at 163 instead of 191 (start 100, no hedge 148). It pays the premium by holding fewer shares, as step 1 now does. Its second example, a 95/85 put spread against a 90 put, is relevant to step 4.
+The usable rules are in lectures 121 and 126: at each 63-day reset, reinvest all available hedge cash if the period's return is -5% or worse. Both use simulated prices and a free collar (long 0.90x put, short 1.28x call, no premium), so take the rule, not the results. `RollingCollarRule` already carries that rule.
+
+## Known problem to fix first (fixed 2026-12-23, see above)
 
 The simulator holds one unit of SPY from day one and pays premium from a cash balance that starts at zero. Cash can go negative at no interest, which is free borrowing. This flatters V1 by an unmeasured amount and makes the scan's full-history reinvestment figures unusable. V2 should fund premium by selling SPY, or charge interest, and then restate V1.
 
 ## Proposed order of work
 
-1. Fix premium funding and restate V1 on the 237 windows.
-2. Haircut spike gains. The listed put gained 186% where the model gained 283%. Add bid/ask costs.
+1. Done 2026-12-23. Fix premium funding and restate V1 on the 237 windows.
+2. Done 2026-12-23. Haircut spike gains. The listed put gained 186% where the model gained 283%. Add bid/ask costs.
 3. Staggered expiries: three smaller puts a month apart, to reduce dependence on the purchase date.
 4. Keep part of the hedge on after a sale (for example sell half, or roll down at once), rather than searching for an IV threshold.
 5. Split proceeds: a cash reserve first, the rest into SPY by a rule fixed in advance.
 6. Test a half-size premium budget.
 7. Freeze ONE rule, then run it through CPCV (13-03) and simulated crises.
 
-## Suggested gates before real money (not yet agreed with the user)
+## Gates before real money (cost gates agreed with the user 2026-12-23)
 
 - Survives steps 1 and 2 with a smaller drawdown than SPY in at least 75% of held-out windows.
 - Median cost at or below 2 points, and at or below 5 points in a year with no sale.
@@ -78,4 +124,4 @@ One SPY contract covers 100 shares, and the V1 budget holds about 2.5 puts per s
 
 ## To resume
 
-> Read `.paul/HANDOFF-2026-12-22-put-hedge-v2.md` and start at step 1: fix how premium is funded, then restate V1.
+> Read `.paul/HANDOFF-2026-12-22-put-hedge-v2.md` then `.paul/HANDOFF-2026-12-23-quant-guild-put-rules.md`. Confirm the proposed settings with me, then settle size (step 6) before steps 4 and 5, with `fund_premium=True`, `spike_speed=SPIKE_SPEED` and `half_spread=0.02`.

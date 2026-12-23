@@ -105,3 +105,34 @@ def synthetic_iv_surface(
     # Clip last, so no combination of extreme strike and extreme tenor can hand the pricer a
     # negative or a 400% vol. The bounds are the source's own.
     return np.clip(base + term + skew + smile, iv_floor, iv_cap)
+
+
+# ============================================================================
+# SPIKE DAMPING (put hedge V2, step 2, 2026-12-23)
+#
+# The v2 level is a 30-DAY implied vol, but the hedge holds puts of up to three months. In a spike
+# the market expects vol to come back down, so longer options are marked up by less. Feeding the
+# 30-day level to a longer put overstates it: in November 2026 the modelled 0.90x SPY put gained
+# 283% against 186% listed, by which point it was AT the money, so the gap was tenor and not skew.
+#
+# Calibrated on that listed SPY put (28 days, 27 Oct to 4 Dec 2026): speed 13.36, level 0.150,
+# which gives +185%. One put and one short-lived spike. Vol that stays high for months, as in
+# 2008, should lift longer options more than this allows, so the full damping is likely too harsh
+# there. Applied only ABOVE the level: on the ES March 2027 put it made calm days worse.
+# ============================================================================
+SPIKE_SPEED, SPIKE_LEVEL = 13.36, 0.15
+
+
+def damp_spike(atm, tau, speed=SPIKE_SPEED, level=SPIKE_LEVEL):
+    """The 30-day ``atm`` vol restated for an option with ``tau`` years left.
+
+    Vol is assumed to decay towards ``level`` at ``speed`` a year; the option is priced on its
+    average over its life. Options of a month or less, and vol at or below ``level``, are unchanged.
+    """
+    if atm <= level:
+        return atm
+    average = lambda t: -np.expm1(-speed * t) / (speed * t)  # noqa: E731
+    month = 1.0 / 12.0
+    # Relative to a month, because that is the tenor `atm` was quoted at.
+    share = average(tau) / average(month) if tau > month else 1.0
+    return level + share * (atm - level)
