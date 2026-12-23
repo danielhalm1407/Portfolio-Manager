@@ -48,7 +48,7 @@ import numpy as np
 import pandas as pd
 import yaml
 
-from portutils.ingestion.price_store import drop_spikes, merge_closes, wide, yahoo_split_adjusted
+from portutils.ingestion.price_store import IBKR_ALWAYS, IBKR_WRONG_LISTING, drop_spikes, merge_closes, wide, yahoo_split_adjusted
 from portutils.utils.config import PROJECT_ROOT
 
 ROOT = Path(PROJECT_ROOT)
@@ -327,7 +327,8 @@ def build_panels():
             yh, split_log = yahoo_split_adjusted(pd.read_csv(y_path, index_col="Date", parse_dates=True))
             # Then the one-day bad prints old Yahoo history carries (see drop_spikes).
             yh, spikes = drop_spikes(yh)
-        frame, check = merge_closes(ib, yh)
+        # A ticker whose IBKR contract is another security counts as no IBKR data (2026-12-19).
+        frame, check = merge_closes(ib, yh, ibkr_listing_ok=t not in IBKR_WRONG_LISTING)
         # A last pass over the merged series: a lone close both neighbours disagree with is a
         # bad print whichever source gave it (AAPL's IBKR-only bar on the 2005-02-21 holiday).
         cleaned, merged_spikes = drop_spikes(frame["combined_close"])
@@ -355,8 +356,12 @@ def build_panels():
         panel.to_parquet(STORE / f"{column}.parquet")
     summary = {"pull": folder.relative_to(ROOT).as_posix(),
                "built": datetime.now().isoformat(timespec="seconds"),
-               "rule": "combined_close = ibkr_close where IBKR has a close and agrees with Yahoo "
-                       "(median gap < 1%), else yahoo_close; both split-adjusted, Yahoo's quote units",
+               # The rule text follows merge_closes: IBKR always since 2026-12-19 (user).
+               "rule": ("combined_close = ibkr_close wherever IBKR has a close (disagreements with "
+                        "Yahoo are flagged, not overruled), else yahoo_close; Yahoo's quote units"
+                        if IBKR_ALWAYS else
+                        "combined_close = ibkr_close where IBKR has a close and agrees with Yahoo "
+                        "(median gap < 1%), else yahoo_close; both split-adjusted, Yahoo's quote units"),
                "instruments": index}
     (STORE / "manifest.json").write_text(json.dumps(summary, indent=2, default=str) + "\n", encoding="utf-8")
     combined = pd.read_parquet(STORE / "combined_close.parquet")

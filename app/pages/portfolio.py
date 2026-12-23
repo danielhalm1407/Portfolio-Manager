@@ -566,7 +566,19 @@ def layout(popout: bool = False, state=None, **_query):
             # The refresh menu: choose the window to pull, then pull. Default is the start of
             # LAST year to today, enough for a 1Y view and a YTD view of last year.
             html.Div([
-                html.Div("Pull prices from TWS", className="card-title"),
+                html.Div("Pull prices", className="card-title"),
+                # SOURCES (user, 2026-12-19): both ticked by default. With both, IBKR is the
+                # first choice and Yahoo only fills what IBKR lacks. The dot beside IBKR is the
+                # TWS check, run each time the menu opens.
+                html.Div([
+                    dcc.Checklist(id="refresh-src", value=["ibkr", "yahoo"], className="refresh-src",
+                                  # The TWS flag sits inside IBKR's own label, right next to it.
+                                  options=[{"label": html.Span(["IBKR ", html.Span(id="refresh-tws",
+                                                                               className="refresh-tws")]),
+                                            "value": "ibkr"},
+                                           {"label": "Yahoo (fallback if no IBKR data)", "value": "yahoo"}],
+                                  labelStyle={"display": "block"}),
+                ], className="refresh-src-wrap"),
                 html.Div([
                     dcc.DatePickerSingle(id="refresh-start", date=_refresh_default()[0],
                                          initial_visible_month=_refresh_default()[0],
@@ -2252,15 +2264,26 @@ def _toggle_refresh(_o, _c, _g, style):
     return {"display": "none"}
 
 
+@dash.callback(Output("refresh-tws", "children"), Output("refresh-tws", "className"),
+               Input("refresh", "n_clicks"), prevent_initial_call=True)
+def _tws_flag(_n):
+    # Is TWS open? Checked each time the Refresh menu opens (a one-second socket check), so
+    # the flag beside IBKR says before the pull whether IBKR can answer (user, 2026-12-19).
+    if data.tws_reachable():
+        return "● TWS connected", "refresh-tws ok"
+    return "○ no TWS connection: Yahoo only", "refresh-tws off"
+
+
 @dash.callback(Output("data-version", "data"), Output("source-badge", "children"),
                Input("refresh-go", "n_clicks"), State("refresh-start", "date"),
-               State("refresh-end", "date"), State("data-version", "data"),
-               prevent_initial_call=True)
-def _refresh(_n, start, end, version):
+               State("refresh-end", "date"), State("refresh-src", "value"),
+               State("data-version", "data"), prevent_initial_call=True)
+def _refresh(_n, start, end, sources, version):
     _, tm = _theme_state()
     symbols = set(tm["ticker"]) | set(data.demo_weights()) | {"SPY"}
     d0, d1 = _refresh_default()
-    ok, msg = data.refresh_prices(symbols, start or d0, end or d1)
+    # The ticked sources: IBKR first, Yahoo filling only what IBKR lacks (console_data).
+    ok, msg = data.refresh_prices(symbols, start or d0, end or d1, sources=sources or [])
     if not ok:
         # Keep the old data and say why, rather than blanking the page.
         return no_update, _badge_text(msg)

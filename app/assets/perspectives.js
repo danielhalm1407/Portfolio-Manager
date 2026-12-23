@@ -301,3 +301,74 @@
         }
     }).observe(document.documentElement, { childList: true, subtree: true });
 })();
+
+// ---------------------------------------------------------------------------------------------
+// FIND IN THE CALL (17-12, user 2026-12-19). The call view's search bar filters its passages to
+// those whose words or speaker (data-speaker) contain the query, as you type; the server is not
+// involved. The query survives the call view's redraws (each add / remove of a source redraws
+// it), so it is kept here and re-applied. While picking sources, the "Select all shown" tick has
+// three states over the SHOWN passages (all chosen / some / none) and a click adds or removes
+// every shown passage in one go, through the persp-src-bulk store.
+// ---------------------------------------------------------------------------------------------
+(function () {
+    var query = "";
+
+    function shown() {
+        return Array.prototype.slice.call(document.querySelectorAll(".src-drawer .src-body .src-p"))
+            .filter(function (p) { return p.style.display !== "none"; });
+    }
+
+    function apply() {
+        var box = document.querySelector(".src-drawer .src-body");
+        if (!box) { return; }
+        var input = document.getElementById("src-search");
+        // A redraw empties the box; put the remembered query back.
+        if (input && input.value !== query && document.activeElement !== input) { input.value = query; }
+        var q = query.trim().toLowerCase();
+        var n = 0;
+        box.querySelectorAll(".src-p").forEach(function (p) {
+            var hit = !q || p.textContent.toLowerCase().indexOf(q) >= 0
+                || (p.getAttribute("data-speaker") || "").toLowerCase().indexOf(q) >= 0;
+            p.style.display = hit ? "" : "none";
+            if (hit) { n++; }
+        });
+        // While filtering, each passage names its own speaker (the turn headers and gaps hide).
+        box.classList.toggle("src-filtering", !!q);
+        var count = document.getElementById("src-find-count");
+        if (count) { count.textContent = q ? n + " passage" + (n === 1 ? "" : "s") : ""; }
+        syncSelectAll();
+    }
+
+    function syncSelectAll() {
+        var tick = document.getElementById("src-selall");
+        if (!tick) { return; }
+        var ps = shown();
+        var on = ps.filter(function (p) { return p.classList.contains("src-chosen"); }).length;
+        // The pickers' drawn tick: pick-on (all shown chosen), pick-some (a dash), pick-off.
+        var state = !ps.length || !on ? "off" : on === ps.length ? "on" : "some";
+        var cls = "pick-tick pick-" + state;
+        if (tick.className !== cls) { tick.className = cls; }
+    }
+
+    document.addEventListener("input", function (ev) {
+        if (ev.target && ev.target.id === "src-search") { query = ev.target.value || ""; apply(); }
+    });
+
+    document.addEventListener("click", function (ev) {
+        if (!ev.target || ev.target.id !== "src-selall") { return; }
+        var ps = shown();
+        var all = ps.length && ps.every(function (p) { return p.classList.contains("src-chosen"); });
+        var pids = ps.map(function (p) { return p.getAttribute("data-pid"); });
+        if (window.dash_clientside && window.dash_clientside.set_props) {
+            window.dash_clientside.set_props("persp-src-bulk", { data: { pids: pids, on: !all, t: Date.now() } });
+        }
+    });
+
+    // Re-apply after every redraw of the call view, batched to one pass per frame.
+    var pending = false;
+    new MutationObserver(function () {
+        if (pending) { return; }
+        pending = true;
+        window.requestAnimationFrame(function () { pending = false; apply(); });
+    }).observe(document.documentElement, { childList: true, subtree: true });
+})();

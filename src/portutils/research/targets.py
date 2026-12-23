@@ -102,6 +102,8 @@ def convert(outcome: dict, ref: dict, then: tuple[str, float], now: tuple[str, f
     #   level_then / date_then  last close on or before the call date
     #   level_now / date_now    the latest close
     #   years                   horizon from the unit, or None
+    #   target                  {low, mid, high} the speaker's own levels (a yield in %, an
+    #                           index level), so the page can show target beside today's level
     #   at_call / now           {low, mid, high} total % from each level to the target
     #   at_call_pa / now_pa     the same per year (None without a horizon)
     # Only the bounds the speaker gave are converted.
@@ -109,7 +111,10 @@ def convert(outcome: dict, ref: dict, then: tuple[str, float], now: tuple[str, f
     years = parse_years(outcome.get("unit", ""), doc_date)
     out = {"name": ref.get("name", ref.get("ticker")), "ticker": ref["ticker"],
            "date_then": then[0], "level_then": then[1], "date_now": now[0], "level_now": now[1],
-           "years": years, "at_call": {}, "now": {}, "at_call_pa": {}, "now_pa": {}}
+           "years": years, "at_call": {}, "now": {}, "at_call_pa": {}, "now_pa": {},
+           # The stated levels themselves (user, 2026-12-19: a rate view should show its target
+           # rate next to the current rate, not only the bond return it converts to).
+           "target": {k: outcome[k] for k in ("low", "mid", "high") if outcome.get(k) is not None}}
     if ref.get("kind") == "yield":
         # A yield view: bond return from carry plus duration x yield move (module doc, YIELDS).
         # No horizon in the unit means one year, flagged so the text can say so.
@@ -182,13 +187,20 @@ def implied_text(implied: dict) -> str:
     if k is None:
         return ""
     if implied.get("kind") == "yield":
-        # A yield view reads as a bond return: "US 10y yield 4.20% at call, 4.15% now: bond
-        # return +9.4% (+9.8%) over 1y (assumed)".
+        # A yield view reads as a bond return: "US 10y yield 4.20% at call, 4.15% now, target
+        # 3.50%: bond return +9.4% (+9.8%) over 1y (assumed)". The target rate sits beside the
+        # current one (user, 2026-12-19); rows converted before 2026-12-19 carry no target and
+        # read as before.
         span = f"{round(implied['years'], 1):g}y" + (" (assumed)" if implied.get("assumed_1y") else "")
-        return (f"{implied['name']} {implied['level_then']:.2f}% at call, {implied['level_now']:.2f}% now: "
-                f"bond return {pct(implied['now'][k])} ({pct(implied['at_call'][k])}) over {span}")
-    text = (f"{implied['name']} {n(implied['level_then'])} at call, {n(implied['level_now'])} now: "
-            f"{pct(implied['now'][k])} ({pct(implied['at_call'][k])}) to target")
+        tgt = (implied.get("target") or {}).get(k)
+        return (f"{implied['name']} {implied['level_then']:.2f}% at call, {implied['level_now']:.2f}% now"
+                + (f", target {tgt:.2f}%" if tgt is not None else "")
+                + f": bond return {pct(implied['now'][k])} ({pct(implied['at_call'][k])}) over {span}")
+    # The target level sits beside today's, as for yields (user, 2026-12-19).
+    tgt = (implied.get("target") or {}).get(k)
+    text = (f"{implied['name']} {n(implied['level_then'])} at call, {n(implied['level_now'])} now"
+            + (f", target {n(tgt)}" if tgt is not None else "")
+            + f": {pct(implied['now'][k])} ({pct(implied['at_call'][k])}) to target")
     if implied["now_pa"].get(k) is not None:
         text += (f" · {pct(implied['now_pa'][k])} ({pct(implied['at_call_pa'][k])}) a year over "
                  f"{round(implied['years'], 1):g}y")
