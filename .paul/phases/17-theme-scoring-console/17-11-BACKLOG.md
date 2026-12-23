@@ -19,3 +19,5 @@ Queued by the user at the end of the 17-10 session, to be planned as 17-11 and a
 5. **Clickable names in chart hovers.** The score-distribution and frequency charts' hovers list who is in each bar. Clicking a name should open that answer, exactly as clicking their cell does (e.g. Bill Dudley on Rates & the Fed).
    - First try to mimic it inside Dash/Plotly: a pinned list under the chart on click (as the offline playground already does), each name a link to `select()`'s answer view.
    - Only if that cannot be made to feel like a clickable hover: consider a custom front end for this chart, but keep the current Dash hover template code aside (do not delete it) in case it is wanted again.
+
+Later requests (2026-12-19, lower priority) are queued in [17-12-BACKLOG.md](17-12-BACKLOG.md).

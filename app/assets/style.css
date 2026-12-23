@@ -630,3 +630,10 @@ body:has(.console.popout) nav { display: none; }
 .chart-panel { position: relative; }   /* anchors the slider span popover */
 /* Smaller handles, so two close together are easier to tell apart and grab (2026-12-19). */
 .chart-slider .rc-slider-handle { width: 11px; height: 11px; margin-top: -4px; }
+
+/* Refresh menu sources (2026-12-19): IBKR / Yahoo tick boxes and the TWS connection flag. */
+.refresh-src-wrap{display:flex;align-items:flex-start;gap:10px;margin:4px 0 8px;font-size:12.5px}
+.refresh-src input{margin-right:5px}
+.refresh-tws{font-size:11.5px;margin-left:4px}
+.refresh-tws.ok{color:#9ed4a4}
+.refresh-tws.off{color:#e8837a}

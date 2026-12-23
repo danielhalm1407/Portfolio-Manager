@@ -12,9 +12,17 @@ UNITS AND THE AGREEMENT CHECK
 IBKR quotes some London listings in pence and some in pounds. Each IBKR series is scaled by the
 factor (1, 100 or 1/100) that puts it on the Yahoo series' quote units, then the two are compared:
 IBKR is used for the combined close only if the median gap is under 1%. A failed check keeps the
-IBKR part (for inspection) but the combined close uses Yahoo, and the returned entry says why.
+IBKR part (for inspection) but the combined close uses Yahoo, and the returned entry says why. Since
+2026-12-19 that is reporting only: IBKR_ALWAYS keeps IBKR in the combined close (below).
 
 COMBINED CLOSE: IBKR where IBKR has a close, Yahoo for every other day (the user's rule).
+
+IBKR ALWAYS (user, 2026-12-19): "it should use IBKR whenever it has a close, even when Yahoo
+disagrees". The agreement and day checks above still RUN, but with IBKR_ALWAYS they only
+report: the entry's ibkr_rejected / days_disputed / ibkr_days_flagged say where IBKR and Yahoo
+part, and the combined close keeps IBKR there. Known costs, accepted: AAPL's IBKR bars before
+2005 miss the 2:1 split (2x Yahoo) and BARC's before 2004-04-16 are 100x, so long histories
+carry those faults. IBKR_ALWAYS = False restores the overruling rule of 2026-12-08.
 
 Pure: no IO. Callers read the raw pulls and write the results.
 """
@@ -32,6 +40,14 @@ UNIT_FACTORS = (1.0, 100.0, 0.01)
 # Close-timing differences between the two are normally well under 1%; 3% leaves room for a
 # volatile day without letting a missed split or a units change through.
 DAY_TOLERANCE = 0.03
+# IBKR wins every day it has a close; the checks only report (module doc, IBKR ALWAYS).
+IBKR_ALWAYS = True
+# Tickers whose IBKR series is a DIFFERENT security (user, 2026-12-19). Their IBKR closes sit
+# 7-600% away from Yahoo even in the last year (LQDA 605%, DOCT 194%, LPLA and ENVX 28%,
+# PAVE 7%), which no data fault explains: the contract lookup found another listing. For
+# these IBKR counts as "no IBKR data", so Yahoo fills every day; ibkr_close keeps the series
+# for inspection. Remove a ticker once its IBKR contract is fixed.
+IBKR_WRONG_LISTING = frozenset({"DOCT", "ENVX", "LPLA", "LQDA", "PAVE"})
 # The smallest split ratio tested against the price jump (3-for-2; 1/1.5 for a reverse split).
 SPLIT_MIN_RATIO = 1.5
 # Trading days either side of Yahoo's split stamp searched for the actual price jump.
@@ -45,7 +61,9 @@ SPIKE = 0.5
 
 def merge_closes(ib: pd.Series | None, yh: pd.Series | None,
                  agreement: float = AGREEMENT,
-                 day_tolerance: float | None = DAY_TOLERANCE) -> tuple[pd.DataFrame, dict]:
+                 day_tolerance: float | None = DAY_TOLERANCE,
+                 ibkr_always: bool | None = None,
+                 ibkr_listing_ok: bool = True) -> tuple[pd.DataFrame, dict]:
     # ============================================================================
     # ONE INSTRUMENT'S MERGE. Returns
     #   frame  Date-indexed: ibkr_close (on Yahoo's units), yahoo_close, combined_close, source
@@ -57,7 +75,12 @@ def merge_closes(ib: pd.Series | None, yh: pd.Series | None,
     # two disagree by more than this goes to Yahoo. Deep IBKR history carries its own faults
     # that a median over decades hides: AAPL's bars before 2005 miss the 2:1 split (2x Yahoo),
     # BARC's before 2004-04-16 are 100x. None turns the day check off.
+    # ibkr_always (2026-12-19, default IBKR_ALWAYS): the checks report but never overrule, so
+    # every day IBKR has a close keeps IBKR's close.
+    # ibkr_listing_ok=False (a ticker in IBKR_WRONG_LISTING): IBKR priced another security, so
+    # it is treated as no IBKR data at all and Yahoo fills every day.
     # ============================================================================
+    ibkr_always = IBKR_ALWAYS if ibkr_always is None else ibkr_always
     ib = None if ib is None or ib.dropna().empty else ib.dropna().astype(float)
     yh = None if yh is None or yh.dropna().empty else yh.dropna().astype(float)
     entry: dict = {}
@@ -122,6 +145,19 @@ def merge_closes(ib: pd.Series | None, yh: pd.Series | None,
         # A disputed day IBKR wins keeps IBKR; one it loses takes Yahoo, as before.
         entry["ibkr_days_overruled"] = int(overruled.sum())
         entry["days_disputed"] = int(disagree.sum())
+    if not ibkr_listing_ok and ib is not None:
+        # WRONG LISTING: blank IBKR for the combine; ibkr_close keeps it for inspection.
+        entry["ibkr_rejected"] = "wrong listing (IBKR_WRONG_LISTING): treated as no IBKR data"
+        ib_ok = frame["ibkr_close"] * np.nan
+        used_ib = False
+    elif ibkr_always and ib is not None:
+        # IBKR ALWAYS: what the checks would have overruled is recorded, then IBKR is kept.
+        if "ibkr_days_overruled" in entry:
+            entry["ibkr_days_flagged"] = entry.pop("ibkr_days_overruled")
+        if "ibkr_rejected" in entry:
+            entry["ibkr_rejected"] += " (kept: IBKR always)"
+        ib_ok = frame["ibkr_close"]
+        used_ib = True
     frame["combined_close"] = ib_ok.combine_first(frame["yahoo_close"])
     frame["source"] = np.where(ib_ok.notna(), "ibkr",
                                np.where(frame["yahoo_close"].notna(), "yahoo", ""))

@@ -100,13 +100,19 @@ def render_transcript(doc_id: str, target_pid: str | None = None, span: list | N
         if used and pid in used:
             children.append(html.Div([html.Span(t, className="src-used-tag") for t in used[pid]],
                                      className="src-used"))
+        on = edit_pids is not None and pid in edit_pids
         if edit_pids is not None:
-            on = pid in edit_pids
-            children.append(html.Button("✓ Source" if on else "+ Add as source",
+            # The label says what a click DOES (17-12, user 2026-12-19): "Remove from source" on a
+            # chosen passage, which stays lit blue so it reads as a current source.
+            children.append(html.Button("Remove from source" if on else "+ Add as source",
                                         id={"type": "padd", "pid": pid}, n_clicks=0,
                                         className="src-add" + (" src-add-on" if on else "")))
         is_focus = bool(focus) and speaker == focus
         cls = ("src-p" + (" src-target" if is_target else "") + (" src-cited" if used and pid in used else "")
-               + (" src-focus" if is_focus else "") + (" src-dim" if focus and not is_focus and not is_target else ""))
-        out.append(html.Div(children, className=cls, id={"type": "srcp", "pid": pid}))
+               + (" src-focus" if is_focus else "") + (" src-dim" if focus and not is_focus and not is_target else "")
+               + (" src-chosen" if on else ""))
+        # data-speaker / data-pid: read by the call view's search bar (assets/perspectives.js), which
+        # filters passages by their words or their speaker without a server round trip.
+        out.append(html.Div(children, className=cls, id={"type": "srcp", "pid": pid},
+                            **{"data-speaker": speaker or "", "data-pid": pid}))
     return out

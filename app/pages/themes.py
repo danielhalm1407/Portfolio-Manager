@@ -71,6 +71,14 @@ _HORIZON_LABEL = {"<=3m": "≤ 3 months", "3-12m": "3–12 months", "1-3y": "1�
 _MISSING = "(quote not available on this machine)"
 _CONF_DOTS = {"high": "●●●", "medium": "●●○", "low": "●○○"}
 
+
+def _dots(conf: str) -> html.Span:
+    # Three drawn circles, filled per _CONF_DOTS (17-12 backlog, user 2026-12-19): the ● and ○
+    # glyphs render at different sizes in most fonts, so a filled dot looked smaller than a
+    # hollow one. CSS circles of one size, filled or outlined, read as three equal dots.
+    return html.Span([html.Span(className="qp-dot" + (" qp-dot-on" if ch == "●" else ""))
+                      for ch in _CONF_DOTS.get(conf, "")], className=f"qp-dots qp-dots-{conf}")
+
 # Score buckets for the distribution chart: (label, low, high, colour score used for the bar).
 _BUCKETS = [("Strong bull", 60, 100, 80), ("Bull", 20, 59, 40), ("Neutral", -19, 19, 0),
             ("Bear", -59, -20, -40), ("Strong bear", -100, -60, -80)]
@@ -241,6 +249,8 @@ def layout():
         dcc.Store(id="persp-version", data=0),
         dcc.Store(id="persp-density", data="comfortable"),
         dcc.Store(id="persp-source-req", data=None),   # written by assets/perspectives.js
+        # The call view's "select all shown" tick (17-12): {pids, on, t}, written by perspectives.js.
+        dcc.Store(id="persp-src-bulk", data=None),
         dcc.Store(id="persp-hover-pick", data=None),   # a name clicked in a chart hover box (perspectives.js)
         # ---- Column and question pickers (plan 17-10, as in Junior.ai). HIDDEN items are stored,
         # not shown ones, so a call or question added later appears by default. Session storage:
@@ -250,6 +260,10 @@ def layout():
         dcc.Store(id="persp-pick-exp", data=[]),        # tree nodes expanded inside the cards
         # Summary saving (plan 17-11): {row, ask, msg, v}; written only by save_summary().
         dcc.Store(id="persp-sum-state", data=None),
+        # The justification editor's state (17-12): {key, edit, msg, v}; written by save_justification.
+        dcc.Store(id="persp-just-state", data=None),
+        # The response editor's state (user, 2026-12-19): {key, edit, msg, v}; written by save_response.
+        dcc.Store(id="persp-resp-state", data=None),
         # Toolbar: the grid's own first row, like an interview tracker's view bar.
         html.Div(className="persp-toolbar", children=[
             html.Div(className="tb-left", children=[
@@ -441,12 +455,14 @@ def select(_cells, _sums, _qb, _lists, _who, _btns, source_req, hover_pick, curr
     Input({"type": "pkeep", "pid": ALL}, "n_clicks"),
     Input({"type": "padd", "pid": ALL}, "n_clicks"),
     Input("persp-selected", "data"),
+    # The call view's select-all over the passages its search shows (17-12).
+    Input("persp-src-bulk", "data"),
     State("persp-edit", "data"),
     State("persp-version", "data"),
     State("persp-selected", "data"),
     prevent_initial_call=True,
 )
-def write_controller(_btns, _keep, _add, _sel_in, edit, version, selected):
+def write_controller(_btns, _keep, _add, _sel_in, bulk, edit, version, selected):
     # ============================================================================
     # EVERY WRITE: source selection (gear / tick / add / save / cancel), Approve,
     # Approve all, and the flag. Writes append a ledger row (status or sources
@@ -457,6 +473,17 @@ def write_controller(_btns, _keep, _add, _sel_in, edit, version, selected):
     off = {"on": False, "pids": []}
     if trig == "persp-selected":
         return (off, no_update) if edit.get("on") else (no_update, no_update)
+    if trig == "persp-src-bulk":
+        # Select all shown / none shown: add or remove every passage the search left visible.
+        if not (edit or {}).get("on") or not bulk:
+            return no_update, no_update
+        pids = list(edit.get("pids") or [])
+        for pid in bulk.get("pids") or []:
+            if bulk.get("on") and pid not in pids:
+                pids.append(pid)
+            elif not bulk.get("on") and pid in pids:
+                pids.remove(pid)
+        return {"on": True, "pids": pids}, no_update
     if not _real_click():
         return no_update, no_update
     cells = latest_scores(data.load_theme_scores())
@@ -503,13 +530,21 @@ def write_controller(_btns, _keep, _add, _sel_in, edit, version, selected):
     Input({"type": "psrc", "pid": ALL}, "n_clicks"),
     Input({"type": "pbtn", "name": ALL}, "n_clicks"),
     State("persp-selected", "data"),
+    State("persp-edit", "data"),
     prevent_initial_call=True,
 )
-def open_source(source_req, _clicks, _btns, selected):
+def open_source(source_req, _clicks, _btns, selected, edit=None):
     # Which passage the call view shows: hover box or source card "View source", or closed by ×.
+    # Edit sources (17-12, user 2026-12-19) also opens the call, at the answer's best passage,
+    # so passages can be added from the call straight away.
     trig = ctx.triggered_id
     cells = latest_scores(data.load_theme_scores())
     if isinstance(trig, dict) and trig.get("type") == "pbtn":
+        if trig["name"] == "gear" and _real_click() and not (edit or {}).get("on") and selected:
+            row = cells.get(selected.get("key"))
+            pid = (row.best_passage_id or (row.passage_ids[0] if row.passage_ids else "")) if row else ""
+            if pid:
+                return {"doc": row.doc_id, "pid": pid, "span": row.quote_spans.get(pid), "who": row.commentator}
         return None if trig["name"] in ("drawer-close", "close-panel") and _real_click() else no_update
     if trig == "persp-source-req":
         row = cells.get((source_req or {}).get("key"))
@@ -868,8 +903,7 @@ def _tabs(selected, answers, cells):
             className="qp-pop-item" + (" qp-pop-item-on" if on else ""),
             **{"data-search": f"{r.commentator} {r.house} {r.doc_date} {sub_name[r.sub_theme_id]}".lower()},
             children=[
-                html.Span("✓" if on else _CONF_DOTS.get(r.confidence, ""),
-                          className="qp-pop-mark" + ("" if on else f" qp-dots-{r.confidence}")),
+                html.Span("✓" if on else _dots(r.confidence), className="qp-pop-mark"),
                 html.Div([
                     html.Div(r.commentator, className="qp-pop-name"),
                     html.Div(f"{r.house} · {_short_date(r.doc_date)}"
@@ -1083,7 +1117,11 @@ def _return_chart(answers, a):
     # Who sits in each bar, for hover / tap.
     # Each bar also carries the cell keys, for the click-to-pin list (plan 17-11).
     who = [["<br>".join(f"{r.commentator} {lo:.1f}–{hi:.1f}% ({how})" for r, lo, m, hi, how in rows if x <= m < y),
-            "\u0002".join(f"{r.cell_key}\u0001{r.commentator} {lo:.1f}–{hi:.1f}% ({how})"
+            # key \u0001 label \u0001 how: the third field ("stated" / "target" / "imputed") tags
+            # each speaker in the pinned list and drives its filter (user, 2026-12-19).
+            # The label is the number alone since 17-12: the pinned table gives the name its own column.
+            "\u0002".join(f"{r.cell_key}\u0001" + (f"{lo:.1f}–{hi:.1f}%" if hi - lo > 0.05 else f"{m:.1f}%")
+                     + f"\u0001{how}"
                      for r, lo, m, hi, how in rows if x <= m < y)]
            for x, y in zip(edges, edges[1:])]
     fig = go.Figure(go.Bar(x=centres, y=counts, width=[width * 0.92] * nbins, customdata=who,
@@ -1107,7 +1145,7 @@ def _return_chart(answers, a):
     # A click on a bar lists the speakers it stands for, just under the chart (pin_names).
     ret_graph.id = {"type": "pchart", "name": "ret"}
     return [ret_graph, html.Div(id={"type": "ppin", "name": "ret"}, className="qp-pin"),
-            html.Div(f"Anchors from stated numbers: bear {a['bear']:g}% · base {a['base']:g}% · bull {a['bull']:g}%. "
+            html.Div(f"Anchors from stated numbers: bear {a['bear']:.1f}% · base {a['base']:.1f}% · bull {a['bull']:.1f}%. "
                      "Scores map −100 → bear (10th pct), 0 → base, +100 → bull (90th pct), quantile-wise.",
                      className="qp-muted qp-small"),
             _who_list(lines, "ret")]
@@ -1128,24 +1166,45 @@ def _summary_box(row_id: str, computed: str, sum_state):
     # summary, else the newest model synthesis, else the summary computed from the
     # scores. Saving goes through save_summary(); when the shown text is a saved
     # user version and was changed, it asks "Save as new" or "Save and replace".
+    # 17-12 (user, 2026-12-19): the text reads as plain text until the PENCIL opens
+    # it for editing; the save icon is larger and lit; and APPROVE marks the shown
+    # text reviewed (before or after an edit). An approval belongs to that exact
+    # text, so editing it afterwards needs a fresh approval.
     # ============================================================================
     text, name, kind = _current_summary(row_id, computed)
     st = sum_state or {}
     asking = st.get("ask") and st.get("row") == row_id
+    # Editing while the pencil is on, and while a Save as new / replace question is open.
+    editing = st.get("row") == row_id and (st.get("edit") or asking)
+    approved = data.text_approved("summary", row_id, text)
     label = {"user": name, "model": name, "computed": "Computed from the scores"}[kind]
     versions = data.summary_versions(row_id)
     return html.Div(className="qp-box qp-summary-box", children=[
         html.Div(className="qp-box-head", children=[
             html.Span(["Summary", html.Span(f" · {label}", className="qp-muted qp-small")], className="qp-box-title"),
-            html.Button("", id={"type": "psumv", "op": "save"}, n_clicks=0, className="qp-save-icon",
-                        title="Save this summary"),
+            html.Div(className="qp-box-actions", children=[
+                # Pencil to the LEFT of save: open the text for editing (again: close it).
+                html.Button("✎", id={"type": "psumv", "op": "edit", "row": row_id}, n_clicks=0,
+                            className="qp-icon-btn" + (" qp-icon-on" if editing else ""),
+                            title="Stop editing" if editing else "Edit this summary"),
+                html.Button("", id={"type": "psumv", "op": "save", "row": row_id}, n_clicks=0,
+                            className="qp-save-icon", title="Save this summary", disabled=not editing),
+                html.Button("✓ Approved" if approved else "Approve",
+                            id={"type": "psumv", "op": "approve", "row": row_id}, n_clicks=0,
+                            className="qp-btn" + (" qp-approved" if approved else " qp-btn-primary"),
+                            title="Mark this summary reviewed (click again to withdraw)"),
+            ]),
         ]),
-        # Editable in place: add your own comment or nuance, then press the save icon.
-        dcc.Textarea(id={"type": "psumtext", "row": row_id}, value=text, className="qp-summary-edit"),
+        # Plain text until the pencil is pressed; then editable in place, saved with the save icon.
+        (dcc.Textarea(id={"type": "psumtext", "row": row_id}, value=st.get("pending") or text,
+                      className="qp-summary-edit")
+         if editing else html.P(text, className="qp-summary-text qp-summary-read")),
+        # The text the box shows, kept for Approve (the computed summary is stored nowhere else).
+        html.Div(text, id={"type": "psumshown", "row": row_id}, style={"display": "none"}),
         html.Div(className="qp-sum-ask", style={} if asking else {"display": "none"}, children=[
             html.Span(f"You changed {name}."),
-            html.Button("Save as new", id={"type": "psumv", "op": "new"}, n_clicks=0, className="qp-btn"),
-            html.Button("Save and replace", id={"type": "psumv", "op": "replace"}, n_clicks=0,
+            html.Button("Save as new", id={"type": "psumv", "op": "new", "row": row_id}, n_clicks=0, className="qp-btn"),
+            html.Button("Save and replace", id={"type": "psumv", "op": "replace", "row": row_id}, n_clicks=0,
                         className="qp-btn qp-btn-primary"),
         ]),
         html.Div(st.get("msg", "") if st.get("row") == row_id and not asking else "", className="qp-muted qp-small"),
@@ -1163,40 +1222,52 @@ def _summary_box(row_id: str, computed: str, sum_state):
 
 @dash.callback(
     Output("persp-sum-state", "data"),
-    Input({"type": "psumv", "op": ALL}, "n_clicks"),
+    Input({"type": "psumv", "op": ALL, "row": ALL}, "n_clicks"),
     State({"type": "psumtext", "row": ALL}, "value"),
     State({"type": "psumtext", "row": ALL}, "id"),
+    State({"type": "psumshown", "row": ALL}, "children"),
     State("persp-sum-state", "data"),
     prevent_initial_call=True,
 )
-def save_summary(_clicks, texts, ids, st):
+def save_summary(_clicks, texts, ids, shown_texts, st):
     # ============================================================================
-    # THE ONE WRITER OF persp-sum-state ({row, ask, msg, v}): the save icon and the
-    # two answers to its question. Writes append to summary_versions.jsonl; a bump
-    # of `v` redraws the panel (render_panel lists this store as an input).
+    # THE ONE WRITER OF persp-sum-state ({row, ask, msg, v, edit}): the pencil, the
+    # save icon, the two answers to its question, and Approve. Writes append to
+    # summary_versions.jsonl / approvals.jsonl; a bump of `v` redraws the panel
+    # (render_panel lists this store as an input).
     # ============================================================================
-    if not _real_click() or not ids:
+    if not _real_click():
         return no_update
-    op = ctx.triggered_id["op"]
-    row_id, text = ids[0]["row"], (texts[0] or "").strip()
+    op, row_id = ctx.triggered_id["op"], ctx.triggered_id["row"]
+    # The text box exists only while editing; otherwise the shown text is the current one.
+    text = (texts[0] or "").strip() if ids else None
     st = dict(st or {})
     v = (st.get("v") or 0) + 1
-    _, _, _, subs_of = _taxonomy()
     cur_text, cur_name, kind = _current_summary(row_id, "")
+    if op == "edit":
+        # Toggle the editor; closing it drops an unsaved change and an open question.
+        return {"row": row_id, "edit": not (st.get("row") == row_id and st.get("edit")), "ask": False, "msg": "", "v": v}
+    if op == "approve":
+        # The computed summary has no stored text, so approve what the box shows.
+        shown = (shown_texts or [""])[0] or cur_text
+        on = not data.text_approved("summary", row_id, shown)
+        data.set_text_approved("summary", row_id, shown, on)
+        return {**st, "row": row_id, "msg": "Summary approved." if on else "Approval withdrawn.", "v": v}
     if op == "save":
-        if text == (cur_text or "").strip():
-            return {"row": row_id, "ask": False, "msg": "No changes to save.", "v": v}
+        if text is None or text == (cur_text or "").strip():
+            return {"row": row_id, "edit": text is not None, "ask": False, "msg": "No changes to save.", "v": v}
         if kind == "user":
             # A saved version was edited: ask before deciding to overwrite it.
-            return {"row": row_id, "ask": True, "msg": "", "v": v, "pending": text}
+            return {"row": row_id, "edit": True, "ask": True, "msg": "", "v": v, "pending": text}
         name = data.save_summary_version(row_id, text)
-        return {"row": row_id, "ask": False, "msg": f"Saved as {name}.", "v": v}
-    pending = st.get("pending") or text
+        return {"row": row_id, "edit": False, "ask": False, "msg": f"Saved as {name}.", "v": v}
+    pending = st.get("pending") or text or ""
     if op == "replace":
         name = data.save_summary_version(row_id, pending, replace=cur_name)
-        return {"row": row_id, "ask": False, "msg": f"Replaced {name}; the old text is under previous summaries.", "v": v}
+        return {"row": row_id, "edit": False, "ask": False,
+                "msg": f"Replaced {name}; the old text is under previous summaries.", "v": v}
     name = data.save_summary_version(row_id, pending)
-    return {"row": row_id, "ask": False, "msg": f"Saved as {name}.", "v": v}
+    return {"row": row_id, "edit": False, "ask": False, "msg": f"Saved as {name}.", "v": v}
 
 
 def _summary_tab(cells, row_id, answers, focus=None, sum_state=None):
@@ -1258,7 +1329,7 @@ def _summary_tab(cells, row_id, answers, focus=None, sum_state=None):
         html.Div(className="qp-box", children=[
             html.Div("Confidence", className="qp-box-title"),
             html.Div(className="qp-conf", children=[
-                html.Span([html.Span(_CONF_DOTS[c], className=f"qp-dots qp-dots-{c}"), f" {c.title()} ({conf[c]})"],
+                html.Span([_dots(c), f" {c.title()} ({conf[c]})"],
                           className="qp-pill") for c in ("high", "medium", "low") if conf[c]]),
             html.Div(className="qp-approve-row", children=[
                 html.Button("✓ Approve all", id={"type": "pbtn", "name": "approve-all"}, n_clicks=0,
@@ -1291,22 +1362,21 @@ def _summary_tab(cells, row_id, answers, focus=None, sum_state=None):
               [html.Div("A question gets a return scale once two answers give a return or a level target "
                         "(converted from the level on the call date).", className="qp-muted qp-small")]),
         ]),
-        html.Div(className="qp-box", children=[
-            html.Div("Stated numbers", className="qp-box-title"),
-            *([html.Div(className="qp-stated", children=[
-                html.Span(_outcome_text(r.outcome), className="qp-stated-num"),
-                html.Span(f"{r.commentator} · {_short_date(r.doc_date)}", className="qp-muted"),
-                # A level target, priced: return to target from today's level (from the level at the call).
-                *([html.Div(implied_text(r.outcome["implied"]), className="qp-implied")]
-                  if r.outcome.get("implied") else [])]) for r in stated]
-              or [html.Div("No one put a number on this yet.", className="qp-muted")]),
+        # Stated numbers as a collapsible table (17-12): the number as said, and for a level
+        # target the return to it from today's level (from the level at the call) underneath.
+        html.Details(className="qp-box qp-fold", open=True, children=[
+            html.Summary(f"Stated numbers ({len(stated)})", className="qp-box-title"),
+            *([_speaker_table(stated, {}, {r.cell_key: _outcome_text(r.outcome) for r in stated}, "stated",
+                              notes={r.cell_key: implied_text(r.outcome["implied"])
+                                     for r in stated if r.outcome.get("implied")})]
+              if stated else [html.Div("No one put a number on this yet.", className="qp-muted")]),
         ]),
         html.Div(className="qp-box", children=[
             html.Div(f"Quote bank ({len(quote_bank)})", className="qp-box-title"), *quote_bank]),
     ]
 
 
-def _who_tab(cells, selected, answers, edit):
+def _who_tab(cells, selected, answers, edit, just_state=None, resp_state=None):
     # ============================================================================
     # ONE INTERVIEWEE'S ANSWER: dropdown (searchable), person, Response with Approve
     # and flag, Justification, then "Used N sources" with Edit sources and the
@@ -1340,6 +1410,8 @@ def _who_tab(cells, selected, answers, edit):
         ]))
 
     approved = is_approved(row)
+    rs = resp_state or {}
+    resp_editing = rs.get("key") == row.cell_key and rs.get("edit")
     return [
         html.Div(className="qp-person", children=[
             html.Div(row.commentator, className="qp-person-name"),
@@ -1352,17 +1424,23 @@ def _who_tab(cells, selected, answers, edit):
             html.Div(className="qp-box-head", children=[
                 html.Span(f"Response · {sub_name[row.sub_theme_id]}", className="qp-box-title"),
                 html.Div([
+                    # Edit the response itself (user, 2026-12-19: "he's quite negative, I agree, but I
+                    # think it's only -30"): score, horizon and confidence (save_response).
+                    html.Button("✎", id={"type": "presp", "op": "edit"}, n_clicks=0,
+                                className="qp-icon-btn" + (" qp-icon-on" if resp_editing else ""),
+                                title="Stop editing" if resp_editing else "Edit this response"),
                     html.Button("⚑", id={"type": "pbtn", "name": "flag"}, n_clicks=0,
                                 className="qp-flag" + (" qp-flag-on" if row.flagged else ""), title="Flag for review"),
                     html.Button("✓ Approved" if approved else "Approve", id={"type": "pbtn", "name": "approve"},
                                 n_clicks=0, className="qp-btn" + (" qp-approved" if approved else " qp-btn-primary")),
                 ], className="qp-box-actions"),
             ]),
-            html.Div(className="qp-response", children=[
+            *([_response_editor(row)] if resp_editing else []),
+            html.Div(className="qp-response", style={"display": "none"} if resp_editing else {}, children=[
                 html.Span(_fmt(row.score), className="qp-score", style={"backgroundColor": bg, "color": ink}),
                 html.Div([
                     html.Div(f"Horizon: {_HORIZON_LABEL.get(row.horizon, row.horizon)}"),
-                    html.Div([html.Span(_CONF_DOTS.get(row.confidence, ""), className=f"qp-dots qp-dots-{row.confidence}"),
+                    html.Div([_dots(row.confidence),
                               f" {row.confidence.title()} confidence"], className="qp-muted"),
                     html.Div(f"Stated: {_outcome_text(row.outcome)}", className="qp-stated-num") if row.outcome else None,
                     *([html.Div(implied_text(o["implied"]), className="qp-implied")]
@@ -1370,10 +1448,7 @@ def _who_tab(cells, selected, answers, edit):
                 ]),
             ]),
         ]),
-        html.Div(className="qp-box", children=[
-            html.Div("Justification", className="qp-box-title"),
-            html.P(row.summary, className="qp-justification"),
-        ]),
+        _justification_box(row, just_state),
         html.Div(className="qp-sources-head", children=[
             html.Span(f"Used {len(working)} source{'s' if len(working) != 1 else ''}"),
             html.Button([html.Span(className="qp-gear-icon"), "Done" if editing else "Edit sources"],
@@ -1395,6 +1470,138 @@ def _who_tab(cells, selected, answers, edit):
     ]
 
 
+def _response_editor(row):
+    # ============================================================================
+    # EDIT THE RESPONSE (user, 2026-12-19): the score (-100..+100, steps of 5 as the
+    # scorer uses), the horizon and the confidence, then Save. Saving appends a
+    # ledger row with status "edited" by the user (the old row stays as history),
+    # which counts as reviewed like any hand edit.
+    # ============================================================================
+    return html.Div(className="qp-resp-edit", children=[
+        html.Label(["Score", dcc.Input(id={"type": "prespval", "f": "score"}, type="number", min=-100, max=100,
+                                       step=5, value=row.score, className="qp-resp-score")]),
+        html.Label(["Horizon", dcc.Dropdown(id={"type": "prespval", "f": "horizon"}, value=row.horizon, clearable=False,
+                                            options=[{"label": v, "value": k} for k, v in _HORIZON_LABEL.items()],
+                                            className="qp-resp-dd")]),
+        html.Label(["Confidence", dcc.Dropdown(id={"type": "prespval", "f": "confidence"}, value=row.confidence,
+                                               clearable=False, className="qp-resp-dd",
+                                               options=[{"label": c.title(), "value": c} for c in ("high", "medium", "low")])]),
+        html.Div([html.Button("Cancel", id={"type": "presp", "op": "edit"}, n_clicks=0, className="qp-btn"),
+                  html.Button("Save response", id={"type": "presp", "op": "save"}, n_clicks=0,
+                              className="qp-btn qp-btn-primary")], className="qp-resp-btns"),
+    ])
+
+
+@dash.callback(
+    Output("persp-resp-state", "data"),
+    Output("persp-version", "data", allow_duplicate=True),
+    Input({"type": "presp", "op": ALL}, "n_clicks"),
+    State({"type": "prespval", "f": ALL}, "value"),
+    State({"type": "prespval", "f": ALL}, "id"),
+    State("persp-selected", "data"),
+    State("persp-resp-state", "data"),
+    State("persp-version", "data"),
+    prevent_initial_call=True,
+)
+def save_response(_clicks, values, ids, selected, st, version):
+    # ============================================================================
+    # THE ONE WRITER OF persp-resp-state: the response's pencil / Cancel and Save.
+    # A save appends the edited row to the ledger and bumps persp-version, so the
+    # grid's cell and the sidebar's charts redraw with the new score.
+    # ============================================================================
+    if not _real_click() or not selected or not selected.get("key"):
+        return no_update, no_update
+    key, op = selected["key"], ctx.triggered_id["op"]
+    st = dict(st or {})
+    v = (st.get("v") or 0) + 1
+    if op == "edit":
+        return {"key": key, "edit": not (st.get("key") == key and st.get("edit")), "v": v}, no_update
+    row = latest_scores(data.load_theme_scores()).get(key)
+    if row is None:
+        return no_update, no_update
+    got = {i["f"]: val for i, val in zip(ids or [], values or [])}
+    try:
+        # Clamp to the scale; a blank box keeps the old score.
+        score = max(-100, min(100, int(round(float(got.get("score"))))))
+    except (TypeError, ValueError):
+        score = row.score
+    horizon = got.get("horizon") or row.horizon
+    confidence = got.get("confidence") or row.confidence
+    if (score, horizon, confidence) == (row.score, row.horizon, row.confidence):
+        return {"key": key, "edit": False, "v": v}, no_update
+    data.append_score_row(replace(row, score=score, horizon=horizon, confidence=confidence,
+                                  status="edited", author="user", created=_now()))
+    return {"key": key, "edit": False, "v": v}, (version or 0) + 1
+
+
+def _justification_box(row, just_state):
+    # ============================================================================
+    # ONE ANSWER'S JUSTIFICATION (17-12 backlog, user 2026-12-19): plain text, with
+    # its own pencil, save and Approve, separate from the response's Approve above.
+    # An edit is appended to justification_versions.jsonl (the ledger keeps the
+    # model's words); an approval belongs to the exact text shown, so it can be
+    # given before or after an edit, and approving it never approves the score.
+    # ============================================================================
+    text, edited = data.justification_text(row.cell_key, row.summary)
+    st = just_state or {}
+    editing = st.get("key") == row.cell_key and st.get("edit")
+    approved = data.text_approved("justification", row.cell_key, text)
+    return html.Div(className="qp-box", children=[
+        html.Div(className="qp-box-head", children=[
+            html.Span(["Justification", html.Span(" · edited" if edited else "", className="qp-muted qp-small")],
+                      className="qp-box-title"),
+            html.Div(className="qp-box-actions", children=[
+                html.Button("✎", id={"type": "pjust", "op": "edit"}, n_clicks=0,
+                            className="qp-icon-btn" + (" qp-icon-on" if editing else ""),
+                            title="Stop editing" if editing else "Edit this justification"),
+                html.Button("", id={"type": "pjust", "op": "save"}, n_clicks=0, className="qp-save-icon",
+                            title="Save this justification", disabled=not editing),
+                html.Button("✓ Approved" if approved else "Approve", id={"type": "pjust", "op": "approve"}, n_clicks=0,
+                            className="qp-btn" + (" qp-approved" if approved else " qp-btn-primary"),
+                            title="Approve this justification only (the score has its own Approve)"),
+            ]),
+        ]),
+        (dcc.Textarea(id={"type": "pjusttext", "key": row.cell_key}, value=text, className="qp-summary-edit")
+         if editing else html.P(text, className="qp-justification")),
+        html.Div(st.get("msg", "") if st.get("key") == row.cell_key else "", className="qp-muted qp-small"),
+    ])
+
+
+@dash.callback(
+    Output("persp-just-state", "data"),
+    Input({"type": "pjust", "op": ALL}, "n_clicks"),
+    State({"type": "pjusttext", "key": ALL}, "value"),
+    State("persp-selected", "data"),
+    State("persp-just-state", "data"),
+    prevent_initial_call=True,
+)
+def save_justification(_clicks, texts, selected, st):
+    # ============================================================================
+    # THE ONE WRITER OF persp-just-state: the justification's pencil, save and
+    # Approve (17-12). Writes append to justification_versions.jsonl / approvals.jsonl.
+    # ============================================================================
+    if not _real_click() or not selected or not selected.get("key"):
+        return no_update
+    key, op = selected["key"], ctx.triggered_id["op"]
+    st = dict(st or {})
+    v = (st.get("v") or 0) + 1
+    row = latest_scores(data.load_theme_scores()).get(key)
+    if row is None:
+        return no_update
+    cur, _ = data.justification_text(key, row.summary)
+    if op == "edit":
+        return {"key": key, "edit": not (st.get("key") == key and st.get("edit")), "msg": "", "v": v}
+    if op == "approve":
+        on = not data.text_approved("justification", key, cur)
+        data.set_text_approved("justification", key, cur, on)
+        return {**st, "key": key, "msg": "Justification approved." if on else "Approval withdrawn.", "v": v}
+    text = (texts[0] or "").strip() if texts else ""
+    if not text or text == cur.strip():
+        return {"key": key, "edit": True, "msg": "No changes to save.", "v": v}
+    data.save_justification(key, text)
+    return {"key": key, "edit": False, "msg": "Saved. Approve it when it reads right.", "v": v}
+
+
 @dash.callback(
     Output("persp-panel", "children"),
     Output("persp-panel", "className"),
@@ -1403,8 +1610,12 @@ def _who_tab(cells, selected, answers, edit):
     Input("persp-version", "data"),
     # A saved summary version (plan 17-11) redraws the panel.
     Input("persp-sum-state", "data"),
+    # So does an edited or approved justification (17-12).
+    Input("persp-just-state", "data"),
+    # And an edited response (score, horizon, confidence).
+    Input("persp-resp-state", "data"),
 )
-def render_panel(selected, edit, _version, sum_state=None):
+def render_panel(selected, edit, _version, sum_state=None, just_state=None, resp_state=None):
     if not selected:
         return [], "persp-panel"
     cells = latest_scores(data.load_theme_scores())
@@ -1417,7 +1628,7 @@ def render_panel(selected, edit, _version, sum_state=None):
     if not answers:
         return [head, html.Div("No answers to this question yet.", className="qp-muted")], "persp-panel persp-panel-open"
     body = (_summary_tab(cells, selected["row"], answers, selected.get("focus"), sum_state) if selected.get("tab") == "summary"
-            else _who_tab(cells, selected, answers, edit))
+            else _who_tab(cells, selected, answers, edit, just_state, resp_state))
     return [head, _tabs(selected, answers, cells), *body], "persp-panel persp-panel-open"
 
 
@@ -1450,6 +1661,20 @@ def render_drawer(drawer, edit):
                          className="src-open"),
                 html.Button("×", id={"type": "pbtn", "name": "drawer-close"}, n_clicks=0, className="qp-close", title="Close"),
             ], className="src-head-actions"),
+        ]),
+        # FIND (17-12, user 2026-12-19): filters the passages below to those whose words or speaker
+        # match, as you type (assets/perspectives.js; no server round trip). While picking sources,
+        # a three-state tick selects or clears every passage the search leaves shown.
+        html.Div(className="src-find", children=[
+            dcc.Input(id="src-search", type="search", placeholder="Find in the call (words or a speaker)…",
+                      debounce=False, className="src-search"),
+            html.Span(id="src-find-count", className="qp-muted qp-small"),
+            # The pickers' drawn three-state tick (pick-on / pick-some / pick-off); perspectives.js
+            # sets its state from the shown passages and sends the click to persp-src-bulk.
+            *([html.Label([html.Button("", id="src-selall", className="pick-tick pick-off",
+                                       title="Select or clear every passage shown"),
+                           " Select all shown"], className="src-selall")]
+              if editing else []),
         ]),
         html.Div(render_transcript(doc_id, target_pid=drawer["pid"], span=drawer.get("span"),
                                    edit_pids=(edit.get("pids") if editing else None), focus=who),
@@ -1726,23 +1951,109 @@ def pin_names(click):
     #       speaker that part of the bar stands for
     # Each line: name, score, show and date, then "View call ↗" (the call page at
     # that speaker) and "Open answer" (the sidebar, as clicking their cell does).
+    # Since 17-12 the lines are a table (_speaker_table): name, show, date, how,
+    # number, then the two links, each in its own column.
     # Hover boxes stay Dash's own; the full list sits folded in "Who said what".
+    # Implied-return bars also tag each speaker stated / target / imputed, with a
+    # filter over the tags, and a level target shows the target beside today's level
+    # (user, 2026-12-19: a rate view should make its target and current rate clear).
     # ============================================================================
     pts = (click or {}).get("points") or []
     cd = pts[0].get("customdata") if pts else None
     if not cd or len(cd) < 2 or not cd[1]:
         return []
-    keys = [cd[1]] if cd[0] == "tick" else [part.partition("\u0001")[0] for part in cd[1].split("\u0002")]
+    # Which chart was clicked: names the filter's ids so each chart's list filters on its own.
+    name = (dash.ctx.triggered_id or {}).get("name", "")
+    if cd[0] == "tick":
+        keys, hows = [cd[1]], {}
+    else:
+        # Each part is key \u0001 label [\u0001 how]; only implied-return bars carry the how.
+        parts = [part.split("\u0001") for part in cd[1].split("\u0002")]
+        keys = [p[0] for p in parts]
+        hows = {p[0]: p[2] for p in parts if len(p) > 2}
     cells = latest_scores(data.load_theme_scores())
-    rows = [cells[k] for k in keys if k in cells]
+    # Display copies with level targets converted, so the line can show target and today's level.
+    rows = data.with_implied_returns([cells[k] for k in keys if k in cells])
     if not rows:
         return []
-    lines = [html.Div(className="qp-pin-line", children=[
-        html.B(f"{r.commentator} {_fmt(r.score)}"), f" · {r.source_label} · {_short_date(r.doc_date)} · ",
-        dcc.Link("View call ↗", href=f"/call?doc={r.doc_id}&who={r.commentator}", className="qp-link"),
-        html.Span(" · "),
-        # Unique per pin list and answer: the same answer also sits in the folded lists.
-        html.Span("Open answer", id={"type": "plist", "list": f"pin{i}", "key": r.cell_key}, n_clicks=0,
-                  className="qp-pin-item")]) for i, r in enumerate(rows)]
+    # The number each speaker stands for: the implied return carried by the bar, else the score.
+    nums = {p[0]: p[1] for p in parts} if cd[0] != "tick" and hows else {}
     head = [] if len(rows) == 1 else [html.Div(f"{len(rows)} speakers in this bar", className="qp-muted qp-small")]
-    return head + lines
+    # A filter only when the bar mixes tags: one chip per tag, with its count, plus All.
+    tags = [t for t in ("stated", "target", "imputed") if any(hows.get(r.cell_key) == t for r in rows)]
+    if len(tags) > 1:
+        counts = {t: sum(1 for r in rows if hows.get(r.cell_key) == t) for t in tags}
+        head.append(dcc.RadioItems(
+            id={"type": "pfilt", "name": name}, value="all", inline=True, className="qp-pin-filt",
+            options=[{"label": f"All {len(rows)}", "value": "all"}]
+                    + [{"label": f"{t.title()} {counts[t]}", "value": t} for t in tags]))
+    table = _speaker_table(rows, hows, nums, list_id=f"pin-{name}")
+    # The rows sit in their own box so the filter can hide them by class, without a redraw.
+    return head + [html.Div(table, id={"type": "ppinlist", "name": name}, className="qp-pin-list")]
+
+
+def _speaker_table(rows, hows: dict, nums: dict, list_id: str, notes: dict | None = None):
+    # ============================================================================
+    # SPEAKERS AS A TABLE (17-12 backlog, user 2026-12-19), for a clicked bar and for
+    # Stated numbers. Columns: Name · Show · Date · How · Number · View call · Open
+    # answer. Hovering the name shows the answer (score and justification); clicking
+    # it opens the call at that speaker. View call and Open answer stay at the right
+    # edge; the wrapper scrolls sideways when the sidebar is narrow.
+    # hows: cell key -> stated / target / imputed; nums: cell key -> number text
+    # (else the score); notes: cell key -> a second line under the number (a level
+    # target beside today's level).
+    # ============================================================================
+    notes = notes or {}
+    show_how = any(hows.get(r.cell_key) for r in rows)
+    head = ["Name", "Show", "Date"] + (["How"] if show_how else []) + ["Number", "", ""]
+    body = []
+    for i, r in enumerate(rows):
+        how = hows.get(r.cell_key, "")
+        just, _ = data.justification_text(r.cell_key, r.summary)
+        call = f"/call?doc={r.doc_id}&who={r.commentator}"
+        note = notes.get(r.cell_key) or _level_note(r)
+        body.append(html.Tr(className="qp-st-row" + (f" qp-how-{how}" if how else ""), children=[
+            # Name: hover shows the answer, click opens the call.
+            html.Td(dcc.Link(r.commentator, href=call, className="qp-st-name", title=f"{_fmt(r.score)} · {just}")),
+            html.Td(r.source_label, className="qp-st-show"),
+            html.Td(_short_date(r.doc_date), className="qp-st-date"),
+            # The tag that says where this speaker's return came from (as in "Who said what").
+            *([html.Td(html.Span(how, className=f"qp-imp-how qp-imp-{how}") if how else "")] if show_how else []),
+            html.Td([html.Div(nums.get(r.cell_key) or _fmt(r.score), className="qp-st-num"),
+                     *([html.Div(note, className="qp-pin-level")] if note else [])]),
+            html.Td(dcc.Link("View call ↗", href=call, className="qp-link"), className="qp-st-act"),
+            # Unique per list and answer: the same answer also sits in the folded lists.
+            html.Td(html.Span("Open answer", id={"type": "plist", "list": f"{list_id}-{i}", "key": r.cell_key},
+                              n_clicks=0, className="qp-pin-item"), className="qp-st-act"),
+        ]))
+    return html.Div(className="qp-st-wrap", children=html.Table(className="qp-st", children=[
+        html.Thead(html.Tr([html.Th(h) for h in head])), html.Tbody(body)]))
+
+
+def _level_note(r) -> str:
+    # ============================================================================
+    # A LEVEL TARGET'S NUMBERS for a pinned line: "target 3.50% · now 4.15%" for a
+    # rate, "target 10,000 · now 5,064" for an index; "" when the answer has no
+    # converted target. The return it implies is already the chart's number.
+    # ============================================================================
+    imp = (r.outcome or {}).get("implied") or {}
+    tgt = imp.get("target") or {}
+    k = "mid" if "mid" in tgt else next(iter(tgt), None)
+    if k is None or imp.get("level_now") is None:
+        return ""
+    if imp.get("kind") == "yield":
+        return f"{imp['name']} target {tgt[k]:.2f}% · now {imp['level_now']:.2f}%"
+
+    def n(x):
+        return f"{x:,.0f}" if abs(x) >= 1000 else f"{x:,.2f}".rstrip("0").rstrip(".")
+    return f"{imp['name']} target {n(tgt[k])} · now {n(imp['level_now'])}"
+
+
+@dash.callback(
+    Output({"type": "ppinlist", "name": MATCH}, "className"),
+    Input({"type": "pfilt", "name": MATCH}, "value"),
+    prevent_initial_call=True,
+)
+def filter_pin(how):
+    # Show only one tag's speakers in a pinned list; CSS hides the other lines by class.
+    return "qp-pin-list" + (f" only-{how}" if how and how != "all" else "")
