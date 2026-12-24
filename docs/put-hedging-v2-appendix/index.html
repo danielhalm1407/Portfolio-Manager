@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Appendix: Return attribution and trades of each selling rule — Portfolio Manager</title>
+<title>Appendix D.1: Return attribution and trades of each selling rule — Portfolio Manager</title>
 <style>
   :root { color-scheme: dark; }
   body { background: #111; color: #e0e0e0;
@@ -80,14 +80,14 @@
 <script src="../assets/plotly.min.js"></script>
 </head><body>
 <header class="page">
-  <p class="meta">Appendix to <a href="../put-hedging-v2/index.html">Making the put hedge affordable</a></p>
+  <p class="meta">Appendix D.1 to <a href="../put-hedging-v2/index.html">Appendix D, Making the put hedge affordable</a></p>
   <h1>Return attribution and trades of each selling rule</h1>
-  <p class="meta">Draft, not published. Figures are fully interactive. Generated from <a href="https://github.com/danielhalm1407/Portfolio-Manager/blob/master/research/put_option_hedging/put_hedging_v2_appendix.md">research/put_option_hedging/put_hedging_v2_appendix.md</a> by <code>python -m pipelines.put_hedging_v2_report</code> on 2026-12-24.</p>
+  <p class="meta">Figures are fully interactive. Generated from <a href="https://github.com/danielhalm1407/Portfolio-Manager/blob/master/research/put_option_hedging/put_hedging_v2_appendix.md">research/put_option_hedging/put_hedging_v2_appendix.md</a> by <code>python -m pipelines.put_hedging_v2_report</code> on 2026-12-24.</p>
 </header>
 <main>
 <nav class="toc"><h2 id="contents">Contents</h2>
 <ul><li><a href="#return-attribution-rule-by-rule">Return attribution rule by rule</a></li><li><a href="#every-trade-made-from-october-2007-to-december-2010">Every trade made from October 2007 to December 2010</a><ul><li><a href="#v1-proceeds-in-cash">V1, proceeds in cash</a></li><li><a href="#step-down-into-spy">Step down, into SPY</a></li><li><a href="#sell-in-thirds-into-spy">Sell in thirds, into SPY</a></li><li><a href="#sell-all-at-8-into-spy">Sell all at 8%, into SPY</a></li><li><a href="#sell-all-at-5-into-spy">Sell all at 5%, into SPY</a></li></ul></li><li><a href="#every-trade-made-from-january-2022">Every trade made from January 2022</a><ul><li><a href="#v1-proceeds-in-cash-from-january-2022">V1, proceeds in cash, from January 2022</a></li><li><a href="#step-down-into-spy-from-january-2022">Step down, into SPY, from January 2022</a></li><li><a href="#sell-in-thirds-into-spy-from-january-2022">Sell in thirds, into SPY, from January 2022</a></li><li><a href="#sell-all-at-8-into-spy-from-january-2022">Sell all at 8%, into SPY, from January 2022</a></li><li><a href="#sell-all-at-5-into-spy-from-january-2022">Sell all at 5%, into SPY, from January 2022</a></li><li><a href="#quant-guild-rule-from-january-2022">Quant Guild rule, from January 2022</a></li><li><a href="#quant-guild-rule-puts-at-modelled-prices-from-january-2022">Quant Guild rule, puts at modelled prices, from January 2022</a></li></ul></li></ul></nav>
-<p>This appendix gives the detail behind the <a href="../put-hedging-v2/index.html">comparison of the five selling rules</a>, from October 2007 to December 2010 and from January 2022. Every hedge is three quarters of V1's size. The results are in-sample, with modelled put prices and a 2% spread on every purchase and early sale.</p>
+<p>This page gives the detail behind the <a href="../put-hedging-v2/index.html">comparison of the five selling rules</a>, from October 2007 to December 2010 and from January 2022. Every hedge is three quarters of V1's size. The results are in-sample, with modelled put prices and a 2% spread on every purchase and early sale.</p>
 <h2 id="return-attribution-rule-by-rule">Return attribution rule by rule</h2><p class="back"><a href="#contents">&uarr; Back to contents</a></p>
 <p>Below, each rule has its own panel on one shared scale, in points of starting value. The stronger shade is the return from SPY, and the lighter shade the return from the puts. Solid areas have been realised by a sale or an expiry, whereas hatched areas remain unrealised.</p>
 <p>The SPY held from the first day is the largest part of every panel and the same under each rule. Switching SPY off in the legend leaves the puts, where the rules differ most.</p>

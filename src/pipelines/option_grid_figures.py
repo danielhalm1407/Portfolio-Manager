@@ -914,7 +914,7 @@ def fig_cost_basis(results, colours, underlying="SPY", opened=None, title="", su
     opened = list(results) if opened is None else opened
     fig = make_subplots(rows=3, cols=1, shared_xaxes=True, vertical_spacing=0.05,
                         row_heights=[0.46, 0.24, 0.30],
-                        subplot_titles=(f"{underlying} price and cost basis",
+                        subplot_titles=(f"{underlying} price and effective cost basis",
                                         f"Units of {underlying} held", "Portfolio value"))
     spot = next(iter(results.values()))["series"]["spot"].astype(float)
     group = dict(legendgroup="rules", legendgrouptitle=dict(text="Strategies"))
@@ -933,7 +933,7 @@ def fig_cost_basis(results, colours, underlying="SPY", opened=None, title="", su
     for label, res in results.items():
         colour, visible = colours[label], True if label in opened else "legendonly"
         c = cost_basis(res["series"], res["blotter"], underlying)
-        lines = ((1, c["basis"], " cost basis %{y:.1f}, cash %{customdata:.1f}"),
+        lines = ((1, c["basis"], " effective basis %{y:.1f}, cash %{customdata:.1f}"),
                  (2, c["units"], " %{y:.3f} units"),
                  (3, _rebase(res["series"]["equity"]), " %{y:.3f}"))
         for row, line, text in lines:

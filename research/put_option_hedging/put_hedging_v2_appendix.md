@@ -1,6 +1,6 @@
 # Return attribution and trades of each selling rule
 
-This appendix gives the detail behind the [comparison of the five selling rules](../../docs/put-hedging-v2/index.html), from October 2007 to December 2010 and from January 2022. Every hedge is three quarters of V1's size. The results are in-sample, with modelled put prices and a 2% spread on every purchase and early sale.
+This page gives the detail behind the [comparison of the five selling rules](../../docs/put-hedging-v2/index.html), from October 2007 to December 2010 and from January 2022. Every hedge is three quarters of V1's size. The results are in-sample, with modelled put prices and a 2% spread on every purchase and early sale.
 
 ## Return attribution rule by rule
 

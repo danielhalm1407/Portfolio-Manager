@@ -1,11 +1,15 @@
 """
-PUT HEDGING V2 — draft results page for plan 13-06, docs/put-hedging-v2/index.html.
+PUT HEDGING V2 — Appendix D of the put-hedging report, docs/put-hedging-v2/index.html (plan 13-06).
 
 WHY A SEPARATE PAGE (2026-12-23)
 --------------------------------
-The user wants to see the V2 results as they would look once deployed. Nothing published links to
-this page, and the V1 report is not touched: V2 has not passed an out-of-sample test. It is built
-by the same ``build_report`` as every other page, so it carries the same layout and theme.
+The user wants to see the V2 results as they would look once deployed. V2 has not passed an
+out-of-sample test, so V1 stays the strategy of the main report. It is built by the same
+``build_report`` as every other page, so it carries the same layout and theme.
+
+PUBLISHED AS APPENDIX D (2026-12-24, user). The main report shows one figure and a paragraph from
+here (``excerpt``) under its next steps, and links to this page for the rest. The per-rule panels
+and trade tables are Appendix D.1.
 
 NOTHING IS TESTED HERE
 ----------------------
@@ -75,9 +79,9 @@ FIGURE_AT = {"three quarters of the size": "size",
              "protects best against the worst falls": "windows",
              "through the 2007 to 2009 crisis": "crisis",
              "Value and return attribution of each rule": "attribution",
-             "Cost basis of each rule, October 2007": "basis",
+             "Effective cost basis of each rule, October 2007": "basis",
              "Value and return attribution from January 2022": "attribution-2022",
-             "Cost basis from January 2022": "basis-2022",
+             "Effective cost basis from January 2022": "basis-2022",
              "ends behind SPY over twenty years": "relative",
              "In 2026": "latest"}
 APPENDIX_FIGURE_AT = {"Return attribution rule by rule": "attribution-by-rule"}
@@ -340,7 +344,7 @@ def basis_table(cases, low):
         + [report._pct(next(iter(cases.values()))["spy_dd"])])
     day = lambda x: f"{x.day} {x:%b %Y}"  # noqa: E731
     a, b = day(low), day(spy.index[-1])
-    return ext._md_table(["Rule", f"Cost Basis, {a}", "Units", "Return", f"Cost Basis, {b}", "Units",
+    return ext._md_table(["Rule", f"Effective Cost Basis, {a}", "Units", "Return", f"Effective Cost Basis, {b}", "Units",
                           "Return", "Maximum Drawdown"], rows)
 
 
@@ -428,6 +432,7 @@ def values(runs, d, table):
     crisis_basis = cost_basis(*(runs[("step down, SPY", "recovery")][x] for x in ("series", "blotter")),
                               sweep.UNDERLYING)
     v["down_basis07_min"] = f"{crisis_basis.basis.min():.0f}"
+    v["v1_units07"] = f"{positions(runs[('V1, cash', 'recovery')]['blotter'], sweep.UNDERLYING)['units'].iloc[-1]:.3f}"
     v["down_units07_max"] = f"{crisis_basis.units.max():.2f}"
     v["v1_basis07_start"] = f"{runs[('V1, cash', 'recovery')]['series']['spot'].iloc[0]:.0f}"
     down22 = since[NAMES["step down, SPY"]]
@@ -475,15 +480,15 @@ def build(show_values=False):
     crisis = by_name(runs, "recovery") | {GUILD: runs[(GUILD, "recovery")]}
     since = by_name(runs, "y2022") | {g: runs[(g, "y2022")] for g in (GUILD, GUILD_PRICED)}
     size = f"{SIZE:.0%} size. IN-SAMPLE. "
-    basis_sub = (size + "Cost basis = (starting capital less cash in hand) / SPY units held, with "
+    basis_sub = (size + "Effective cost basis = (starting capital less cash in hand) / SPY units held, with "
                  "open puts counted as nothing. Starting capital is one unit of SPY. ")
     basis = gridfig.fig_cost_basis(
         crisis, colours, sweep.UNDERLYING, opened=start,
-        title="Cost Basis of SPY, October 2007 to December 2010",
+        title="Effective Cost Basis of SPY, October 2007 to December 2010",
         sub=basis_sub + f"Dashed upright: the low of SPY, {v['low_day']}.")
     basis22 = gridfig.fig_cost_basis(
         since, colours, sweep.UNDERLYING, opened=start + [GUILD],
-        title="Cost Basis of SPY, January 2022 to December 2026",
+        title="Effective Cost Basis of SPY, January 2022 to December 2026",
         sub=basis_sub + f"Dashed upright: the low of 2022, {v['low_day_2022']}.")
     split22 = gridfig.fig_equity_and_attribution(
         since, colours, sweep.UNDERLYING, opened=start + [GUILD],
@@ -506,7 +511,7 @@ def build(show_values=False):
                "latest": fig_paths(runs, "latest", "Selling Rules, January to December 2026")}
     shared = dict(
         values=v, plotly_src="../assets/plotly.min.js", section_levels=(2, 3),
-        header_note=("Draft, not published. Figures are fully interactive. Generated from "
+        header_note=("Figures are fully interactive. Generated from "
                      "{source_link} by <code>python -m pipelines.put_hedging_v2_report</code> on "
                      "{built}."),
         footer_note=("Portfolio Manager. Put prices are modelled from historic implied volatility, "
@@ -514,18 +519,35 @@ def build(show_values=False):
                      "in-sample."))
     out = build_report(
         figures=figures, write_up=WRITE_UP, out_path=OUT_PATH, figure_at=FIGURE_AT,
-        hub_href="../put-hedging/index.html", hub_label="Hedging an equity portfolio with put options",
+        appendix="Appendix D", hub_href="../put-hedging/index.html", hub_label="Hedging an equity portfolio with put options",
         **shared)
     extra = build_report(
         figures={"attribution-by-rule": by_rule}, write_up=APPENDIX_WRITE_UP,
-        out_path=APPENDIX_PATH, figure_at=APPENDIX_FIGURE_AT, appendix="Appendix",
-        hub_href="../put-hedging-v2/index.html", hub_label="Making the put hedge affordable",
+        out_path=APPENDIX_PATH, figure_at=APPENDIX_FIGURE_AT, appendix="Appendix D.1",
+        hub_href="../put-hedging-v2/index.html",
+        hub_label="Appendix D, Making the put hedge affordable",
         **shared)
     # The clickable size row belongs to this page's chart alone, so it is added here rather than to
     # the builder every page shares.
     _append(out, _SIZE_SCRIPT + FILTER_SCRIPT)
     _append(extra, _BLOTTER_CSS + FILTER_SCRIPT)
     return out
+
+
+def excerpt():
+    """The one figure and the few numbers the main report quotes from this page."""
+    d = window_table()
+    table = d.groupby(["rule", "size"]).apply(measures, include_groups=False)
+    key = {"V1, cash": "v1", "step down, SPY": "down", "all at 8%, SPY": "all8"}
+    jobs = [(r, p) for r in key for p in ("crisis", "full")]
+    with ProcessPoolExecutor(4) as pool:
+        runs = list(pool.map(path, jobs))
+    v = {"d_n": str(d["start"].nunique())}
+    for o in runs:
+        k, p = key[o["rule"]], o["period"]
+        v[f"d_{k}_{p}_ret"], v[f"d_{k}_{p}_dd"] = report._pct(o["ret"], True), report._pct(o["dd"])
+        v[f"d_spy_{p}_ret"] = report._pct(o["spy_ret"], True)
+    return fig_size(table, d["spy_dd"].quantile(.9) * 100), v
 
 
 def _append(page, html):

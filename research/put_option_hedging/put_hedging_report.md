@@ -41,7 +41,7 @@ Those gains are unrealised, however, and decay if the put is held. The 0.95× ro
 
 The advantage of selling [depends on the strike](../../docs/optimisation/index.html#monetisation-rescues-deep-strikes-from-time-decay-but-has-a-marginal-impact-on-the-near-strike). Over one-year periods, selling raises the median score of the 0.90× put from {{roll_grid_median}} to {{grid_median}}. At 0.95×, rolling and selling score almost the same, at {{roll95_grid_median}} and {{sell95_grid_median}} ([grid in Appendix C](../../docs/optimisation/index.html#restarted-in-every-window-strikes-nearer-the-market-score-best)).
 
-A sale also provides cash when prices are low. Over the medium to long term, this could be reinvested in SPY as others sell, adding exposure ahead of a recovery. These results do not include that step, as proceeds are held in cash.
+A sale also provides cash when prices are low. Over the medium to long term, this could be reinvested in SPY as others sell, adding exposure ahead of a recovery. These results do not include that step, as proceeds are held in cash. [Initial results](#initial-results-show-that-reinvesting-raises-the-long-run-return-yet-deepens-the-loss-in-a-long-crisis) of adding it are set out below.
 
 The figure below holds the strike at 0.90× through the crisis and changes one thing: whether the put is rolled at expiry or sold on an 8% drawdown.
 
@@ -128,14 +128,20 @@ In the figure below, the hedge was sold on {{y26_90_8_sold1}} at {{y26_90_8_mult
 
 **Option prices are modelled.** They use historic implied volatility rather than option quotes, and overstate the response to a volatility spike. For a 0.90× SPY put in the November 2026 sell-off, the model gained 283% against 186% for the listed contract ([Appendix A](../../docs/probing/index.html#modelled-puts-gain-more-than-listed-puts-in-a-volatility-spike)).
 
-**Trading costs are excluded.** This flatters deep out-of-the-money puts most, as they require more contracts.
+**Trading costs are excluded.** This flatters deep out-of-the-money puts most, as they require more contracts. [Appendix D](../../docs/put-hedging-v2/index.html) includes a spread on every put.
 
 The supporting tables are in [Appendix C](../../docs/optimisation/index.html#the-chosen-hedge-reduces-drawdown-in-most-years-yet-its-long-run-lead-rests-on-a-few-days).
 
 ### The next iteration of the strategy is to put the proceeds to use
 
-- **Reinvesting in the market.** Proceeds from a sale would buy more SPY after a fall, testing whether the hedge can fund purchases at lower prices.
+- **Reinvesting in the market.** Proceeds from a sale would buy more SPY after a fall, testing whether the hedge can fund purchases at lower prices. Initial results follow, with the full analysis in [Appendix D](../../docs/put-hedging-v2/index.html).
 - **Meeting a need for cash.** An investor who needs liquidity during a fall could sell the put, realising its gain, rather than sell the equity holding at a loss.
+
+### Initial results show that reinvesting raises the long-run return, yet deepens the loss in a long crisis
+
+Below, I compare five ways of selling the puts, each at three sizes of hedge, over {{d_n}} one-year periods. V1 is the strategy followed in this report, which keeps the proceeds in cash. The other four buy SPY with them. These results include a 2% spread on puts and sell SPY to pay for premiums, so V1 looks worse here than above.
+
+At three quarters of the original size, buying SPY after each sale returned {{d_all8_full_ret}} between 2006 and 2026, against {{d_v1_full_ret}} when the proceeds stayed in cash and {{d_spy_full_ret}} for SPY. The purchases came too early in the 2007 to 2009 crisis, however, and the maximum drawdown rose from {{d_v1_crisis_dd}} to {{d_all8_crisis_dd}}. Stepping down to cheaper puts as SPY falls protected best in the worst periods, yet returned {{d_down_full_ret}} and finished behind SPY. No rule was best on both return and protection. All of these results are in-sample.
 
 ### Reliability must be further tested before the hedge can be traded
 
@@ -148,7 +154,7 @@ The [closing assessment in Appendix C](../../docs/optimisation/index.html#additi
 
 ## Appendices
 
-The three studies behind this report build on each other and read best in order.
+The studies behind this report build on each other and read best in order.
 
 ### [Appendix A: Testing option price dynamics over recent drawdowns](../../docs/probing/index.html)
 
@@ -161,3 +167,7 @@ The following stage seeks to develop a strategy tailored to work around a put op
 ### [Appendix C: Optimising put option moneyness for drawdown-adjusted returns](../../docs/optimisation/index.html)
 
 Extending this idea further, I then optimise how far out of the money a put should be struck, and how far the market should fall before the hedge is closed. A full parameter sweep is scored on windows spanning market environments including crises and calm stretches. It also compares puts with [a holding in energy](../../docs/optimisation/index.html#a-fixed-allocation-to-energy-reduced-drawdown-only-where-energy-drove-the-fall).
+
+### [Appendix D: Making the put hedge affordable](../../docs/put-hedging-v2/index.html)
+
+The latest stage seeks to put the proceeds of the hedge to use. I compare how large the hedge should be, whether its puts should be sold all at once or in steps, and what buying SPY with the proceeds adds, with trading costs included. It also sets the strategy beside [a classroom version of the same idea](../../docs/put-hedging-v2/index.html#in-2022-a-classroom-version-of-the-hedge-did-better-because-its-puts-were-almost-free).

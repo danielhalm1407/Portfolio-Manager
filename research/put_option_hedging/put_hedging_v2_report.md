@@ -4,11 +4,11 @@
 
 Can the put hedge on SPY be made cheap enough to hold, without losing the protection it is bought for? I find that a hedge at three quarters of the original size stays within both cost limits, and that how it is sold decides what protection remains. Stepping down to cheaper puts as SPY falls gives the smallest drawdowns in the worst periods, yet it ends behind SPY over twenty years. Selling only after an 8% fall and buying SPY with the proceeds gives the highest long-run return, yet a deeper fall in a long crisis.
 
-The results cover 237 one-year periods between 2006 and 2026, one starting each month, alongside the 2007 to 2009 crisis, 2026 to date and the full history. They extend the [first version of the hedge](../../docs/put-hedging/index.html), referred to here as V1.
+The results cover 237 one-year periods between 2006 and 2026, one starting each month, alongside the 2007 to 2009 crisis, 2026 to date and the full history. They extend the [main report](../../docs/put-hedging/index.html), whose strategy is referred to here as V1.
 
 <div class="callout">
 
-**Draft, in-sample.** Put prices are modelled, with a 2% spread on every purchase and early sale, and SPY is sold whenever cash cannot cover a premium. These costs make V1 look worse here than in the published report. No result has been tested out of sample.
+**In-sample.** Put prices are modelled, with a 2% spread on every purchase and early sale, and SPY is sold whenever cash cannot cover a premium. These costs make V1 look worse here than in the main report. No result has been tested out of sample.
 
 </div>
 
@@ -66,15 +66,17 @@ Selling everything at 8% and buying SPY did not benefit in the same way. It boug
 
 Below, I compare V1 with stepping down, and the other three rules can be added from the legend. The upper panel shows the value of each portfolio, and the lower panel where its return came from. Each rule keeps one colour. The stronger shade is the return from SPY, and the lighter shade the return from the puts. Solid areas have been realised by a sale or an expiry, whereas hatched areas remain unrealised on positions still held.
 
-Each rule, instrument, type of trade and realised or unrealised part can be switched off in the legend. The [appendix](../../docs/put-hedging-v2-appendix/index.html) shows each rule in its own panel, with every trade it made.
+Each rule, instrument, type of trade and realised or unrealised part can be switched off in the legend. [Appendix D.1](../../docs/put-hedging-v2-appendix/index.html) shows each rule in its own panel, with every trade it made.
 
-### Cost basis of each rule, October 2007 to December 2010
+### Effective cost basis of each rule, October 2007 to December 2010
 
-Selling the puts should also lower what each unit of SPY has cost. I define the cost basis as the starting capital, less any cash in hand, divided by the units of SPY held. It is the price at which SPY returns the portfolio to its starting value, with any open puts counted as worthless. Premiums raise it, and the proceeds of the puts lower it, whether they buy SPY or stay in cash.
+Selling the puts should also lower what each unit of SPY has effectively cost. I define the effective cost basis as the starting capital, less any cash in hand, divided by the units of SPY held. It is the price at which SPY returns the portfolio to its starting value, with any open puts counted as worthless. Premiums raise it, and the proceeds of the puts lower it, whether they buy SPY or stay in cash.
+
+The two rules lower it in different ways. V1 holds {{v1_units07}} units of SPY throughout, so it never buys at a lower price. Each sale of its puts instead returns cash, which leaves less of the starting capital at risk in the same number of units. Its realised profits therefore reduce the effective cost of SPY, although the average price paid for the units does not change. Stepping down keeps no cash, and lowers its basis by spreading the same capital over more units.
 
 {{basis_table}}
 
-Stepping down lowered its cost basis from {{v1_basis07_start}} to {{down_basis07_min}} at its lowest, by holding up to {{down_units07_max}} units of SPY. V1 reached a similar level by keeping the cash. Both had risen again by December 2010, as each new put was paid for by selling SPY or from that cash.
+Stepping down lowered its effective cost basis from {{v1_basis07_start}} to {{down_basis07_min}} at its lowest, by holding up to {{down_units07_max}} units of SPY. V1 reached a similar level by keeping the cash. Both had risen again by December 2010, as each new put was paid for by selling SPY or from that cash.
 
 Below, V1 is compared with stepping down, and the other rules can be added from the legend. The Quant Guild rule is explained in the next section.
 
@@ -94,15 +96,15 @@ With the same rule at modelled prices, using a put of one year, the return falls
 
 Stepping down was the weakest rule in this period. Its cost basis fell to {{down_basis22_min}} during 2022, yet had risen to {{down_basis22_end}} by {{last_day}}, above the price first paid. It sold more SPY to fund new puts than the proceeds of the puts bought back, and ended with {{down_units22_end}} units. A steady decline in the cost basis therefore requires puts that earn more than they cost, and not only regular sales.
 
-Selling everything at 8% and buying SPY came closest to the classroom rule, at {{all8_y2022_ret}}, with the full cost of its puts included. It finished with {{all8_units22_end}} units at a cost basis of {{all8_basis22_end}}. V1 reached {{v1_basis22_end}} without adding a unit, as its gains stayed in cash.
+Selling everything at 8% and buying SPY came closest to the classroom rule, at {{all8_y2022_ret}}, with the full cost of its puts included. It finished with {{all8_units22_end}} units at a cost basis of {{all8_basis22_end}}. V1 reached {{v1_basis22_end}} without adding a unit, as its gains stayed in cash and left less capital at risk.
 
 ### Value and return attribution from January 2022
 
 Below, V1 and stepping down are compared with the classroom rule. The lower panel shows how much of each return came from SPY and from the puts, with the shading used above.
 
-### Cost basis from January 2022
+### Effective cost basis from January 2022
 
-Below, I show the cost basis of the same three rules against the price of SPY, followed by the units held and the value of each portfolio. The classroom rule at modelled prices, and the other selling rules, can be added from the legend. Every trade is listed in the [appendix](../../docs/put-hedging-v2-appendix/index.html).
+Below, I show the effective cost basis of the same three rules against the price of SPY, followed by the units held and the value of each portfolio. The classroom rule at modelled prices, and the other selling rules, can be added from the legend. Every trade is listed in [Appendix D.1](../../docs/put-hedging-v2-appendix/index.html).
 
 ## Selling on a 5% fall ends behind SPY over twenty years
 
