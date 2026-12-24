@@ -64,9 +64,9 @@ Selling everything at 8% and buying SPY did not benefit in the same way. It boug
 
 ### Value and return attribution of each rule, October 2007 to December 2010
 
-Below, I compare V1 with stepping down, and the other three rules can be added from the legend. The upper panel shows the value of each portfolio, and the lower panel where its return came from. Each rule keeps one colour. The stronger shade is the return from SPY, and the lighter shade the return from the puts. Solid areas have been realised by a sale or an expiry, whereas hatched areas remain unrealised on positions still held.
+Below, I compare V1 with stepping down, and the other three rules can be added from the legend. The upper panel shows the value of each portfolio, and the lower panel where its return came from. Each rule keeps one colour. The stronger shade is the return from SPY, and the lighter shade the return from the puts. Solid areas have been realised by a sale or an expiry, whereas hatched areas remain unrealised on positions still held. The solid line is the realised total, and the dashed line adds the unrealised part. Stepping down is shown with its areas, and V1 with its two lines, as overlapping areas are difficult to compare.
 
-Each rule, instrument, type of trade and realised or unrealised part can be switched off in the legend. [Appendix D.1](../../docs/put-hedging-v2-appendix/index.html) shows each rule in its own panel, with every trade it made.
+Each rule shown has its own section in the legend, where any of these parts can be switched on or off. [Appendix D.1](../../docs/put-hedging-v2-appendix/index.html) shows each rule in its own panel, with every trade it made.
 
 ### Effective cost basis of each rule, October 2007 to December 2010
 
@@ -78,11 +78,33 @@ The two rules lower it in different ways. V1 holds {{v1_units07}} units of SPY t
 
 Stepping down lowered its effective cost basis from {{v1_basis07_start}} to {{down_basis07_min}} at its lowest, by holding up to {{down_units07_max}} units of SPY. V1 reached a similar level by keeping the cash. Both had risen again by December 2010, as each new put was paid for by selling SPY or from that cash.
 
-Below, V1 is compared with stepping down, and the other rules can be added from the legend. The Quant Guild rule is explained in the next section.
+Below, V1 is compared with stepping down, and the other rules can be added from the legend. The Quant Guild rule is explained [below](#in-2022-a-classroom-version-of-the-hedge-did-better-because-its-puts-were-almost-free).
+
+## From the low, every rule gained less than SPY, and buying SPY recovered faster than holding cash
+
+The period above mixes the fall with the recovery. Here, I follow the same hedges from the low of SPY on {{low_day}}, without restarting them, and count every return from that day. The last two columns measure the loss since October 2007.
+
+{{recovery_table}}
+
+SPY gained {{spy_low_gain}} from its low to the end of 2010, more than any of the five rules, as each kept paying for new puts that a rising market made worthless. The rules had fallen less, however, so by mid-September 2009 four of the five had recovered half of their loss, two months before SPY.
+
+V1 gained the least, at {{v1_low_gain}}, as its cash earned nothing while SPY rose. Stepping down gained {{down_low_gain}}. It held the most SPY of the five at the low, yet it was also the only one still holding puts, and lost most on them in the recovery. Selling in thirds gained the most, at {{thirds_low_gain}}, after a deeper fall. These differences largely offset the size of each loss, which is why V1, stepping down and selling in thirds finished level.
+
+The Quant Guild rule holds the most SPY and never pays for another put, so from the low it follows SPY closely, less a small amount of cash.
+
+### Value and return attribution from the low, March 2009 to December 2010
+
+Below, V1 is compared with stepping down from the low onwards, with the shading and lines used above.
+
+### Effective cost basis from the low, March 2009 to December 2010
+
+The figure below follows the effective cost basis, the units of SPY and the value of each portfolio over the same months.
 
 ## In 2022, a classroom version of the hedge did better because its puts were almost free
 
-A lecture from [Quant Guild](https://youtu.be/sgbEkAYAdwk) buys one put on SPY in January 2022, at the peak before a fall of {{spy_fall_2022}}. Each time the put reaches a new high, the increase is taken as cash and buys more SPY. I reproduce the rule exactly and start V1 and the stepped rule on the same day.
+A lecture from [Quant Guild](https://youtu.be/sgbEkAYAdwk) buys one put on SPY in January 2022, at the peak before a fall of {{spy_fall_2022}}. Each time the put reaches a new high, the increase is taken as cash and buys more SPY. I reproduce its trades exactly and start V1 and the stepped rule on the same day.
+
+The loss on the put is limited to its premium of 2.5%, however far SPY rises, whereas its gains are not capped. The first 2.5% of gains repays the premium, and only the gains beyond it buy SPY. The lecture leaves that first 2.5% out of the value of its portfolio, although the premium had already been paid. I keep it as cash, which raises the return from {{guild_own_ret}} to {{guild_y2022_ret}} and lowers the effective cost basis from {{guild_own_basis}} to {{guild_basis22_end}}. The units of SPY are the same.
 
 {{basis_table_2022}}
 
@@ -99,6 +121,10 @@ Stepping down was the weakest rule in this period. Its cost basis fell to {{down
 Selling everything at 8% and buying SPY came closest to the classroom rule, at {{all8_y2022_ret}}, with the full cost of its puts included. It finished with {{all8_units22_end}} units at a cost basis of {{all8_basis22_end}}. V1 reached {{v1_basis22_end}} without adding a unit, as its gains stayed in cash and left less capital at risk.
 
 ### Value and return attribution from January 2022
+
+The realised return on the classroom put starts at a loss of 2.5 points, because the put is valued as if it were exercised that day and its premium is therefore lost at once. Each new low in SPY then adds to it, and it turned positive on 13 January 2022, when the premium had been repaid. At modelled prices the realised return is positive from the first swap. That put can be sold for more than its cost, as it still has time left and implied volatility had risen, although the put bought in its place is also expensive.
+
+The modelled version trades on the same signal. When SPY closes at a new low, it sells its put and buys the same number at that day's price, with the same expiry in January 2023. The new put has a lower strike and costs less, and the difference buys SPY. A swap is skipped where a 2% spread on each side would cost more than it releases. The signal is therefore a new low in SPY and not a new high in the price of the put. For this reason a swap can release cash and still realise a small loss, as on 13 January 2022, when the put had gained about 3% in value and the two spreads took more than that.
 
 Below, V1 and stepping down are compared with the classroom rule. The lower panel shows how much of each return came from SPY and from the puts, with the shading used above.
 

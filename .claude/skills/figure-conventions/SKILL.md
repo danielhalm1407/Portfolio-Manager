@@ -44,7 +44,13 @@ All colours come from `src/portutils/viz/theme.py`. Do not type a new hex code i
 - **Colour is the strategy,** the same one its value line has. This is the one place where the underlying's return is not blue, as blue stays with the benchmark line.
 - **Strength is the instrument:** the underlying is filled more strongly and its options more lightly, from `INSTRUMENT_STRENGTH` in the theme.
 - **Texture is realised or unrealised:** solid is banked, a diagonal hatch is still held. The fill comes from `src/portutils/viz/theme.py::split_fill`, which the portfolio console uses as well. Where two strategies overlap, they hatch in opposite directions. Realised stacks nearest zero.
+- **Lines are totals:** solid is the realised total, dashed is realised plus unrealised, both in the strategy's colour, as in the console.
+- **Each strategy has its own legend section** under its name: the two totals, then SPY realised, SPY unrealised, puts realised and puts unrealised. The section is listed only while the strategy is drawn (`section` in `tag`).
+- The hover also says how many units and how many options are held. A trade's hover gives held before, traded and held after, for both, and its value in dollars and in points. The sub-title says what a point is worth.
+- Daily charts show trading days only. `enable` takes the days drawn and cuts weekends and holidays from the axis.
+- To show a recovery, pass `start` to the same builder. It counts from that day without restarting the run.
 - Split realised from unrealised with `src/portutils/strategies/attribution.py::hedge_attribution`, never by eye or by weights.
+- Fill the areas of one strategy when the chart opens and show the others as their two total lines (`shaded` in `fig_equity_and_attribution`). Overlapping areas are hard to read, and each strategy's areas are one legend click away.
 - Compare strategies on one chart, opening on two. Side-by-side panels do not show which one did better.
 
 ## Trades on a chart

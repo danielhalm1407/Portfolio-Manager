@@ -41,8 +41,7 @@ import numpy as np
 import pandas as pd
 
 from ..analysis.performance import ReturnAttribution
-from ..portfolio.book import Position
-from .blotter import positions
+from .blotter import positions, realised_gains
 from .instruments.pricing import black_scholes_put
 from .instruments.vol import synthetic_iv_surface
 
@@ -141,7 +140,7 @@ def attribute_leg(spot, iv, strike, open_ts, expiry_bar, rate=0.02, div_yield=0.
     return pd.DataFrame(rows).set_index("date")
 
 
-def hedge_attribution(series, blotter, underlying):
+def hedge_attribution(series, blotter, underlying, start=None):
     """Split a hedged portfolio's cumulative return into the underlying it held and its options.
 
     Added 2026-12-23 (plan 13-06). The arithmetic is ``ReturnAttribution``'s, on the units actually
@@ -156,6 +155,9 @@ def hedge_attribution(series, blotter, underlying):
     Each instrument is also split into ``_realised`` and ``_unrealised`` (2026-12-24), at average
     cost, as in the portfolio console: a sale, or a put settled at expiry, banks its gain or loss,
     and the rest is the mark on what is still held.
+
+    ``start`` (2026-12-24) counts from a later day of the same run: each part becomes its change since
+    that day, in points of the portfolio's value ON that day. The hedge is not restarted.
     """
     spot = series["spot"].astype(float)
     equity = series["equity"].astype(float)
@@ -170,14 +172,12 @@ def hedge_attribution(series, blotter, underlying):
     out["traded_units"] = out["underlying"] - out["start_units"]
     # Realised comes from the fills, through the same Position the simulator and the live book use.
     # Unrealised is what remains of the exact total, so the two parts always add up to it.
-    held, banked = {}, {"underlying": [], "options": []}
-    for f in blotter.itertuples():
-        leg = "underlying" if f.symbol == underlying else "options"
-        gain = held.setdefault(f.symbol, Position(f.symbol)).apply_fill(f)
-        banked[leg].append((pd.Timestamp(f.ts), gain))
-    for leg, rows in banked.items():
-        gains = pd.DataFrame(rows, columns=["ts", "gain"]).groupby("ts")["gain"].sum()
-        done = gains.cumsum().reindex(out.index, method="ffill").fillna(0.0).astype(float)
+    gains = realised_gains(blotter, underlying)
+    for leg in ("underlying", "options"):
+        done = gains[leg].cumsum().reindex(out.index, method="ffill").fillna(0.0)
         out[f"{leg}_realised"] = done / equity.iloc[0] * 100.0
         out[f"{leg}_unrealised"] = out[leg] - out[f"{leg}_realised"]
+    if start is not None:
+        out = out.loc[start:]
+        out = (out - out.iloc[0]) * 100.0 / (100.0 + out["total"].iloc[0])
     return out
