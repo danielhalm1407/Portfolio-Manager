@@ -2452,7 +2452,7 @@ def _message_columns(log, ids, prefix):
     # WHY THIS IS THE WHOLE IMPLEMENTATION.
     # req_error_log / req_notice_log already hold, per order id, a LIST of
     # (code, text) — which is exactly one row of the wide frame. Handing pandas
-    # a ragged list of lists NaN-pads the short rows for us, so there is no
+    # those lists, padded with None to one length, is all it takes, so there is no
     # explode (that reshapes rows, not columns) and no json_normalize (that is
     # for nested dicts, and these are flat tuples).
     #
@@ -2472,7 +2472,10 @@ def _message_columns(log, ids, prefix):
     cells = [[f"{code} {text}" for code, text in log.get(i, ())] for i in ids]
     if not any(cells):
         return pd.DataFrame(index=range(len(ids)))
-    wide = pd.DataFrame(cells)
+    # Pad the short rows ourselves. pandas 2 filled them with None, pandas 3 fills with NaN, and
+    # NaN is truthy, so "is there a second error?" would answer yes on an order that had one.
+    width = max(len(row) for row in cells)
+    wide = pd.DataFrame([row + [None] * (width - len(row)) for row in cells], dtype=object)
     # Columns come back as 0..N-1; name them 1-based, since "error_1" reads as the
     # first error and "error_0" reads as a mistake.
     wide.columns = [f"{prefix}_{n + 1}" for n in range(wide.shape[1])]

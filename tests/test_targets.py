@@ -140,3 +140,13 @@ def test_implied_text_for_yield_reads_as_bond_return():
     out = convert({"mid": 3.5, "unit": "% 10y yield, near term"}, ref, ("2026-12-08", 4.2), ("2026-12-18", 4.0), "2026-12-08")
     t = implied_text(out)
     assert "bond return" in t and "(assumed)" in t and "4.20% at call" in t
+    # The target rate is shown beside the current rate (2026-12-19).
+    assert "4.00% now, target 3.50%" in t
+
+
+def test_implied_text_shows_level_target():
+    from portutils.research.targets import convert, implied_text
+    ref = {"ticker": "^KS11", "name": "KOSPI"}
+    out = convert({"mid": 10000, "unit": "KOSPI level, 4 years"}, ref, ("2026-12-08", 5064), ("2026-12-18", 5064), "2026-12-08")
+    assert out["target"] == {"mid": 10000}
+    assert "5,064 now, target 10,000:" in implied_text(out)

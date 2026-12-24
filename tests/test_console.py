@@ -449,3 +449,41 @@ def test_orders_panel_falls_back_to_demo_before_the_first_run(monkeypatch):
     monkeypatch.setattr(console_data, "load_live_payload", lambda session_id=None: None)
     rows, meta = console_data.load_live_suggestions()
     assert meta["demo"] is True and rows and all(r.demo for r in rows)
+
+
+# ---- Refresh sources (2026-12-19): IBKR first, Yahoo only fills what IBKR lacks ----
+
+def _refresh_fakes(monkeypatch, tmp_path, ib, yh):
+    import console_data as cd
+    monkeypatch.setattr(cd, "MARKET_DIR", tmp_path)
+    monkeypatch.setattr(cd, "_pull_ibkr", lambda *a: (ib, "" if ib is not None else "TWS not reachable"))
+    monkeypatch.setattr(cd, "_pull_yahoo", lambda *a: (yh, "" if yh is not None else "Yahoo returned no bars"))
+    monkeypatch.setattr(cd, "refresh_reference_levels", lambda: "rate and index levels refreshed")
+    return cd
+
+
+def test_refresh_keeps_ibkr_and_fills_gaps_from_yahoo(monkeypatch, tmp_path):
+    days = pd.to_datetime(["2026-12-17", "2026-12-18"])
+    ib = pd.DataFrame({"SPY": [700.0, np.nan]}, index=days)
+    yh = pd.DataFrame({"SPY": [999.0, 727.0], "BARC": [397.0, 401.0]}, index=days)
+    cd = _refresh_fakes(monkeypatch, tmp_path, ib, yh)
+    ok, msg = cd.refresh_prices(["SPY", "BARC"], "2026-12-17", "2026-12-18")
+    assert ok and "Yahoo fallback" in msg
+    out = pd.read_csv(next(tmp_path.glob("console_prices_*.csv")), index_col="Date")
+    # IBKR's 700 stays even though Yahoo says 999; Yahoo fills IBKR's empty day and BARC.
+    assert out.loc["2026-12-17", "SPY"] == 700.0
+    assert out.loc["2026-12-18", "SPY"] == 727.0
+    assert out.loc["2026-12-18", "BARC"] == 401.0
+
+
+def test_refresh_falls_back_to_yahoo_when_tws_closed(monkeypatch, tmp_path):
+    yh = pd.DataFrame({"SPY": [727.0]}, index=pd.to_datetime(["2026-12-18"]))
+    cd = _refresh_fakes(monkeypatch, tmp_path, None, yh)
+    ok, msg = cd.refresh_prices(["SPY"], "2026-12-18", "2026-12-18")
+    assert ok and "Yahoo only" in msg and "TWS not reachable" in msg
+
+
+def test_refresh_with_no_source_ticked_does_nothing(monkeypatch, tmp_path):
+    cd = _refresh_fakes(monkeypatch, tmp_path, None, None)
+    ok, _ = cd.refresh_prices(["SPY"], sources=[])
+    assert not ok and not list(tmp_path.glob("*.csv"))

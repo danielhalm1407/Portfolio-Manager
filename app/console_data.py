@@ -316,40 +316,156 @@ def ib_window(start, end, today=None) -> tuple[str, str]:
     return duration, end_date
 
 
-def refresh_prices(symbols, start=None, end=None) -> tuple[bool, str]:
-    """Pull daily closes for [start, end] from TWS into a NEW stamped file. Returns (ok, message).
+def refresh_prices(symbols, start=None, end=None, sources=("ibkr", "yahoo")) -> tuple[bool, str]:
+    """Pull daily closes for [start, end] into a NEW stamped file. Returns (ok, message).
 
     Never overwrites: data/raw/ is append-only, so each pull is its own file and the loader
     picks the newest. On any failure the previous file stays the source.
+
+    SOURCES (user, 2026-12-19): the Refresh menu's tick boxes, both ticked by default.
+      ibkr          daily closes from TWS (the first choice)
+      yahoo         Yahoo closes; with IBKR ticked too, Yahoo only FILLS what IBKR lacks
+                    (tickers TWS cannot price, days it returned nothing). IBKR is never
+                    replaced where it has a close. Yahoo also refreshes the rate and index
+                    levels behind the themes page's implied returns.
+    With IBKR ticked and TWS closed, Yahoo alone still refreshes, and the message says so.
     """
-    if not tws_reachable():
-        return False, f"TWS not reachable on {TWS_HOST}:{TWS_PORT}; showing the last pull"
-    # Imported here, not at module top: ibapi is heavy and only a Refresh needs it.
-    from portutils.ingestion.ibkr_requests import get_equity_data
+    sources = set(sources or ())
+    if not sources:
+        return False, "no source ticked; nothing refreshed"
     today = pd.Timestamp.today().normalize()
     start = pd.Timestamp(start) if start else pd.Timestamp(year=today.year - 1, month=1, day=1)
     end = pd.Timestamp(end) if end else today
+    name = f"console_prices_{datetime.now():%Y%m%d_%H%M%S}.csv"
+    notes = []
+
+    ib = None
+    if "ibkr" in sources:
+        ib, msg = _pull_ibkr(symbols, start, end, today)
+        if ib is None:
+            notes.append(msg)
+    yh = None
+    if "yahoo" in sources:
+        yh, msg = _pull_yahoo(symbols, start, end)
+        if yh is None:
+            notes.append(msg)
+        # The rate and index levels (^TNX, KOSPI, ...) behind implied returns: Yahoo is their
+        # only source, so a Yahoo refresh brings them up to date too.
+        notes.append(refresh_reference_levels())
+
+    if ib is None and yh is None:
+        return False, "; ".join(notes) + "; showing the last pull"
+    # IBKR FIRST: every IBKR close stays; Yahoo only fills the cells IBKR left empty.
+    if ib is not None and yh is not None:
+        merged = ib.combine_first(yh)
+        filled = int(merged.notna().sum().sum() - ib.notna().sum().sum())
+        how = f"IBKR + Yahoo fallback ({filled} closes filled)"
+    else:
+        merged = ib if ib is not None else yh
+        how = "IBKR" if ib is not None else "Yahoo only"
+    # Trim to the window asked for, then write, so the file on disk holds exactly that window.
+    merged = merged[(merged.index >= start) & (merged.index <= end + pd.Timedelta(days=1))].sort_index()
+    if merged.empty:
+        return False, "refresh returned no bars inside the chosen window"
+    MARKET_DIR.mkdir(parents=True, exist_ok=True)
+    merged.rename_axis("Date").reset_index().assign(Date=lambda d: d["Date"].dt.strftime("%Y-%m-%d")) \
+        .to_csv(MARKET_DIR / name, index=False)
+    text = (f"{how}: {merged.shape[1]} symbols, {start:%d %b %y} → {end:%d %b %y}, into {name}")
+    return True, "; ".join([text] + [n for n in notes if n])
+
+
+def _pull_ibkr(symbols, start, end, today) -> tuple[pd.DataFrame | None, str]:
+    # ============================================================================
+    # THE TWS PULL (the Refresh button's only source before 2026-12-19). Returns a
+    # Date-indexed wide frame of closes, or (None, why) so the caller can fall back.
+    # ============================================================================
+    if not tws_reachable():
+        return None, f"TWS not reachable on {TWS_HOST}:{TWS_PORT}"
+    # Imported here, not at module top: ibapi is heavy and only a Refresh needs it.
+    from portutils.ingestion.ibkr_requests import get_equity_data
     duration, end_date = ib_window(start, end, today)
     syms = sorted(s for s in set(symbols) if s not in NON_US)
-    name = f"console_prices_{datetime.now():%Y%m%d_%H%M%S}.csv"
     try:
-        # output_dir=None: the rows are trimmed to [start, end] below and THEN written, so the
-        # file on disk holds exactly the window asked for.
+        # output_dir=None: the rows are trimmed to [start, end] by the caller and THEN written,
+        # so the file on disk holds exactly the window asked for.
         df = get_equity_data(symbols=syms, host=TWS_HOST, port=TWS_PORT, duration=duration,
                              end_date=end_date, client_id=REFRESH_CLIENT_ID, output_dir=None,
                              output_format="combined")
     except Exception as exc:  # a failed pull must leave the page usable
-        return False, f"refresh failed: {exc}"
+        return None, f"IBKR refresh failed: {exc}"
     if df is None or len(df) == 0:
-        return False, "refresh returned no bars; showing the last pull"
-    dates = pd.to_datetime(df["Date"])
-    df = df[(dates >= start) & (dates <= end + pd.Timedelta(days=1))]
-    if df.empty:
-        return False, "refresh returned no bars inside the chosen window"
-    MARKET_DIR.mkdir(parents=True, exist_ok=True)
-    df.to_csv(MARKET_DIR / name, index=False)
-    return True, (f"refreshed {len(syms)} symbols, {start:%d %b %y} → {end:%d %b %y}, "
-                  f"into {name}")
+        return None, "IBKR returned no bars"
+    df = df.copy()
+    df["Date"] = pd.to_datetime(df["Date"]).dt.normalize()
+    out = df.set_index("Date").sort_index().astype(float)
+    # Tickers whose IBKR contract is another security count as no IBKR data (the store's
+    # IBKR_WRONG_LISTING, 2026-12-19), so Yahoo fills them here too.
+    from portutils.ingestion.price_store import IBKR_WRONG_LISTING
+    return out.drop(columns=[c for c in out.columns if c in IBKR_WRONG_LISTING]), ""
+
+
+def _yahoo_symbols(symbols) -> dict[str, str]:
+    # Ticker -> Yahoo symbol. The price store's manifest knows each listing's Yahoo symbol
+    # (BARC -> BARC.L, 5MVL -> 5MVL.DE), so London and European lines price in the same units
+    # as the store; anything it does not know is asked for under its own name.
+    known = {}
+    try:
+        inst = json.loads((STORE_DIR / "manifest.json").read_text(encoding="utf-8"))["instruments"]
+        known = {k: v.get("yahoo_symbol") for k, v in inst.items()}
+    except (OSError, ValueError, KeyError):
+        pass
+    out = {}
+    for t in sorted(set(symbols)):
+        y = known.get(t) or t
+        # Entries such as "personal cache (currency-normalised)" are notes, not symbols.
+        out[t] = y if " " not in y else t
+    return out
+
+
+def _pull_yahoo(symbols, start, end) -> tuple[pd.DataFrame | None, str]:
+    # ============================================================================
+    # THE YAHOO PULL: unadjusted daily closes for every symbol in one download.
+    # Returns a Date-indexed wide frame named by OUR tickers, or (None, why).
+    # ============================================================================
+    try:
+        import yfinance as yf
+    except ImportError:
+        return None, "yfinance is not installed"
+    mapping = _yahoo_symbols(symbols)
+    try:
+        raw = yf.download(sorted(set(mapping.values())), start=f"{start:%Y-%m-%d}",
+                          end=f"{end + pd.Timedelta(days=1):%Y-%m-%d}", progress=False,
+                          auto_adjust=False, group_by="column", threads=True)
+    except Exception as exc:  # a failed pull must leave the page usable
+        return None, f"Yahoo refresh failed: {exc}"
+    if raw is None or raw.empty or "Close" not in raw:
+        return None, "Yahoo returned no bars"
+    close = raw["Close"]
+    if isinstance(close, pd.Series):
+        close = close.to_frame(next(iter(mapping.values())))
+    back = {}
+    for t, y in mapping.items():
+        if y in close.columns:
+            back[t] = close[y]
+    if not back:
+        return None, "Yahoo returned no bars"
+    out = pd.DataFrame(back)
+    out.index = pd.to_datetime(out.index).tz_localize(None).normalize()
+    return out.dropna(how="all").astype(float), ""
+
+
+def refresh_reference_levels() -> str:
+    """Re-run fetch_reference_levels.py (Yahoo closes for the themes page's targets); a one-line note."""
+    import subprocess
+    import sys
+    script = ROOT / "src" / "pipelines" / "fetch_reference_levels.py"
+    try:
+        done = subprocess.run([sys.executable, str(script)], capture_output=True, text=True, timeout=180)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return f"rate and index levels not refreshed: {exc}"
+    if done.returncode != 0:
+        return "rate and index levels not refreshed: " + (done.stderr.strip().splitlines() or ["error"])[-1]
+    return "rate and index levels refreshed"
 
 
 # ---- Saved views and the portfolio library (plans 10-02.1 / 10-02.2) -----------------------
@@ -902,3 +1018,52 @@ def save_summary_version(row_id: str, text: str, replace: str | None = None) -> 
     with SUMMARY_VERSIONS.open("a", encoding="utf-8") as f:
         f.write(json.dumps(row, ensure_ascii=False) + "\n")
     return name
+
+
+# ---- Approvals and edited justifications (17-12 backlog, user 2026-12-19) -------------------
+# Both append-only beside the summary versions, with no transcript text (the user's and the
+# model's own words), so tracked in git like them. An approval is tied to the exact TEXT it
+# approved: once the text is edited, the old approval no longer applies, and the new text
+# can be approved before or after any further edit.
+APPROVALS = ROOT / "data" / "processed" / "theme_scores" / "approvals.jsonl"
+# A user's edit of one answer's justification. The ledger row's own summary stays as the model
+# wrote it; the page shows the newest edit, and approving the justification never approves the
+# response's score (that stays the ledger's status).
+JUSTIFICATIONS = ROOT / "data" / "processed" / "theme_scores" / "justification_versions.jsonl"
+
+
+def _append_jsonl(path: Path, row: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
+def _utc_now() -> str:
+    from datetime import timezone
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def text_approved(kind: str, key: str, text: str) -> bool:
+    """Is this exact text approved? kind 'summary' (key = sub-theme id) or 'justification' (cell key)."""
+    last = None
+    for a in _read_jsonl(APPROVALS):
+        if a.get("kind") == kind and a.get("key") == key and a.get("text") == text:
+            last = a
+    return bool(last and last.get("approved"))
+
+
+def set_text_approved(kind: str, key: str, text: str, approved: bool) -> None:
+    """Append an approval (or its withdrawal) for this exact text."""
+    _append_jsonl(APPROVALS, {"kind": kind, "key": key, "text": text, "approved": bool(approved),
+                              "author": "user", "created": _utc_now()})
+
+
+def justification_text(key: str, model_text: str) -> tuple[str, bool]:
+    """(text shown, edited?): the newest user edit of this answer's justification, else the model's."""
+    edits = [j for j in _read_jsonl(JUSTIFICATIONS) if j.get("key") == key]
+    return (edits[-1]["text"], True) if edits else (model_text, False)
+
+
+def save_justification(key: str, text: str) -> None:
+    """Append the user's edited justification for one answer (cell key)."""
+    _append_jsonl(JUSTIFICATIONS, {"key": key, "text": text, "author": "user", "created": _utc_now()})
