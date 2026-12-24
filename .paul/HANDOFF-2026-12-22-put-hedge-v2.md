@@ -1,5 +1,7 @@
 # Handoff: put hedge V2, re-entry and use of proceeds
 
+> **Current plan:** [13-06-PLAN.md](phases/13-walk-forward-validation/13-06-PLAN.md) has the strategy, the tests and the results. This file is the background record; where they differ, the plan is right.
+
 **Date:** 2026-12-22
 **Read first:** this file, then `research/put_option_hedging/put_hedging_report.md`.
 **Question to settle:** is a rolled and monetised SPY put hedge good enough to use with real money, and with which re-entry rule and use of proceeds?

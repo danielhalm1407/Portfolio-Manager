@@ -204,6 +204,30 @@ def ticker_colour_map(symbols, overrides=None):
 # rebalancing study is the distinction, so it gets its own unambiguous pair.
 SPLIT_COLOURS = {"realised": "#2ca02c", "unrealised": "#f0c040", "total": INK}
 
+# When colour already means something else (a holding, a strategy), realised and unrealised are told
+# apart by TEXTURE instead: solid is banked, a diagonal hatch is still at risk. The portfolio console
+# introduced it and the strategy attributions share it (2026-12-24, user).
+#
+# How strongly each instrument's band is filled when COLOUR is the strategy: the underlying heavier,
+# its options lighter, so one colour carries both.
+INSTRUMENT_STRENGTH = {"underlying": 1.0, "options": 0.45}
+
+
+def split_fill(colour, kind, strength=1.0, hatch="/"):
+    """Fill settings of one ``realised`` or ``unrealised`` band, for ``go.Scatter(**...)``.
+
+    ``hatch`` is the direction of the lines, for charts that lay one set of bands over another.
+    """
+    r, g, b = (int(colour[i:i + 2], 16) for i in (1, 3, 5))
+    shade = lambda alpha: f"rgba({r},{g},{b},{round(alpha * strength, 4)})"  # noqa: E731
+    if kind == "realised":
+        return dict(fillcolor=shade(0.85))
+    # The SAME colour as a diagonal hatch over a faint tint, so the two read apart even for a dark
+    # shade on the dark background, where a lower opacity alone looked almost identical.
+    return dict(fillcolor=shade(0.18),
+                fillpattern=dict(shape=hatch, fgcolor=colour if strength == 1 else shade(1.0),
+                                 size=6, solidity=0.4))
+
 # The attribution residual: whatever a book's equity did that weights-times-returns cannot explain
 # (slippage, uninvested cash). Neutral grey on purpose — it must not read as one of the
 # instruments, and it must be distinguishable from every TICKER_COLOURS entry above.
@@ -301,7 +325,7 @@ SIDE_LEGEND_MARGIN_R = 260
 # rather than by choosing a number: `fig_overlay_values` (2 rows) and `fig_put_paths_market` /
 # `fig_ladder` (3 rows) all read from here. Values are the ones already in use across the repo,
 # centralised here rather than left as three separate literals that could drift.
-STACKED_FIGURE_HEIGHT = {2: 820, 3: 900}
+STACKED_FIGURE_HEIGHT = {2: 820, 3: 900, 4: 1080}
 
 
 def _is_secondary_axis(fig, key):

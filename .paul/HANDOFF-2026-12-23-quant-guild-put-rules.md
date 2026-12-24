@@ -1,5 +1,7 @@
 # Handoff: which Quant Guild put rules to bring into Portfolio-Manager
 
+> **Current plan:** [13-06-PLAN.md](phases/13-walk-forward-validation/13-06-PLAN.md) has the strategy, the tests and the results. This file is the background record; where they differ, the plan is right.
+
 **Date:** 2026-12-23
 **Status:** proposal. The user wants to look more closely before anything is built. Do not start coding from this file without their go-ahead.
 **Read first:** `.paul/HANDOFF-2026-12-22-put-hedge-v2.md`. It holds the results so far and the order of work. This file adds to its steps 4 and 5 and does not replace it.

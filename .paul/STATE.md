@@ -21,7 +21,7 @@ rules into the order ledger). Phase 4 — reopened 2026-08-03 for plan 04-05 (ex
 
 ## Current Position
 
-**2026-12-22 put hedge V1 published, V2 handed off:** resume from `.paul/HANDOFF-2026-12-22-put-hedge-v2.md`. Step 1 (premium funding, V1 restated) done 2026-12-23 at the user's direct request, no plan file, uncommitted. Step 2 (spike haircut, bid/ask costs) done the same day; both cost gates fail. Same day the user chose cash reserve first then SPY, no upside cap, and to keep the 2 and 5 point cost gates. Next: confirm the settings proposed in `.paul/HANDOFF-2026-12-23-quant-guild-put-rules.md`, then size (step 6) before steps 4 and 5.
+**2026-12-22 put hedge V1 published, V2 handed off:** resume from `.paul/HANDOFF-2026-12-22-put-hedge-v2.md`. Step 1 (premium funding, V1 restated) done 2026-12-23 at the user's direct request, no plan file, uncommitted. Step 2 (spike haircut, bid/ask costs) done the same day; both cost gates fail. Same day the user chose cash reserve first then SPY, no upside cap, and to keep the 2 and 5 point cost gates. The user then replaced the reserve with all proceeds into SPY. **Plan 13-06** (`phases/13-walk-forward-validation/13-06-PLAN.md`) holds the strategy, tests and results: 75% size passes both cost gates, and stepping down to a lower strike protects best of the new selling rules. APPLY done, UNIFY not run.
 
 **2026-12-07 dashboard controls follow-up (direct user request):** Right-hand row menus now
 follow the left-hand chart mode. P&L offers Realised / Unrealised / Both presets and a shared

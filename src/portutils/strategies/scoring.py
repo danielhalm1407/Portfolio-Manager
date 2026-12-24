@@ -32,6 +32,9 @@ import pandas as pd
 OPEN = "OPEN"
 ROLL = "ROLL"
 MONETISE = "MONETISE"
+# A paying put swapped for a lower strike with the SAME expiry (SteppedPutRule, plan 13-06). It opens
+# and closes on one bar like a roll, but it is an early sale: the expiry is what tells them apart.
+STEP = "STEP"
 
 # ============================================================================
 # THE INDICATIVE WINDOW SET (13-02 Task 1, AC-4).
@@ -266,7 +269,7 @@ def classify_option_events(blotter, underlying):
     -------
     DataFrame
         One row per BAR on which an option fill happened, with ``ts``, ``event`` (OPEN / ROLL /
-        MONETISE), ``n_open``, ``n_close``, ``closed_value`` and ``opened_premium``.
+        STEP / MONETISE), ``n_open``, ``n_close``, ``closed_value`` and ``opened_premium``.
     """
     # ============================================================================
     # HOW OPEN AND CLOSE ARE TOLD APART — and why `side` cannot do it.
@@ -308,7 +311,11 @@ def classify_option_events(blotter, underlying):
         n_open = int(grp["opening"].sum())
         n_close = int((~grp["opening"]).sum())
         if n_open and n_close:
-            event = ROLL
+            # The expiry is the "@b<bar>" at the end of OptionLeg.symbol. A roll moves to a later
+            # one; a step keeps it. No rule before 13-06 reopens into the same expiry on one bar.
+            expiry = grp["symbol"].str.rsplit("@", n=1).str[-1]
+            same = set(expiry[grp["opening"]]) == set(expiry[~grp["opening"]])
+            event = STEP if same else ROLL
         elif n_close:
             event = MONETISE
         else:
