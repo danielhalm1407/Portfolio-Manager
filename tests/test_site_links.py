@@ -1,6 +1,6 @@
 """Every link between the published pages lands on a page, and a heading, that exists.
 
-The main put-hedging report links to individual headings in its three appendices. Those anchors
+The main put-hedging report links to individual headings in its appendices. Those anchors
 are generated from heading text, so rewording a heading in an appendix silently breaks the link;
 this test names it instead. Reads the committed HTML only, so it needs no data and no network.
 """

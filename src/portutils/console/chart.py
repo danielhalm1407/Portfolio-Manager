@@ -36,7 +36,7 @@ import pandas as pd
 import plotly.graph_objects as go
 
 from portutils.analysis.performance import ReturnAttribution
-from portutils.viz.theme import INK, GRID, PAPER_BG, PLOT_BG
+from portutils.viz.theme import INK, GRID, PAPER_BG, PLOT_BG, split_fill
 
 from .hedge import HEDGE_COLOUR
 from .metrics import window
@@ -419,9 +419,8 @@ def _add_pnl_split(fig, prices, wts, shift_weights, by_leg, legs, leg_colour, co
             # Realised: a solid fill. Unrealised: the SAME colour as a diagonal hatch over a faint
             # tint, so the two read apart even for a dark shade on the dark background, where a
             # lower opacity alone looked almost identical.
-            fill = (dict(fillcolor=_rgba(col, 0.85)) if kind == "realised" else
-                    dict(fillcolor=_rgba(col, 0.18),
-                         fillpattern=dict(shape="/", fgcolor=col, size=6, solidity=0.4)))
+            # (The recipe is theme.split_fill, shared with the strategy attributions.)
+            fill = split_fill(col, kind)
             # Same sign split as the stacked mode; hover on the positive trace with the full value.
             # Legend: one GROUP per leg, titled with the leg's name, holding two items,
             # "realised" and "unrealised". Clicking the title toggles the whole leg; clicking an

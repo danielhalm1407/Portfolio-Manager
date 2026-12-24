@@ -997,6 +997,93 @@ class PortfolioBudgetPutRule(_ProfitableMonetiseMixin, ProtectivePutRule):
 # find the money, and here finds it by selling SPY.
 # ============================================================================
 
+class SteppedPutRule(BudgetMatchedPutRule):
+    """Sell the hedge in STEPS as the market falls, rather than all at once (plan 13-06).
+
+    A step is due when the underlying closes ``monetise_drawdown`` below its highest close since the
+    last step and the put is worth at least ``monetise_min_multiple`` x its cost. It is tested on
+    every bar. Two ways to take a step:
+
+    ``step_mode="slice"`` sells ``1 / slices`` of the puts bought at the last roll. Nothing is
+    bought back before the next scheduled roll.
+
+    ``step_mode="down"`` sells every put and buys the SAME NUMBER at ``floor`` x the current spot,
+    keeping the expiry. A lower strike with the same expiry is always the cheaper put, so a step
+    always releases money. If the new strike would not be lower, no step is taken.
+
+    The rule never goes FLAT, so the re-entry gate and ``max_flat_bars`` are never consulted: the
+    scheduled roll always restores the full hedge. What happens to the money released is not
+    decided here (see ``SellToFundRule``).
+    """
+
+    def __init__(self, floor=0.90, step_mode="down", slices=3, **kw):
+        # Stored before super().__init__, because reset() runs inside it (see ProtectivePutRule).
+        if step_mode not in ("slice", "down"):
+            raise ValueError(f"step_mode must be 'slice' or 'down', got {step_mode!r}")
+        self.step_mode = step_mode
+        self.slices = int(slices)
+        super().__init__(floor=floor, **kw)
+        # The other trigger would sell on the option's price, which is not what a step means here.
+        if self.monetise_drawdown is None:
+            raise ValueError("SteppedPutRule needs monetise_drawdown, the size of one step")
+
+    def _monetise_trigger(self, spot):
+        # On an expiry bar the roll settles the put and buys the next one, so a step as well would
+        # trade the same position twice.
+        if self.calendar.is_roll_day(self._bar, self._period_start_bar):
+            return None
+        # A put struck lower than the present one, or nothing to do. This matters after a rally:
+        # 5% off a much higher peak can still leave the new strike above the old one.
+        if self.step_mode == "down" and self.floor * spot >= self._legs[0]["leg"].strike:
+            return None
+        return super()._monetise_trigger(spot)
+
+    def _monetise(self, ts, spot, book, fired):
+        # Takes the place of the base's sell-everything-and-go-FLAT. Only one long put is ever open.
+        entry = self._legs[0]
+        leg, px = entry["leg"], self._price(entry, spot)
+        depth, mult = self._drawdown_now(spot), self._multiple_now(spot)
+        iv_now = self._iv_now() if self.vol_mode == "v2" else None
+        # The size of a slice is fixed by what was bought, not by what is left, so three slices
+        # finish the position instead of shrinking for ever.
+        slice_qty = entry.setdefault("slice_qty", entry["qty"] / self.slices)
+        sold = entry["qty"] if self.step_mode == "down" else min(slice_qty, entry["qty"])
+        deltas = {leg.symbol: -sold}
+        self._closing.append((leg, px, sold))
+        self._log(ts, "close", leg.symbol, -sold, px, "step", strike=leg.strike,
+                  premium=entry["premium"], pnl_per_unit=px - entry["premium"],
+                  trigger=fired, drawdown=depth, multiple=mult, iv=iv_now)
+
+        if self.step_mode == "down":
+            # Same count and same expiry, lower strike. Sized by count and not by the budget: this
+            # is the hedge already paid for, moved down, not a new purchase.
+            new = {"leg": OptionLeg(self.underlying, "P", self.floor * spot, open_bar=self._bar,
+                                    expiry_bar=leg.expiry_bar, rate=self.rate,
+                                    div_yield=self.div_yield),
+                   "qty": sold, "spot_ref": spot, "premium": 0.0}
+            new["premium"] = self._price(new, spot)
+            deltas[new["leg"].symbol] = sold
+            self._opening.append((new["leg"], new["premium"]))
+            self._log(ts, "open", new["leg"].symbol, sold, new["premium"], "step",
+                      strike=new["leg"].strike, premium=new["premium"], pnl_per_unit=0.0,
+                      drawdown=depth, iv=iv_now)
+            self._legs = [new]
+            # The next step is judged on what THIS put cost.
+            self._long_premium = new["premium"]
+        else:
+            entry["qty"] -= sold
+            # Float dust left by the last slice counts as nothing.
+            if entry["qty"] <= 1e-9 * slice_qty:
+                self._legs = []
+                self._long_premium = 0.0
+
+        # The bar's history row keeps the numbers the step was decided on, as in the base.
+        self._monetise_readout = {"drawdown": depth, "multiple": mult}
+        # The next step needs a further fall from here, not from the old peak.
+        self._peak = spot
+        return deltas
+
+
 def book_cash(book):
     """Uninvested money in a Book: what it started with, plus realised P&L, less the cost of what
     it still holds. Needs no marks. Negative means the book is borrowing."""
@@ -1016,9 +1103,14 @@ class SellToFundRule(RebalanceRule):
     option rule's trades and marks through, and adds the SPY sale the premium needs on the same bar.
     Money from selling puts stays in cash and earns nothing, as in V1, so only the funding changes.
     The number of puts is still sized on the units held BEFORE the funding sale.
+
+    ``reinvest=True`` (plan 13-06) is the other half: cash left after an option trade buys the
+    underlying on the same bar, so money from a sale is never idle and new puts are paid for by
+    selling it again.
     """
 
-    def __init__(self, overlay):
+    def __init__(self, overlay, reinvest=False):
+        self.reinvest = bool(reinvest)
         # The option rule being funded. It keeps its own state, events and history.
         self.overlay = overlay
 
@@ -1042,6 +1134,9 @@ class SellToFundRule(RebalanceRule):
             if units > book.position(underlying).qty:
                 raise ValueError(f"{ts}: premium exceeds the {underlying} held")
             deltas[underlying] = deltas.get(underlying, 0.0) - units
+        elif self.reinvest and cash > 1e-9:
+            underlying = self.overlay.underlying
+            deltas[underlying] = deltas.get(underlying, 0.0) + cash / prices[underlying]
         return deltas
 
     def synthetic_marks(self, ts, prices, book):

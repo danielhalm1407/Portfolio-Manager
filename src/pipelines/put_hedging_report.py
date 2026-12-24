@@ -84,6 +84,7 @@ FIGURE_AT = {
     "In the calm period": "calm",
     "In the mixed period": "mixed",
     "In 2026": "latest",
+    "Initial results show that reinvesting": "size",
 }
 
 
@@ -534,11 +535,15 @@ def robustness_values():
 
 def export_put_hedging_report(out_path=OUT_PATH):
     """Render the report. Returns the path."""
-    return build_report(
-        figures=build_figures(), write_up=WRITE_UP, out_path=out_path, figure_at=FIGURE_AT,
+    # Appendix D's one figure and its numbers come from its own builder, so the two pages cannot
+    # disagree. Imported here because that module imports this one.
+    import pipelines.put_hedging_v2_report as v2
+    size, d_values = v2.excerpt()
+    page = build_report(
+        figures={**build_figures(), "size": size}, write_up=WRITE_UP, out_path=out_path, figure_at=FIGURE_AT,
         plotly_src="../assets/plotly.min.js", 
         # The 2026 comparisons in Appendix C are quoted here too, from the same runs.
-        values={**ext.page_values(), **robustness_values()},
+        values={**ext.page_values(), **robustness_values(), **d_values},
         # Every heading level is a section: the periods are h3s and each carries its own chart.
         section_levels=(2, 3),
         # This page IS the top of the research, so its up-link goes to the project's front door.
@@ -546,8 +551,11 @@ def export_put_hedging_report(out_path=OUT_PATH):
         header_note=("Figures are fully interactive. Generated from {source_link} by "
                      "<code>python -m pipelines.put_hedging_report</code> on {built}."),
         footer_note=("Portfolio Manager. Put prices are modelled from historic implied "
-                     "volatility, with no trading costs. The hedge was chosen in-sample, and only "
-                     "the period after 18 September 2026 played no part in the choice."))
+                     "volatility, with no trading costs except in the results from Appendix D. The "
+                     "hedge was chosen in-sample, and only the period after 18 September 2026 "
+                     "played no part in the choice."))
+    v2._append(page, v2._SIZE_SCRIPT)
+    return page
 
 
 def main():

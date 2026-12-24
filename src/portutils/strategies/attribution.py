@@ -40,6 +40,9 @@ import itertools
 import numpy as np
 import pandas as pd
 
+from ..analysis.performance import ReturnAttribution
+from ..portfolio.book import Position
+from .blotter import positions
 from .instruments.pricing import black_scholes_put
 from .instruments.vol import synthetic_iv_surface
 
@@ -136,3 +139,45 @@ def attribute_leg(spot, iv, strike, open_ts, expiry_bar, rate=0.02, div_yield=0.
                      **{k: v / p0 for k, v in parts.items()},
                      "multiple_full_tenor": full / p0})
     return pd.DataFrame(rows).set_index("date")
+
+
+def hedge_attribution(series, blotter, underlying):
+    """Split a hedged portfolio's cumulative return into the underlying it held and its options.
+
+    Added 2026-12-23 (plan 13-06). The arithmetic is ``ReturnAttribution``'s, on the units actually
+    held each day: yesterday's units earn today's price change. Cash earns nothing in these runs, so
+    everything the underlying does not explain is the options, INCLUDING the bid/ask paid on them.
+
+    Returns a per-day frame in points of starting value (100 = the start), where ``underlying`` +
+    ``options`` = ``total`` on every day. ``underlying`` is split again into ``start_units`` (what
+    the first day's holding would have earned if never touched) and ``traded_units`` (the effect of
+    selling the underlying to buy puts, and of buying it with what the puts raised).
+
+    Each instrument is also split into ``_realised`` and ``_unrealised`` (2026-12-24), at average
+    cost, as in the portfolio console: a sale, or a put settled at expiry, banks its gain or loss,
+    and the rest is the mark on what is still held.
+    """
+    spot = series["spot"].astype(float)
+    equity = series["equity"].astype(float)
+    units = positions(blotter, underlying, index=series.index)["units"]
+    weights = pd.DataFrame({underlying: units * spot / equity})
+    res = ReturnAttribution(weights, spot.pct_change().fillna(0.0).to_frame(underlying),
+                            # Weights are after the day's trades, so they earn from the next day.
+                            shift_weights=True, equity=equity, residual_label="options").run()
+    out = pd.DataFrame({"underlying": res.cum_col[underlying], "options": res.cum_col["options"],
+                        "total": res.wealth_change})
+    out["start_units"] = units.iloc[0] * (spot - spot.iloc[0]) / equity.iloc[0] * 100.0
+    out["traded_units"] = out["underlying"] - out["start_units"]
+    # Realised comes from the fills, through the same Position the simulator and the live book use.
+    # Unrealised is what remains of the exact total, so the two parts always add up to it.
+    held, banked = {}, {"underlying": [], "options": []}
+    for f in blotter.itertuples():
+        leg = "underlying" if f.symbol == underlying else "options"
+        gain = held.setdefault(f.symbol, Position(f.symbol)).apply_fill(f)
+        banked[leg].append((pd.Timestamp(f.ts), gain))
+    for leg, rows in banked.items():
+        gains = pd.DataFrame(rows, columns=["ts", "gain"]).groupby("ts")["gain"].sum()
+        done = gains.cumsum().reindex(out.index, method="ffill").fillna(0.0).astype(float)
+        out[f"{leg}_realised"] = done / equity.iloc[0] * 100.0
+        out[f"{leg}_unrealised"] = out[leg] - out[f"{leg}_realised"]
+    return out

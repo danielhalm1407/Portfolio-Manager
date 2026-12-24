@@ -91,6 +91,8 @@ Portfolio-Manager/
 │   ├── optimisation/         optimising put option moneyness
 │   ├── probing/              option price dynamics over recent drawdowns
 │   ├── put-hedging/          the main put-hedging report
+│   ├── put-hedging-v2/       hedge size, gradual selling and reinvestment (Appendix D)
+│   ├── put-hedging-v2-appendix/  each selling rule's attribution and trades (Appendix D.1)
 │   └── validation/           option hedge structures over the GFC
 ├── src/
 │   ├── pipelines/            eighteen runnable scripts, two of which trade

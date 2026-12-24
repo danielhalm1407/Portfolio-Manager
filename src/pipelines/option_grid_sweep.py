@@ -180,7 +180,7 @@ def load_full(reload=False):
 def run_config(floor=0.90, monetise_drawdown=None, window=None, rule_cls=BudgetMatchedPutRule,
                spot=None, iv=None, reentry_iv=LADDER_REENTRY_IV,
                max_flat_bars=LADDER_MAX_FLAT_BARS, quiet=False, underlying=UNDERLYING,
-               fund_premium=False, **rule_kwargs):
+               fund_premium=False, reinvest=False, **rule_kwargs):
     """One parameter combination over one window. THE single code path for every step of 13-02.
 
     Parameters
@@ -207,6 +207,9 @@ def run_config(floor=0.90, monetise_drawdown=None, window=None, rule_cls=BudgetM
     fund_premium : bool
         False (V1, every published page) pays premium from cash that may go negative at no charge.
         True (put hedge V2, 2026-12-23) sells the underlying whenever cash cannot cover it.
+    reinvest : bool
+        With ``fund_premium``, also buys the underlying with any cash left after an option trade
+        (plan 13-06). False leaves it in cash, as V1 does.
 
     Returns
     -------
@@ -216,6 +219,8 @@ def run_config(floor=0.90, monetise_drawdown=None, window=None, rule_cls=BudgetM
         this plan's frames and 13-01's cannot differ), ``blotter``, ``history``, ``rule``,
         ``elapsed``, ``spot``, and the parameters themselves under ``params``.
     """
+    if reinvest and not fund_premium:
+        raise ValueError("reinvest needs fund_premium: the same wrapper does both")
     # ------------------------------------------------------------------------
     # THE WINDOW. Sliced from the already-loaded full series rather than reloaded, so changing
     # one parameter in a live session costs a simulator run and nothing else.
@@ -273,7 +278,7 @@ def run_config(floor=0.90, monetise_drawdown=None, window=None, rule_cls=BudgetM
                              # The wrapper replaces the rule in the list; `rule` itself is still what
                              # the events, history and sizing below are read from.
                              [BuyAndHoldRule({underlying: 1.0}),
-                              SellToFundRule(rule) if fund_premium else rule],
+                              SellToFundRule(rule, reinvest) if fund_premium else rule],
                              book=Book(base_equity=float(spot.iloc[0])),
                              starting_capital=float(spot.iloc[0]),
                              ledger=NarrowLedger())

@@ -870,6 +870,8 @@ wrong vol. Two changes to how the work is done, one to what is built:
   questions. Methodology background lives in the `obsidian_notes` vault at
   `Knowledge/Finance/Quant finance/Out-of-sample validation of strategy parameters.md`
 
+- [ ] 13-06: Put hedge V2, size and step selling. **APPLY done 2026-12-23**, UNIFY not run, at `phases/13-walk-forward-validation/13-06-PLAN.md`. 75% of V1's budget passes both cost gates in-sample.
+
 - [ ] 13-05 (PARKED 2026-12-22, user: "let's hold back on that"): Confidence bands on the spline of
   score against strike. Return to it after the put-hedging write-up is cleaned up. Not planned yet.
   - **Why:** the P-spline peaks near 0.91x at the 8% trigger, but fitted to every individual score it

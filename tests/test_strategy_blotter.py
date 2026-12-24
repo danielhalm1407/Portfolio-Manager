@@ -1,0 +1,204 @@
+"""The shared read-back of an option strategy: events, holdings, trade log, attribution, hovers."""
+
+import re
+
+import numpy as np
+import pytest
+
+import pipelines.option_grid_figures as gridfig
+from portutils.strategies.attribution import hedge_attribution
+from portutils.strategies.blotter import cost_basis, leg_terms, positions, trade_log
+from portutils.strategies.ratchet import ratchet_put
+from portutils.strategies.scoring import MONETISE, ROLL, STEP, classify_option_events
+from test_put_steps import _run, _steps
+
+
+def test_a_step_down_is_not_mistaken_for_a_roll():
+    res = _run("down", spread=0.02)
+    events = classify_option_events(res["blotter"], "SPY").set_index("ts")["event"]
+    assert list(events.index[events == STEP]) == list(_steps(res)["ts"])
+    assert (events == ROLL).any()
+
+
+def test_rules_that_never_step_classify_as_before():
+    assert STEP not in set(classify_option_events(_run().get("blotter"), "SPY")["event"])
+
+
+@pytest.mark.parametrize("mode", [None, "slice", "down"])
+def test_holdings_agree_with_the_rule_and_explain_equity(mode):
+    res = _run(mode, spread=0.02)
+    held = positions(res["blotter"], "SPY", index=res["series"].index)
+    rule = res["rule"]
+    assert held["contracts"].iloc[-1] == pytest.approx(sum(e["qty"] for e in rule._legs))
+    # On a day with no puts and no cash, SPY held is the whole portfolio.
+    bare = held["contracts"] == 0
+    np.testing.assert_allclose((held["units"] * res["series"]["spot"])[bare],
+                               res["series"]["equity"][bare].astype(float))
+
+
+@pytest.mark.parametrize("mode", [None, "slice", "down"])
+def test_attribution_adds_up_every_day(mode):
+    res = _run(mode, spread=0.02)
+    a = hedge_attribution(res["series"], res["blotter"], "SPY")
+    np.testing.assert_allclose(a["underlying"] + a["options"], a["total"], atol=1e-9)
+    np.testing.assert_allclose(a["start_units"] + a["traded_units"], a["underlying"], atol=1e-9)
+    equity = res["series"]["equity"].astype(float)
+    np.testing.assert_allclose(a["total"], (equity / equity.iloc[0] - 1) * 100, atol=1e-9)
+    # The options leg is the puts' cash flows plus what is still held, counted from the fills.
+    puts = res["blotter"][res["blotter"]["symbol"] != "SPY"]
+    rule = res["rule"]
+    open_value = sum(e["qty"] * rule._price(e, res["spot"].iloc[-1]) for e in rule._legs)
+    expected = (open_value - puts["notional"].sum()) / equity.iloc[0] * 100
+    assert a["options"].iloc[-1] == pytest.approx(expected)
+
+
+def test_trade_log_says_why_and_what_is_left():
+    res = _run("slice", spread=0.02)
+    log = trade_log(res["series"], res["blotter"], "SPY")
+    sales = log[log["event"] == MONETISE]
+    assert len(sales) == len(_steps(res))
+    assert (sales["drawdown"] >= 0.05).all() and (sales["multiple"] >= 1).all()
+    assert (sales["units_traded"] > 0).all() and (sales["options_sold"] != "").all()
+    assert leg_terms("SPY P 625.94 @b63") == ("P", 625.94, 63) and leg_terms("SPY") is None
+
+
+def test_every_trade_is_marked_with_the_full_read_out_in_every_panel():
+    res = _run("down", spread=0.02)
+    fig = gridfig.fig_moneyness_stack({"Step": res}, res["spot"], positions=True)
+    n = len(classify_option_events(res["blotter"], "SPY"))
+    trades = [t for t in fig.data if t.mode == "markers" and t.customdata is not None]
+    # Each visible marker has an invisible twin that makes its hover win over the line below it.
+    marked, twins = [t for t in trades if t.opacity != 0], [t for t in trades if t.opacity == 0]
+    assert len(twins) == len(marked) and all(t.marker.size == 6 for t in twins)
+    assert fig.data[-len(twins):] == tuple(twins)
+    for axis in ("y", "y2", "y3", "y4"):
+        assert sum(len(t.x) for t in marked if (t.yaxis or "y") == axis) == n
+    # A slot the hover names but the data lacks prints as raw "%{customdata[..]}" on the page.
+    slots = {int(i) for i in re.findall(r"customdata\[(\d+)\]", gridfig.POSITION_HOVER)}
+    assert all(len(t.customdata[0]) > max(slots) for t in marked)
+
+
+def test_figures_without_positions_are_unchanged():
+    res = _run()
+    fig = gridfig.fig_moneyness_stack({"V1": res}, res["spot"])
+    assert "yaxis4" not in fig.to_plotly_json()["layout"]
+    assert STEP not in {t.name for t in fig.data}
+    assert all("held after" not in (t.hovertemplate or "") for t in fig.data)
+
+
+@pytest.mark.parametrize("mode", [None, "slice", "down"])
+def test_realised_and_unrealised_add_up_and_follow_the_fills(mode):
+    res = _run(mode, spread=0.02)
+    a = hedge_attribution(res["series"], res["blotter"], "SPY")
+    for leg in ("underlying", "options"):
+        np.testing.assert_allclose(a[f"{leg}_realised"] + a[f"{leg}_unrealised"], a[leg], atol=1e-9)
+    held = positions(res["blotter"], "SPY", index=a.index)
+    # With no puts held there is nothing left to mark, so the whole of their return is realised.
+    np.testing.assert_allclose(a["options_unrealised"][held["contracts"] == 0], 0.0, atol=1e-6)
+    # Realised moves only on a day with a sale or an expiry.
+    blot = res["blotter"]
+    sold = set(blot[(blot["symbol"] != "SPY") & (blot["side"] < 0)]["ts"])
+    moved = a.index[a["options_realised"].diff().abs() > 1e-9]
+    assert len(moved) and set(moved) <= sold
+
+
+def _both():
+    runs = {"V1": _run(spread=0.02), "Step": _run("down", spread=0.02)}
+    colours = {"V1": "#d95926", "Step": "#199e70"}
+    return runs, colours
+
+
+def test_one_chart_opens_on_the_chosen_strategies_and_every_trace_has_its_switches():
+    runs, colours = _both()
+    fig = gridfig.fig_equity_and_attribution(runs, colours, opened=["V1"])
+    switches = {t.meta["key"] for t in fig.data if t.meta and "key" in t.meta}
+    assert {"V1", "Step", "underlying", "options", "realised", "unrealised", STEP} <= switches
+    for t in fig.data:
+        keys = t.meta["keys"] if t.meta else []
+        # A key with no switch could never be turned off, which is the fault this replaced.
+        assert set(keys) <= switches
+        if "Step" in keys:
+            assert t.visible == "legendonly"
+    assert {t.meta["keys"][1] for t in fig.data if t.mode == "markers" and t.meta["keys"]} <= switches
+
+
+def test_hover_gives_each_part_once_and_colour_is_the_strategy():
+    runs, colours = _both()
+    for fig in (gridfig.fig_equity_and_attribution(runs, colours),
+                gridfig.fig_hedge_attribution(runs, colours)):
+        for label, res in runs.items():
+            a = hedge_attribution(res["series"], res["blotter"], "SPY")
+            bands = [t for t in fig.data if t.stackgroup and t.meta["keys"][0] == label]
+            told = [t for t in bands if t.hoverinfo != "skip"]
+            assert sorted(t.name for t in told) == sorted({t.name for t in bands})
+            for t in told:
+                _, leg, kind = t.meta["keys"]
+                np.testing.assert_allclose(t.customdata, a[f"{leg}_{kind}"], atol=0.051)
+                assert (t.fillpattern.shape is None) == (kind == "realised")
+            # Stacked bands reach the total line.
+            np.testing.assert_allclose(sum(np.asarray(t.y) for t in bands), a["total"], atol=1e-6)
+            total = [t for t in fig.data if t.name == label and t.legendgroup == f"return {label}"]
+            assert len(total) == 1 and total[0].line.color == colours[label]
+
+
+@pytest.mark.parametrize("mode", [None, "slice", "down"])
+def test_cost_basis_is_the_price_that_returns_the_starting_capital(mode):
+    res = _run(mode, spread=0.02)
+    c = cost_basis(res["series"], res["blotter"], "SPY")
+    equity, spot = res["series"]["equity"].astype(float), res["series"]["spot"].astype(float)
+    assert (c["cash"] >= -1e-9).all()
+    bare = positions(res["blotter"], "SPY", index=c.index)["contracts"] == 0
+    # With no puts held, the portfolio is ahead of its start by units x (price - basis) exactly.
+    np.testing.assert_allclose((equity - equity.iloc[0])[bare],
+                               (c["units"] * (spot - c["basis"]))[bare], atol=1e-6)
+
+
+def _falling():
+    res = _run()
+    return res["series"]["spot"].astype(float), res["series"]["iv"].astype(float)
+
+
+def test_ratchet_reproduces_the_lecture_accounting():
+    spot, iv = _falling()
+    res = ratchet_put(spot, iv)
+    # The lecture's own arithmetic (haqep.py, lines 1318 to 1422), written out independently.
+    start, premium = 100_000.0, 2_500.0
+    shares0 = (start - premium) / spot.iloc[0]
+    harvested = (np.maximum(spot.iloc[0] - spot, 0) * shares0).cummax()
+    bought = np.maximum(harvested - premium, 0).diff().fillna(0) / spot
+    shares = shares0 + bought.cumsum()
+    assert bought.sum() > 0
+    c = cost_basis(res["series"], res["blotter"], "SPY")
+    np.testing.assert_allclose(c["basis"], start / shares)
+    np.testing.assert_allclose(res["series"]["equity"].iloc[1:] / spot.iloc[0] * start,
+                               (shares * spot).iloc[1:])
+
+
+@pytest.mark.parametrize("priced", [False, True])
+def test_ratchet_books_every_trade_and_never_borrows(priced):
+    spot, iv = _falling()
+    res = ratchet_put(spot, iv, priced=priced)
+    c = cost_basis(res["series"], res["blotter"], "SPY")
+    np.testing.assert_allclose(c["cash"], 0.0, atol=1e-9)
+    a = hedge_attribution(res["series"], res["blotter"], "SPY")
+    np.testing.assert_allclose(a["underlying"] + a["options"], a["total"], atol=1e-9)
+    assert (classify_option_events(res["blotter"], "SPY")["event"] == STEP).any()
+
+
+def test_a_market_price_for_the_put_buys_less_spy():
+    spot, iv = _falling()
+    free, paid = (ratchet_put(spot, iv, priced=p) for p in (False, True))
+    units = [cost_basis(r["series"], r["blotter"], "SPY")["units"].iloc[-1] for r in (free, paid)]
+    assert units[1] < units[0]
+
+
+def test_cost_basis_figure_has_a_switch_for_everything_it_draws():
+    runs, colours = _both()
+    fig = gridfig.fig_cost_basis(runs, colours, opened=["V1"])
+    switches = {t.meta["key"] for t in fig.data if t.meta and "key" in t.meta}
+    assert {"SPY", "V1", "Step", STEP} <= switches
+    for t in fig.data:
+        assert set(t.meta["keys"]) <= switches
+        assert ("Step" in t.meta["keys"]) == (t.visible == "legendonly")
+    basis = next(t for t in fig.data if t.name == "V1" and t.showlegend)
+    np.testing.assert_allclose(basis.y, cost_basis(runs["V1"]["series"], runs["V1"]["blotter"], "SPY")["basis"])
