@@ -50,6 +50,7 @@ from portutils.strategies import scoring
 from portutils.strategies.attribution import hedge_attribution
 from portutils.strategies.blotter import cost_basis
 from portutils.strategies.blotter import positions as held_positions
+from portutils.strategies.blotter import realised_gains
 from portutils.strategies.scoring import MONETISE, OPEN, ROLL, STEP, classify_option_events
 from portutils.viz import theme
 from portutils.viz.legend_filters import enable as legend_filters_on
@@ -118,10 +119,16 @@ POSITION_HOVER = ("portfolio %{customdata[13]:.3f}<br>"
                   "%{customdata[12]} drawdown %{customdata[5]:.1%}<br>"
                   "put worth %{customdata[6]:.2f}x its cost<br>"
                   "implied vol %{customdata[7]:.1%}<br>"
-                  "options sold for %{customdata[3]:.2f}, bought for %{customdata[2]:.2f}<br>"
-                  "options held after %{customdata[9]:.2f}<br>"
-                  "%{customdata[12]} units traded %{customdata[11]:+.3f}, held after "
-                  "%{customdata[10]:.3f}<br>"
+                  "options sold %{customdata[14]:.2f} for $%{customdata[3]:.2f} "
+                  "(%{customdata[18]:+.2f} points)<br>"
+                  "options bought %{customdata[8]:.2f} for $%{customdata[2]:.2f} "
+                  "(%{customdata[19]:+.2f} points)<br>"
+                  "profit realised on options $%{customdata[20]:+.2f} "
+                  "(%{customdata[21]:+.2f} points)<br>"
+                  "options held: %{customdata[16]:.2f} before, traded %{customdata[15]:+.2f}, "
+                  "%{customdata[9]:.2f} after<br>"
+                  "%{customdata[12]} units held: %{customdata[17]:.3f} before, traded "
+                  "%{customdata[11]:+.3f}, %{customdata[10]:.3f} after<br>"
                   "state %{customdata[4]}")
 
 
@@ -148,8 +155,11 @@ def event_customdata(events, frame, blotter, underlying="SPY", positions=False):
     budget sizing the hover says how many puts the money actually bought, and under one-per-unit
     sizing it says roughly 1.
 
-    ``positions=True`` appends the five columns ``POSITION_HOVER`` also reads: options held, units
-    held and units traded after the day's fills, the underlying's name and the rebased portfolio.
+    ``positions=True`` appends the columns ``POSITION_HOVER`` also reads: options held, units held and
+    units traded after the day's fills, the underlying's name, the rebased portfolio, then options
+    sold, the net change in options, the options and units held before the day, and what the options
+    sold and bought were worth in points: percent of the portfolio's value on ``frame``'s first day,
+    the unit of the attribution charts. The dollar amounts beside them are per starting unit.
     """
     ts = pd.DatetimeIndex(events["ts"])
     contracts = np.zeros(len(ts))
@@ -178,6 +188,18 @@ def event_customdata(events, frame, blotter, underlying="SPY", positions=False):
         columns += [held["contracts"].to_numpy(), held["units"].to_numpy(),
                     held["units_traded"].to_numpy(), np.full(len(ts), underlying, dtype=object),
                     _rebase(frame["equity"]).reindex(ts).to_numpy()]
+        net = held["contracts_traded"].to_numpy()
+        # Bought less the net change is what was sold. Rounded, so dust does not print as "-0.00".
+        columns += [np.round(contracts - net, 6) + 0.0, np.round(net, 6) + 0.0,
+                    np.round(held["contracts"].to_numpy() - net, 6) + 0.0,
+                    (held["units"] - held["units_traded"]).to_numpy()]
+        # Dollars alone were read as points (user, 2026-12-24), so the hover gives both.
+        point = float(frame["equity"].astype(float).iloc[0]) / 100.0
+        columns += [events["closed_value"].abs().to_numpy() / point,
+                    0.0 - events["opened_premium"].abs().to_numpy() / point]
+        # What the options sold made against their own cost, which is not what the swap released.
+        gain = realised_gains(blotter, underlying)["options"].reindex(ts).fillna(0.0).to_numpy()
+        columns += [np.round(gain, 6) + 0.0, np.round(gain / point, 6) + 0.0]
     return np.column_stack(columns)
 
 
@@ -747,7 +769,7 @@ def fig_moneyness_stack(results, spot, title="", reentry_iv=None, underlying="SP
             # The box that lists every series is headed by the date, so no line repeats it.
             if tr.mode != "markers" and tr.hovertemplate:
                 tr.hovertemplate = tr.hovertemplate.replace("%{x|%Y-%m-%d}<br>", "")
-        legend_filters_on(fig)
+        legend_filters_on(fig, spot.index)
         _hover_targets(fig)
     # Subplot titles are annotations, so they inherit neither the axis font nor apply_export_theme's
     # stamp — a label left on Plotly's default near-black vanishes into the dark export surface.
@@ -757,12 +779,15 @@ def fig_moneyness_stack(results, spot, title="", reentry_iv=None, underlying="SP
     return _inline_theme(fig)
 
 
-def _trade_markers(res, line, label, colour, underlying, size=8):
+def _trade_markers(res, line, label, colour, underlying, size=8, start=None):
     """One marker trace per kind of trade, sitting on ``line``, with the shared read-out.
 
     Each is hidden by its strategy OR by its kind in the legend (``viz.legend_filters``).
     """
     events = classify_option_events(res["blotter"], underlying)
+    series = res["series"].loc[start:]
+    if len(events):
+        events = events[pd.to_datetime(events["ts"]) >= series.index[0]]
     out = []
     for kind, symbol in {**EVENT_SYMBOL, **STEP_SYMBOL}.items():
         rows = events[events["event"] == kind]
@@ -774,7 +799,7 @@ def _trade_markers(res, line, label, colour, underlying, size=8):
             showlegend=False,
             marker=dict(color=colour, symbol=symbol, size=size,
                         line=dict(color=theme.INK, width=0.8)),
-            customdata=event_customdata(rows, res["series"], res["blotter"], underlying, True),
+            customdata=event_customdata(rows, series, res["blotter"], underlying, True),
             hovertemplate=("<b>" + kind + "</b> " + label + "  %{x|%Y-%m-%d}<br>"
                            + POSITION_HOVER + "<extra></extra>")), label, kind))
     return out
@@ -784,9 +809,10 @@ def _trade_markers(res, line, label, colour, underlying, size=8):
 _BANDS = [(leg, kind) for kind in ("realised", "unrealised") for leg in ("underlying", "options")]
 
 
-def _attribution_traces(a, label, colour, underlying, stack, hatch="/"):
+def _attribution_traces(a, held, label, colour, underlying, stack, hatch="/"):
     """One strategy's bands and total line. Colour is the strategy, strength of fill the instrument,
-    and texture whether it is banked (``theme.split_fill``).
+    and texture whether it is banked (``theme.split_fill``). As in the console, a solid line is the
+    realised total and a dashed one realised plus unrealised. ``held`` is ``blotter.positions``.
 
     Every band answers a hover with its own value, under the strategy's name (2026-12-24, user).
     """
@@ -809,14 +835,25 @@ def _attribution_traces(a, label, colour, underlying, stack, hatch="/"):
             out.append(tag(go.Scatter(
                 x=a.index, y=part.to_numpy(), stackgroup=f"{side}{stack}", mode="lines",
                 name=f"{label} {leg} {kind}", showlegend=False, **read, **group,
-                line=dict(color=fill["fillcolor"], width=0.5), **fill), label, leg, kind))
+                line=dict(color=fill["fillcolor"], width=0.5), **fill), label, f"{label}|{leg}|{kind}"))
     out.append(tag(go.Scatter(
         x=a.index, y=a["total"].to_numpy(), name=label, showlegend=False, **group,
         # Listed before its parts, although it is drawn after them.
-        legendrank=1, line=dict(color=colour, width=2.2),
-        customdata=(a[["underlying", "options"]].round(1) + 0.0).to_numpy(),
+        legendrank=1, line=dict(color=colour, width=2.2, dash="dash"),
+        customdata=np.column_stack([a[["underlying", "options"]].round(1) + 0.0,
+                                    held[["units", "contracts"]].reindex(a.index)]),
+        # Holdings sit on this line because it stays when the bands are switched off.
         hovertemplate=("<b>Total %{y:+.1f}</b> = " + underlying + " %{customdata[0]:+.1f}, puts "
-                       "%{customdata[1]:+.1f}<extra></extra>")), label))
+                       "%{customdata[1]:+.1f}<br>holds %{customdata[2]:.3f} " + underlying
+                       + " units, %{customdata[3]:.2f} puts<extra></extra>")),
+        label, f"{label}|total"))
+    realised = a["underlying_realised"] + a["options_realised"]
+    out.append(tag(go.Scatter(
+        x=a.index, y=realised.to_numpy(), name=f"{label} realised total", showlegend=False, **group,
+        legendrank=2, line=dict(color=colour, width=2.2),
+        customdata=(realised.round(1) + 0.0).to_numpy(),
+        hovertemplate="Realised total %{customdata:+.1f}<extra></extra>"),
+        label, f"{label}|realised total"))
     return out
 
 
@@ -832,36 +869,47 @@ def _trade_keys(fig, underlying, results):
                 marker=dict(color=theme.INK, symbol=symbol, size=9)), key=kind), row=1, col=1)
 
 
-def _attribution_keys(fig, underlying, results):
-    """The legend rows shared by both attribution figures: kinds of trade, then parts of return."""
-    _trade_keys(fig, underlying, results)
-    grey = theme.RESIDUAL_COLOUR
-    strength = theme.INSTRUMENT_STRENGTH
-    for key, name, fill in (
-            ("underlying", f"{underlying} (stronger)",
-             theme.split_fill(grey, "realised", strength["underlying"])),
-            ("options", "Puts (lighter)", theme.split_fill(grey, "realised", strength["options"])),
-            ("realised", "Realised (solid)", theme.split_fill(grey, "realised")),
-            ("unrealised", "Unrealised (hatched)", theme.split_fill(grey, "unrealised"))):
-        fig.add_trace(tag(go.Scatter(
-            x=[None], y=[None], mode="lines", fill="tozeroy", name=name, legendgroup="parts",
-            legendgrouptitle=dict(text="Return From"), hoverinfo="skip",
-            line=dict(color=grey, width=0.5), **fill), key=key), row=1, col=1)
+def _part_keys(fig, label, colour, underlying, hatch="/", listed=True, shaded=True):
+    """One strategy's own legend section: its two totals, then each instrument's realised and
+    unrealised part, every one a switch (2026-12-24, user). With ``shaded`` off, the four parts
+    start switched off and only the two total lines are drawn."""
+    group = dict(legendgroup=f"parts {label}", legendgrouptitle=dict(text=label), showlegend=listed,
+                 x=[None], y=[None], mode="lines", hoverinfo="skip")
+    for key, name, dash in (("realised total", "Realised total", "solid"),
+                            ("total", "Realised + unrealised", "dash")):
+        fig.add_trace(tag(go.Scatter(name=name, line=dict(color=colour, width=2.2, dash=dash),
+                                     **group), key=f"{label}|{key}", section=label), row=1, col=1)
+    for leg, name in (("underlying", underlying), ("options", "Puts")):
+        for kind in ("realised", "unrealised"):
+            fill = theme.split_fill(colour, kind, theme.INSTRUMENT_STRENGTH[leg], hatch)
+            fig.add_trace(tag(go.Scatter(
+                name=f"{name} {kind}", fill="tozeroy",
+                visible=True if shaded else "legendonly", line=dict(color=fill["fillcolor"], width=0.5),
+                **fill, **group), key=f"{label}|{leg}|{kind}", section=label), row=1, col=1)
 
 
-def fig_equity_and_attribution(results, colours, underlying="SPY", opened=None, title="", sub=""):
+def fig_equity_and_attribution(results, colours, underlying="SPY", opened=None, title="", sub="",
+                               start=None, shaded=None):
     """Every strategy on one chart: its value above, and where its return came from below.
 
     ``results`` is ``fig_moneyness_stack``'s shape and ``colours`` maps each label to its colour.
     ``opened`` names the strategies shown at first; the rest wait in the legend, since more than
     two sets of overlaid areas cannot be read. In the lower panel each strategy stacks on its own,
-    so its bands add up to its own line.
+    so its bands add up to its own dashed line.
+
+    ``start`` opens the chart on a later day of the same runs, with every value and part counted from
+    that day: how each strategy, holding what it held by then, did afterwards.
+
+    ``shaded`` names the strategies whose realised and unrealised areas are filled at first
+    (2026-12-24, user). The rest open on their two total lines, as overlapping areas are hard to
+    read, and their areas wait in the legend. By default every strategy is shaded.
     """
     opened = list(results) if opened is None else opened
+    shaded = list(results) if shaded is None else shaded
     fig = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.06,
                         row_heights=[0.45, 0.55],
                         subplot_titles=("Portfolio value", "Return attribution"))
-    spot = next(iter(results.values()))["series"]["spot"]
+    spot = next(iter(results.values()))["series"]["spot"].loc[start:]
     fig.add_trace(go.Scatter(
         x=spot.index, y=_rebase(spot).to_numpy(), name=f"{underlying} only", legendgroup="rules",
         legendgrouptitle=dict(text="Strategies"),
@@ -870,8 +918,9 @@ def fig_equity_and_attribution(results, colours, underlying="SPY", opened=None, 
     marks = []
     for i, (label, res) in enumerate(results.items()):
         colour, visible = colours[label], True if label in opened else "legendonly"
-        a = hedge_attribution(res["series"], res["blotter"], underlying)
-        equity = _rebase(res["series"]["equity"])
+        a = hedge_attribution(res["series"], res["blotter"], underlying, start)
+        held = held_positions(res["blotter"], underlying, index=res["series"].index)
+        equity = _rebase(res["series"]["equity"].loc[start:])
         # The value line is the strategy's switch: it hides everything drawn for it, in both panels.
         fig.add_trace(tag(go.Scatter(
             x=equity.index, y=equity.to_numpy(), name=label, legendgroup="rules",
@@ -880,21 +929,27 @@ def fig_equity_and_attribution(results, colours, underlying="SPY", opened=None, 
             hovertemplate=label + " %{y:.3f}<extra></extra>"),
             label, key=label), row=1, col=1)
         # Neighbouring strategies hatch in different directions, so where they overlap all still show.
-        for tr in _attribution_traces(a, label, colour, underlying, label, "/\\|"[i % 3]):
-            fig.add_trace(tr.update(visible=visible), row=2, col=1)
+        for tr in _attribution_traces(a, held, label, colour, underlying, label, "/\\|"[i % 3]):
+            # Only the areas belong to a stack. The two total lines follow the strategy alone.
+            area_off = tr.stackgroup and label not in shaded
+            fig.add_trace(tr.update(visible="legendonly" if area_off else visible), row=2, col=1)
         for row, line in ((1, equity), (2, a["total"])):
             marks += [(row, tr.update(visible=visible))
-                      for tr in _trade_markers(res, line, label, colour, underlying)]
+                      for tr in _trade_markers(res, line, label, colour, underlying, start=start)]
     # Trades last, so that no line or area covers one.
     for row, tr in marks:
         fig.add_trace(tr, row=row, col=1)
-    _attribution_keys(fig, underlying, results)
+    _trade_keys(fig, underlying, results)
+    # Only the strategies drawn have their parts listed. Switching one on adds its section.
+    for i, label in enumerate(results):
+        _part_keys(fig, label, colours[label], underlying, "/\\|"[i % 3], label in opened,
+                   label in shaded)
     _hover_targets(fig)
     fig.add_hline(y=0.0, row=2, col=1, line=dict(color=theme.INK, width=1))
     _set_title(fig, title, sub)
     fig.update_layout(height=theme.STACKED_FIGURE_HEIGHT[3])
     theme.apply_side_legend(fig)
-    legend_filters_on(fig)
+    legend_filters_on(fig, spot.index)
     fig.update_yaxes(title_text="Value (Start = 1.0)", row=1, col=1)
     fig.update_yaxes(title_text="Points of Starting Value", row=2, col=1)
     for ann in fig.layout.annotations:
@@ -902,21 +957,23 @@ def fig_equity_and_attribution(results, colours, underlying="SPY", opened=None, 
     return _inline_theme(fig)
 
 
-def fig_cost_basis(results, colours, underlying="SPY", opened=None, title="", sub=""):
+def fig_cost_basis(results, colours, underlying="SPY", opened=None, title="", sub="", start=None):
     """What each unit of the underlying has cost under each strategy, how many it holds, and its value.
 
     The first panel answers "is monetising the puts bringing my cost down?", after the Quant Guild
     chart in episode 116. The basis is ``strategies.blotter.cost_basis``: below the underlying's
     price, the portfolio is ahead of where it started even if its puts are worth nothing. The second
     panel separates a basis that fell because units were bought from one that fell because cash was
-    kept. ``results``, ``colours`` and ``opened`` are as in ``fig_equity_and_attribution``.
+    kept. ``results``, ``colours``, ``opened`` and ``start`` are as in ``fig_equity_and_attribution``;
+    the basis itself always counts from the first day of the run.
     """
     opened = list(results) if opened is None else opened
     fig = make_subplots(rows=3, cols=1, shared_xaxes=True, vertical_spacing=0.05,
                         row_heights=[0.46, 0.24, 0.30],
                         subplot_titles=(f"{underlying} price and effective cost basis",
                                         f"Units of {underlying} held", "Portfolio value"))
-    spot = next(iter(results.values()))["series"]["spot"].astype(float)
+    bought = float(next(iter(results.values()))["series"]["spot"].iloc[0])
+    spot = next(iter(results.values()))["series"]["spot"].astype(float).loc[start:]
     group = dict(legendgroup="rules", legendgrouptitle=dict(text="Strategies"))
     # Buying and holding: the price itself, one unit, and a basis that never moves.
     for row, y, text in ((1, spot, "price %{y:.1f}"), (3, _rebase(spot), "only %{y:.3f}")):
@@ -925,27 +982,29 @@ def fig_cost_basis(results, colours, underlying="SPY", opened=None, title="", su
             line=dict(color=theme.CATEGORICAL[0], width=2),
             hovertemplate=f"{underlying} {text}<extra></extra>"),
             underlying, key=underlying if row == 1 else None), row=row, col=1)
-    fig.add_hline(y=spot.iloc[0], row=1, col=1,
+    fig.add_hline(y=bought, row=1, col=1,
                   line=dict(color=theme.CATEGORICAL[0], width=1.2, dash="dash"),
-                  annotation_text=f"{underlying} bought at the start, {spot.iloc[0]:.1f}",
+                  annotation_text=f"{underlying} bought at the start, {bought:.1f}",
                   annotation_position="bottom right")
     marks = []
     for label, res in results.items():
         colour, visible = colours[label], True if label in opened else "legendonly"
-        c = cost_basis(res["series"], res["blotter"], underlying)
-        lines = ((1, c["basis"], " effective basis %{y:.1f}, cash %{customdata:.1f}"),
-                 (2, c["units"], " %{y:.3f} units"),
-                 (3, _rebase(res["series"]["equity"]), " %{y:.3f}"))
+        c = cost_basis(res["series"], res["blotter"], underlying).loc[start:]
+        puts = held_positions(res["blotter"], underlying, index=res["series"].index)["contracts"]
+        read = np.column_stack([c["cash"], puts.loc[start:]])
+        lines = ((1, c["basis"], " effective basis %{y:.1f}, cash %{customdata[0]:.1f}"),
+                 (2, c["units"], " %{y:.3f} units, %{customdata[1]:.2f} puts"),
+                 (3, _rebase(res["series"]["equity"].loc[start:]), " %{y:.3f}"))
         for row, line, text in lines:
             fig.add_trace(tag(go.Scatter(
                 x=line.index, y=line.to_numpy(), name=label, showlegend=row == 1, visible=visible,
-                customdata=c["cash"].to_numpy(), **group,
+                customdata=read, **group,
                 # Units change only on a trade, so the first two panels move in steps.
                 line=dict(color=colour, width=2, shape="linear" if row == 3 else "hv"),
                 hovertemplate=label + text + "<extra></extra>"),
                 label, key=label if row == 1 else None), row=row, col=1)
             marks += [(row, tr.update(visible=visible))
-                      for tr in _trade_markers(res, line, label, colour, underlying, size=7)]
+                      for tr in _trade_markers(res, line, label, colour, underlying, 7, start)]
     for row, tr in marks:
         fig.add_trace(tr, row=row, col=1)
     _trade_keys(fig, underlying, results)
@@ -953,7 +1012,7 @@ def fig_cost_basis(results, colours, underlying="SPY", opened=None, title="", su
     _set_title(fig, title, sub)
     fig.update_layout(height=theme.STACKED_FIGURE_HEIGHT[4])
     theme.apply_side_legend(fig)
-    legend_filters_on(fig)
+    legend_filters_on(fig, spot.index)
     for row, text in enumerate(("Price per Unit ($)", f"{underlying} Units", "Value (Start = 1.0)"), 1):
         fig.update_yaxes(title_text=text, row=row, col=1)
     for ann in fig.layout.annotations:
@@ -974,18 +1033,21 @@ def fig_hedge_attribution(results, colours, underlying="SPY", title="", sub=""):
                         vertical_spacing=0.035, subplot_titles=list(results))
     for row, (label, res) in enumerate(results.items(), start=1):
         a = hedge_attribution(res["series"], res["blotter"], underlying)
-        for tr in _attribution_traces(a, label, colours[label], underlying, row):
+        held = held_positions(res["blotter"], underlying, index=res["series"].index)
+        for tr in _attribution_traces(a, held, label, colours[label], underlying, row):
             fig.add_trace(tr, row=row, col=1)
         for tr in _trade_markers(res, a["total"], label, colours[label], underlying):
             fig.add_trace(tr, row=row, col=1)
         fig.add_hline(y=0.0, row=row, col=1, line=dict(color=theme.GRID, width=1))
         fig.update_yaxes(title_text="Points", row=row, col=1)
-    _attribution_keys(fig, underlying, results)
+    _trade_keys(fig, underlying, results)
+    for label in results:
+        _part_keys(fig, label, colours[label], underlying)
     _hover_targets(fig)
     _set_title(fig, title, sub)
     fig.update_layout(height=210 * len(results) + 190)
     theme.apply_side_legend(fig)
-    legend_filters_on(fig)
+    legend_filters_on(fig, next(iter(results.values()))["series"].index)
     for ann in fig.layout.annotations:
         ann.font.size, ann.font.color = 12, theme.INK
     return _inline_theme(fig)

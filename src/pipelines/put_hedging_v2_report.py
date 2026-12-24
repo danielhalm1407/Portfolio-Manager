@@ -68,6 +68,9 @@ GUILD_COLOUR = {GUILD: theme.CATEGORICAL[6], GUILD_PRICED: theme.CATEGORICAL[7]}
 # Shown when a path chart opens. The other two are one click away in the legend, so the chart opens
 # on the comparison that matters instead of on six overlapping lines.
 OPEN = ("V1, cash", "step down, SPY", "all at 8%, SPY")
+# The one rule whose attribution areas are filled when a chart opens (2026-12-24, user). The
+# others open on their total lines, and their areas are one click away.
+SHADED = ("step down, SPY",)
 # The crisis charts stop near the low, which hides what SPY bought on the way down went on to earn.
 # The attribution therefore follows the same hedges, started the same day, to the end of 2010.
 PERIODS = {"crisis": report.PERIODS["crisis"][1:],
@@ -80,6 +83,8 @@ FIGURE_AT = {"three quarters of the size": "size",
              "through the 2007 to 2009 crisis": "crisis",
              "Value and return attribution of each rule": "attribution",
              "Effective cost basis of each rule, October 2007": "basis",
+             "Value and return attribution from the low": "attribution-low",
+             "Effective cost basis from the low": "basis-low",
              "Value and return attribution from January 2022": "attribution-2022",
              "Effective cost basis from January 2022": "basis-2022",
              "ends behind SPY over twenty years": "relative",
@@ -290,7 +295,8 @@ def fig_paths(runs, period, title):
                 tr.line.width = 3.4
     # The stack's own sub-line says fills carry no bid/ask, which is not true of these runs.
     gridfig._set_title(fig, title, f"{SIZE:.0%} size. IN-SAMPLE. Rebased to the first day. Colour = "
-                       "selling rule, shape = trade. Modelled put prices with a 2% spread.")
+                       "selling rule, shape = trade. Modelled put prices with a 2% spread. In the "
+                       "hovers, a point is 1% of the starting value.")
     return fig
 
 
@@ -346,6 +352,38 @@ def basis_table(cases, low):
     a, b = day(low), day(spy.index[-1])
     return ext._md_table(["Rule", f"Effective Cost Basis, {a}", "Units", "Return", f"Effective Cost Basis, {b}", "Units",
                           "Return", "Maximum Drawdown"], rows)
+
+
+def recovery_table(cases, low):
+    """What each rule did from the low of SPY, holding what it held by then."""
+    rows, out = [], {}
+    spot = next(iter(cases.values()))["series"]["spot"].astype(float)
+    spy = pd.DataFrame({"equity": spot, "spot": spot})
+    for name, r in {**cases, "SPY only": None}.items():
+        equity = (spy if r is None else r["series"])["equity"].astype(float)
+        # Half of the loss since the start, measured at the low, had been won back.
+        half = (equity.iloc[0] + equity[low]) / 2
+        back = equity.loc[low:][equity.loc[low:] >= half]
+        gain, share = equity.iloc[-1] / equity[low] - 1, (
+            (equity.iloc[-1] - equity[low]) / (equity.iloc[0] - equity[low]))
+        out[name] = {"gain": gain, "share": share, "half": back.index[0] if len(back) else None}
+        if r is None:
+            parts = ["1.00", "", points_text(gain * 100), ""]
+        else:
+            held = positions(r["blotter"], sweep.UNDERLYING, index=equity.index).loc[low]
+            a = hedge_attribution(r["series"], r["blotter"], sweep.UNDERLYING, low).iloc[-1]
+            parts = [f"{held['units']:.2f}", f"{held['contracts']:.2f}",
+                     points_text(a["underlying"]), points_text(a["options"])]
+        day = out[name]["half"]
+        rows.append([name] + parts + [report._pct(gain, True), f"{share:.0%}",
+                                      "Not by then" if day is None else f"{day.day} {day:%b %Y}"])
+    return ext._md_table(
+        ["Rule", "SPY Units at the Low", "Puts at the Low", "Return from SPY", "Return from Puts",
+         "Total Return", "Share of the Loss Recovered", "Half Recovered By"], rows), out
+
+
+def points_text(x):
+    return f"{x:+.1f}".replace("-", "−")
 
 
 def values(runs, d, table):
@@ -407,6 +445,10 @@ def values(runs, d, table):
     # ---- cost basis, and the lecture's rule beside ours ----
     crisis = {NAMES[r]: runs[(r, "recovery")] for r in key} | {GUILD: runs[(GUILD, "recovery")]}
     v["basis_table"] = basis_table(crisis, low)
+    v["recovery_table"], back = recovery_table(crisis, low)
+    for name, k in {**{NAMES[r]: k for r, k in key.items()}, "SPY only": "spy"}.items():
+        v[f"{k}_low_gain"] = report._pct(back[name]["gain"], True)
+        v[f"{k}_low_share"] = f"{back[name]['share']:.0%}"
     since = {NAMES[r]: runs[(r, "y2022")] for r in key} | {
         g: runs[(g, "y2022")] for g in (GUILD, GUILD_PRICED)}
     spot22 = runs[(GUILD, "y2022")]["series"]["spot"].astype(float)
@@ -427,6 +469,11 @@ def values(runs, d, table):
             v[f"{k}_putcash_{tag}"] = (f"{-rows['notional'].sum() / spot22.iloc[0] * 100:+.1f}"
                                        .replace("-", "−"))
         v[f"{k}_blotter22"] = blotter_table(trade_log(r["series"], r["blotter"], sweep.UNDERLYING))
+    # The lecture's own total, which leaves the withheld cash out.
+    taught = runs[(GUILD, "y2022")]
+    c = cost_basis(taught["series"], taught["blotter"], sweep.UNDERLYING)
+    v["guild_own_ret"] = report._pct(c.units.iloc[-1] * spot22.iloc[-1] / spot22.iloc[0] - 1, True)
+    v["guild_own_basis"] = f"{spot22.iloc[0] / c.units.iloc[-1]:.0f}"
     first_put = runs[(GUILD_PRICED, "y2022")]["blotter"].iloc[1]
     v["guild_put_price"] = f"{first_put['price'] / spot22.iloc[0]:.1%}"
     crisis_basis = cost_basis(*(runs[("step down, SPY", "recovery")][x] for x in ("series", "blotter")),
@@ -469,11 +516,19 @@ def build(show_values=False):
             BLOTTER_DIR / f"{period}_{name}.csv", index=False)
     colours = {NAMES[r]: COLOUR[r] for r in NAMES}
     sub = (f"{SIZE:.0%} size. IN-SAMPLE. Colour = selling rule. Areas: stronger = SPY, lighter = "
-           "puts, solid = realised, hatched = unrealised, and they add up to the line. "
-           f"Dashed: the low of SPY, {v['low_day']}.")
+           "puts, solid = realised, hatched = unrealised. Lines: solid = realised total, dashed = "
+           "realised + unrealised. "
+           "START"
+           f"Dashed upright: the low of SPY, {v['low_day']}.")
+    # What a point is worth in the dollars the trade hovers quote.
+    worth = lambda r: (f"A point is 1% of the starting value of "  # noqa: E731
+                       f"${r['series']['equity'].iloc[0]:.2f}, the price of one unit of SPY. ")
+    raw_sub = sub
+    sub = raw_sub.replace("START", worth(runs[("V1, cash", "recovery")]))
+    shaded = [NAMES[r] for r in SHADED]
     split = gridfig.fig_equity_and_attribution(
         by_name(runs, "recovery"), colours, sweep.UNDERLYING, opened=[NAMES[r] for r in OPEN[:2]],
-        title="Value and Return Attribution, October 2007 to December 2010", sub=sub)
+        shaded=shaded, title="Value and Return Attribution, October 2007 to December 2010", sub=sub)
     # The lecture's rule sits beside ours on its own dates, and one click away in the crisis.
     start = [NAMES[r] for r in OPEN[:2]]
     colours |= GUILD_COLOUR
@@ -486,14 +541,26 @@ def build(show_values=False):
         crisis, colours, sweep.UNDERLYING, opened=start,
         title="Effective Cost Basis of SPY, October 2007 to December 2010",
         sub=basis_sub + f"Dashed upright: the low of SPY, {v['low_day']}.")
+    # The same runs from the low on, so that the pace of each recovery can be read directly.
+    low = pd.Timestamp(v["low_day"])
+    from_low = gridfig.fig_equity_and_attribution(
+        crisis, colours, sweep.UNDERLYING, opened=start, start=low,
+        shaded=shaded, title="Value and Return Attribution, March 2009 to December 2010",
+        sub=raw_sub.split("START")[0] + f"Counted from the low of SPY, {v['low_day']}, with each "
+            "rule holding what it held by then. A point is 1% of each portfolio's value that day.")
+    basis_low = gridfig.fig_cost_basis(
+        crisis, colours, sweep.UNDERLYING, opened=start, start=low,
+        title="Effective Cost Basis of SPY, March 2009 to December 2010",
+        sub=basis_sub + "The basis still counts from October 2007. Value counts from the low.")
     basis22 = gridfig.fig_cost_basis(
         since, colours, sweep.UNDERLYING, opened=start + [GUILD],
         title="Effective Cost Basis of SPY, January 2022 to December 2026",
         sub=basis_sub + f"Dashed upright: the low of 2022, {v['low_day_2022']}.")
     split22 = gridfig.fig_equity_and_attribution(
         since, colours, sweep.UNDERLYING, opened=start + [GUILD],
-        title="Value and Return Attribution, January 2022 to December 2026",
-        sub=sub.replace(f"the low of SPY, {v['low_day']}", f"the low of 2022, {v['low_day_2022']}"))
+        shaded=shaded, title="Value and Return Attribution, January 2022 to December 2026",
+        sub=raw_sub.replace("START", worth(runs[("V1, cash", "y2022")])).replace(
+            f"the low of SPY, {v['low_day']}", f"the low of 2022, {v['low_day_2022']}"))
     for fig in (basis22, split22):
         fig.add_vline(x=pd.Timestamp(v["low_day_2022"]), row="all", col=1,
                       line=dict(color=theme.INK, width=1.2, dash="dash"))
@@ -505,7 +572,8 @@ def build(show_values=False):
                       line=dict(color=theme.INK, width=1.2, dash="dash"))
     figures = {"size": fig_size(table, d["spy_dd"].quantile(.9) * 100), "windows": fig_windows(d),
                "crisis": fig_paths(runs, "crisis", "Selling Rules, October 2007 to March 2009"),
-               "attribution": split, "basis": basis, "attribution-2022": split22,
+               "attribution": split, "basis": basis, "attribution-low": from_low,
+               "basis-low": basis_low, "attribution-2022": split22,
                "basis-2022": basis22,
                "relative": fig_relative(runs),
                "latest": fig_paths(runs, "latest", "Selling Rules, January to December 2026")}

@@ -20,6 +20,7 @@ import re
 import numpy as np
 import pandas as pd
 
+from ..portfolio.book import Position
 from .scoring import classify_option_events, is_option_symbol
 
 # "SPY P 625.94 @b63" -> right, strike, expiry bar. The format is OptionLeg.symbol's.
@@ -34,7 +35,7 @@ def leg_terms(symbol):
 
 def positions(blotter, underlying, index=None):
     """Holdings AFTER each day's fills: ``units`` of the underlying, ``contracts`` of options net of
-    any short legs, and ``units_traded`` on the day. On ``index`` when given, else trade days only.
+    any short legs, with ``units_traded`` and ``contracts_traded`` on the day. On ``index`` when given, else trade days only.
     """
     blot = blotter.assign(ts=pd.to_datetime(blotter["ts"]),
                           signed=blotter["side"] * blotter["qty"])
@@ -45,15 +46,33 @@ def positions(blotter, underlying, index=None):
         "contracts_traded": blot[option].groupby("ts")["signed"].sum()}).fillna(0.0).sort_index()
     out = pd.DataFrame({"units": traded["units_traded"].cumsum(),
                         "contracts": traded["contracts_traded"].cumsum(),
-                        "units_traded": traded["units_traded"]})
+                        "units_traded": traded["units_traded"],
+                        "contracts_traded": traded["contracts_traded"]})
     # Selling in slices leaves float dust, which would print as "-0.00 contracts held".
     out["contracts"] = out["contracts"].where(out["contracts"].abs() > 1e-9, 0.0)
     if index is not None:
         full = out.reindex(pd.DatetimeIndex(index))
         full[["units", "contracts"]] = full[["units", "contracts"]].ffill().fillna(0.0)
-        full["units_traded"] = full["units_traded"].fillna(0.0)
+        both = ["units_traded", "contracts_traded"]
+        full[both] = full[both].fillna(0.0)
         return full
     return out
+
+
+def realised_gains(blotter, underlying):
+    """Profit banked on each trade day at average cost, as columns ``underlying`` and ``options``.
+
+    Through the same ``Position`` the simulator and the live book use. A sale for more than its
+    replacement costs releases cash without necessarily making a profit: the profit is the sale
+    against what THAT option cost, bid/ask included.
+    """
+    held, rows = {}, []
+    for f in blotter.itertuples():
+        gain = held.setdefault(f.symbol, Position(f.symbol)).apply_fill(f)
+        rows.append((pd.Timestamp(f.ts), "underlying" if f.symbol == underlying else "options", gain))
+    out = pd.DataFrame(rows, columns=["ts", "leg", "gain"])
+    return (out.pivot_table(index="ts", columns="leg", values="gain", aggfunc="sum")
+            .reindex(columns=["underlying", "options"]).fillna(0.0).astype(float))
 
 
 def cost_basis(series, blotter, underlying):

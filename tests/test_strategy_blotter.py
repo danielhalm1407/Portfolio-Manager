@@ -112,7 +112,13 @@ def test_one_chart_opens_on_the_chosen_strategies_and_every_trace_has_its_switch
     runs, colours = _both()
     fig = gridfig.fig_equity_and_attribution(runs, colours, opened=["V1"])
     switches = {t.meta["key"] for t in fig.data if t.meta and "key" in t.meta}
-    assert {"V1", "Step", "underlying", "options", "realised", "unrealised", STEP} <= switches
+    parts = {"total", "realised total"} | {f"{leg}|{kind}" for leg in ("underlying", "options")
+                                           for kind in ("realised", "unrealised")}
+    assert {"V1", "Step", STEP} | {f"{r}|{p}" for r in runs for p in parts} <= switches
+    # The detailed rows are listed only for a strategy that is drawn.
+    for t in fig.data:
+        if t.meta and "section" in t.meta:
+            assert t.showlegend == (t.meta["section"] == "V1")
     for t in fig.data:
         keys = t.meta["keys"] if t.meta else []
         # A key with no switch could never be turned off, which is the fault this replaced.
@@ -132,13 +138,54 @@ def test_hover_gives_each_part_once_and_colour_is_the_strategy():
             told = [t for t in bands if t.hoverinfo != "skip"]
             assert sorted(t.name for t in told) == sorted({t.name for t in bands})
             for t in told:
-                _, leg, kind = t.meta["keys"]
+                _, leg, kind = t.meta["keys"][1].split("|")
                 np.testing.assert_allclose(t.customdata, a[f"{leg}_{kind}"], atol=0.051)
                 assert (t.fillpattern.shape is None) == (kind == "realised")
             # Stacked bands reach the total line.
             np.testing.assert_allclose(sum(np.asarray(t.y) for t in bands), a["total"], atol=1e-6)
             total = [t for t in fig.data if t.name == label and t.legendgroup == f"return {label}"]
             assert len(total) == 1 and total[0].line.color == colours[label]
+            assert total[0].line.dash == "dash"
+            banked = [t for t in fig.data if t.name == f"{label} realised total"]
+            np.testing.assert_allclose(banked[0].y, a["underlying_realised"] + a["options_realised"])
+            held = positions(res["blotter"], "SPY", index=a.index)
+            np.testing.assert_allclose(total[0].customdata[:, 2:], held[["units", "contracts"]])
+
+
+def test_trade_hover_reconciles_before_traded_and_after():
+    res = _run("down", spread=0.02)
+    events = classify_option_events(res["blotter"], "SPY")
+    d = gridfig.event_customdata(events, res["series"], res["blotter"], positions=True)
+    num = lambda i: d[:, i].astype(float)  # noqa: E731
+    np.testing.assert_allclose(num(16) + num(15), num(9), atol=1e-5)
+    np.testing.assert_allclose(num(17) + num(11), num(10), atol=1e-9)
+    np.testing.assert_allclose(num(8) - num(14), num(15), atol=1e-5)
+    # Dollars and points are the same money: a point is 1% of the starting value.
+    start = float(res["series"]["equity"].iloc[0])
+    np.testing.assert_allclose(num(18) * start / 100, num(3))
+    np.testing.assert_allclose(num(19) * start / 100, -num(2))
+    # Profit on the trades adds up to the realised line, and is not the cash a swap released.
+    a = hedge_attribution(res["series"], res["blotter"], "SPY")
+    assert num(21).sum() == pytest.approx(a["options_realised"].iloc[-1], abs=1e-4)
+    assert not np.allclose(num(20), num(3) - num(2))
+    # A step sells and buys the same number, so the count held does not move.
+    step = (events["event"] == STEP).to_numpy()
+    np.testing.assert_allclose(num(15)[step], 0.0, atol=1e-5)
+    assert (num(14)[step] > 0).all()
+
+
+def test_attribution_from_a_later_day_is_the_change_since_then():
+    res = _run("down", spread=0.02)
+    day = res["series"].index[len(res["series"]) // 2]
+    a = hedge_attribution(res["series"], res["blotter"], "SPY", start=day)
+    equity = res["series"]["equity"].astype(float).loc[day:]
+    np.testing.assert_allclose(a["total"], (equity / equity.iloc[0] - 1) * 100, atol=1e-9)
+    parts = [f"{leg}_{k}" for leg in ("underlying", "options") for k in ("realised", "unrealised")]
+    np.testing.assert_allclose(a[parts].sum(axis=1), a["total"], atol=1e-9)
+    runs, colours = _both()
+    fig = gridfig.fig_equity_and_attribution(runs, colours, start=day)
+    assert all(np.datetime64(t.x[0]) >= np.datetime64(day) for t in fig.data
+               if t.x is not None and len(t.x) and t.x[0] is not None)
 
 
 @pytest.mark.parametrize("mode", [None, "slice", "down"])
@@ -169,9 +216,19 @@ def test_ratchet_reproduces_the_lecture_accounting():
     shares = shares0 + bought.cumsum()
     assert bought.sum() > 0
     c = cost_basis(res["series"], res["blotter"], "SPY")
-    np.testing.assert_allclose(c["basis"], start / shares)
-    np.testing.assert_allclose(res["series"]["equity"].iloc[1:] / spot.iloc[0] * start,
-                               (shares * spot).iloc[1:])
+    scale = start / spot.iloc[0]
+    np.testing.assert_allclose(c["units"] * scale, shares)
+    # The lecture leaves the first 2,500 harvested out of every total. Here it is cash.
+    withheld = np.minimum(harvested, premium)
+    np.testing.assert_allclose(c["cash"] * scale, withheld, atol=1e-6)
+    np.testing.assert_allclose((res["series"]["equity"] * scale).iloc[1:],
+                               (shares * spot + withheld).iloc[1:])
+    # Its own profit line, gross harvest less premium, is our realised profit on the puts: it must
+    # move at every new low, not only once the premium is repaid.
+    a = hedge_attribution(res["series"], res["blotter"], "SPY")
+    after = a.index > a.index[0]
+    sold = harvested.gt(0) & after
+    np.testing.assert_allclose(a["options_realised"][sold], ((harvested - premium) / start * 100)[sold])
 
 
 @pytest.mark.parametrize("priced", [False, True])
@@ -179,7 +236,7 @@ def test_ratchet_books_every_trade_and_never_borrows(priced):
     spot, iv = _falling()
     res = ratchet_put(spot, iv, priced=priced)
     c = cost_basis(res["series"], res["blotter"], "SPY")
-    np.testing.assert_allclose(c["cash"], 0.0, atol=1e-9)
+    assert (c["cash"] >= -1e-9).all()
     a = hedge_attribution(res["series"], res["blotter"], "SPY")
     np.testing.assert_allclose(a["underlying"] + a["options"], a["total"], atol=1e-9)
     assert (classify_option_events(res["blotter"], "SPY")["event"] == STEP).any()
@@ -202,3 +259,32 @@ def test_cost_basis_figure_has_a_switch_for_everything_it_draws():
         assert ("Step" in t.meta["keys"]) == (t.visible == "legendonly")
     basis = next(t for t in fig.data if t.name == "V1" and t.showlegend)
     np.testing.assert_allclose(basis.y, cost_basis(runs["V1"]["series"], runs["V1"]["blotter"], "SPY")["basis"])
+
+
+def test_only_the_shaded_strategy_opens_with_its_areas():
+    runs, colours = _both()
+    fig = gridfig.fig_equity_and_attribution(runs, colours, shaded=["Step"])
+    areas = [t for t in fig.data if t.stackgroup]
+    assert {t.meta["keys"][0] for t in areas} == {"V1", "Step"}
+    for t in areas:
+        assert t.visible == (True if t.meta["keys"][0] == "Step" else "legendonly")
+    for t in fig.data:
+        meta = t.meta or {}
+        key = meta.get("key", "")
+        # Both totals stay drawn for every strategy, so an unshaded one still shows its split.
+        if key.endswith("total") or any(k.endswith("total") for k in meta.get("keys", ())):
+            assert t.visible in (None, True)
+        # The legend row must agree with the areas it switches, or the first click does nothing.
+        if key.endswith("realised"):
+            assert (t.visible == "legendonly") == key.startswith("V1")
+
+
+def test_daily_charts_cut_only_the_days_with_no_trading():
+    runs, colours = _both()
+    for fig in (gridfig.fig_equity_and_attribution(runs, colours), gridfig.fig_cost_basis(runs, colours),
+                gridfig.fig_hedge_attribution(runs, colours)):
+        days = runs["V1"]["series"].index
+        weekend, closed = fig.layout.xaxis.rangebreaks
+        assert tuple(weekend.bounds) == ("sat", "mon")
+        # A trading day cut from the axis would vanish without an error.
+        assert not set(closed["values"] or ()) & set(days.strftime("%Y-%m-%d"))

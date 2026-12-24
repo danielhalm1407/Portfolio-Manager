@@ -20,20 +20,34 @@ day. Without the script the box lists the series and any trade on that day toget
 Pure: no IO.
 """
 
+import pandas as pd
 
-def tag(trace, *keys, key=None):
+
+def tag(trace, *keys, key=None, section=None):
     """Draw ``trace`` only while every one of ``keys`` is on. ``key`` marks its legend entry as the
-    switch for that name. A switch must also list its own name when it carries data."""
-    trace.meta = {"keys": list(keys), **({"key": key} if key else {})}
+    switch for that name. ``section`` names a switch that shows or removes the entry itself, so the
+    detailed rows of a strategy are listed only while that strategy is drawn."""
+    trace.meta = {"keys": list(keys), **({"key": key} if key else {}),
+                  **({"section": section} if section else {})}
     return trace
 
 
-def enable(fig):
-    """Layout the filters and the hover need. Call it last, after the legend has been placed."""
+def enable(fig, days):
+    """Layout the filters and the hover need. Call it last, after the legend has been placed.
+
+    ``days`` are the trading days drawn. Weekends and market holidays are cut from the axis
+    (2026-12-24, user), as a pointer resting on one found no data to show.
+    """
     # Double click is off: it would isolate a trace behind the filters' back.
     fig.update_layout(legend=dict(groupclick="toggleitem", itemdoubleclick=False,
                                   traceorder="grouped"),
-                      hovermode="x unified", hoverlabel=dict(bgcolor="rgba(17,17,17,0.92)"))
+                      hovermode="x unified", hoverlabel=dict(bgcolor="rgba(17,17,17,0.92)"),
+                      # However far a reader zooms in, the nearest day always answers.
+                      hoverdistance=-1)
+    days = pd.DatetimeIndex(days).normalize()
+    closed = pd.bdate_range(days[0], days[-1]).difference(days)
+    fig.update_xaxes(rangebreaks=[dict(bounds=["sat", "mon"]),
+                                  dict(values=list(closed.strftime("%Y-%m-%d")))])
     # The box is headed by its day, which Plotly would otherwise shorten to a month when zoomed out.
     fig.update_xaxes(hoverformat="%d %b %Y")
     return fig
@@ -91,14 +105,22 @@ window.addEventListener("load", function () {
       // An entry that is not a switch keeps Plotly's own behaviour.
       if (!key) return true;
       on[key] = !on[key];
-      var which = [], show = [];
+      var which = [], show = [], listed = [];
       gd.data.forEach(function (t, i) {
         if (!t.meta || !t.meta.keys) return;
-        // An unknown key counts as on: a figure may have no switch for it.
-        var want = t.meta.keys.every(function (k) { return on[k] !== false; }) ? true : "legendonly";
-        if (want !== (t.visible === undefined ? true : t.visible)) { which.push(i); show.push(want); }
+        // A switch follows its own state too, so its entry greys out when it is off. An unknown key
+        // counts as on: a figure may have no switch for it.
+        var needs = t.meta.keys.concat(t.meta.key || []);
+        var want = needs.every(function (k) { return on[k] !== false; }) ? true : "legendonly";
+        var had = t.showlegend === undefined ? true : t.showlegend;
+        var list = t.meta.section ? on[t.meta.section] !== false : had;
+        if (want !== (t.visible === undefined ? true : t.visible) || list !== had) {
+          which.push(i); show.push(want); listed.push(list);
+        }
       });
-      if (which.length) Plotly.restyle(gd, {visible: show}, which);
+      // Plotly redraws the last hover after a restyle, listing traces that may now be hidden.
+      if (which.length) Plotly.restyle(gd, {visible: show, showlegend: listed}, which)
+        .then(function () { Plotly.Fx.unhover(gd); });
       return false;
     });
   });

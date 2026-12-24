@@ -15,12 +15,19 @@ holder still has the protection. The only trade that does this is selling the pu
 struck at today's price FOR NOTHING, so that is what is booked here. It is the same shape as our own
 step-down rule, which makes the two comparable: ours pays a market price for the lower put.
 
-The lecture also withholds the first 2.5% it harvests, as "repaying the premium", although the
-premium has already left the portfolio. That cash never reaches the shares. It is kept, so that the
-published numbers are reproduced exactly: those sales are booked at the lower price actually used.
+The lecture also withholds the first 2.5% it harvests, as "repaying the premium", and buys no shares
+with it. It then values the portfolio as shares times price, so that cash is in no total, although
+the premium had already been paid from the capital: the premium is charged twice. Here every sale is
+booked at the full gain and the withheld part stays in the portfolio as cash. The shares bought are
+the lecture's to the last decimal, and the value is the lecture's plus that cash.
+
+CORRECTED 2026-12-24 (user). Those first sales used to be booked at zero, to match the lecture's
+value line. Realised profit then sat at -2.5 points through several harvests, while the lecture's
+own ``net_put_profit_realized`` was climbing back to zero.
 
 ``priced=True`` runs the same rule with market-style prices instead: a one-year put bought at the
 modelled price for every share, each swap at modelled prices with the bid/ask, settled at expiry.
+It withholds nothing: whatever a swap releases buys shares.
 
 This is a replication written as one loop, not a rule for ``PortfolioSimulator``: the lecture's put
 has no price the simulator could mark. It returns the same ``series`` and ``blotter`` shapes, so
@@ -71,7 +78,7 @@ def ratchet_put(spot, iv, underlying="SPY", priced=False, half_spread=0.02, rate
         premium = capital * PREMIUM_PCT
         units = (capital - premium) / first
         ask = premium / units
-    puts, strike, taken = units, first, 0.0
+    puts, strike, taken, aside = units, first, 0.0, 0.0
     fills, rows = [], []
 
     def book(t, symbol, side, qty, price):
@@ -90,10 +97,12 @@ def ratchet_put(spot, iv, underlying="SPY", priced=False, half_spread=0.02, rate
             puts = 0.0
         elif puts and px < strike and not priced:
             gain = puts * (strike - px)
-            # Only what is harvested beyond the premium reaches the shares (see the module note).
+            # Only what is harvested beyond the premium buys shares. The rest is held as cash (see
+            # the module note).
             cash = max(taken + gain - premium, 0.0) - max(taken - premium, 0.0)
+            aside += gain - cash
             taken += gain
-            book(t, leg(strike), -1, puts, cash / puts)
+            book(t, leg(strike), -1, puts, strike - px)
             book(t, leg(px), 1, puts, 0.0)
             strike = px
         elif puts and t and px < strike:
@@ -110,8 +119,8 @@ def ratchet_put(spot, iv, underlying="SPY", priced=False, half_spread=0.02, rate
             units += cash / px
         mark = puts * value(t, strike) if priced else 0.0
         # The first day is the capital itself, before the premium, as in ``run_config``. The
-        # lecture's own value line starts 2.5% lower, and meets this one from the second day.
-        rows.append({"equity": capital if t == 0 else units * px + mark, "spot": px,
+        # lecture's own value line starts 2.5% lower.
+        rows.append({"equity": capital if t == 0 else units * px + aside + mark, "spot": px,
                      "state": "HEDGED" if puts else "FLAT", "drawdown": 1 - px / spot.iloc[:t + 1].max(),
                      # What the put has returned so far over what it cost.
                      "multiple": (taken + mark) / premium if puts else np.nan,

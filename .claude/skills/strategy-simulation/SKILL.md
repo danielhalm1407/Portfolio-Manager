@@ -25,6 +25,7 @@ The aim is that two strategies built months apart can be put side by side, and t
 | Per-day results, with state, drawdown, multiple and implied volatility | `src/pipelines/option_monetisation_batch.py::build_series_frame` |
 | Name each trade day: OPEN, ROLL, STEP or MONETISE | `src/portutils/strategies/scoring.py::classify_option_events` |
 | Holdings after each trade | `src/portutils/strategies/blotter.py::positions` |
+| Profit banked by each trade | `src/portutils/strategies/blotter.py::realised_gains` |
 | Cost basis of the underlying, net of cash | `src/portutils/strategies/blotter.py::cost_basis` |
 | The Quant Guild classroom put rule, as taught or at modelled prices | `src/portutils/strategies/ratchet.py::ratchet_put` |
 | Readable trade blotter | `src/portutils/strategies/blotter.py::trade_log` |

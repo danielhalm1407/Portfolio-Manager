@@ -6,7 +6,7 @@ This page gives the detail behind the [comparison of the five selling rules](../
 
 Below, each rule has its own panel on one shared scale, in points of starting value. The stronger shade is the return from SPY, and the lighter shade the return from the puts. Solid areas have been realised by a sale or an expiry, whereas hatched areas remain unrealised.
 
-The SPY held from the first day is the largest part of every panel and the same under each rule. Switching SPY off in the legend leaves the puts, where the rules differ most.
+The SPY held from the first day is the largest part of every panel and the same under each rule. Switching off the two SPY rows of a rule in the legend leaves its puts, where the rules differ most.
 
 ## Every trade made from October 2007 to December 2010
 
@@ -59,7 +59,7 @@ Each table lists the fall in SPY and the value of the put on the day of a trade,
 
 ## Every trade made from January 2022
 
-The Quant Guild rule takes a gain by swapping its put for one at that day's price. In the lecture's version the new put costs nothing, so its price is shown as zero. The first 2.5% of gains is also shown as zero, as the lecture sets it aside to repay the premium and never invests it.
+The Quant Guild rule takes a gain by swapping its put for one at that day's price. In the lecture's version the new put costs nothing, so its price is shown as zero. The first 2.5% of gains repays the premium and is held as cash, so those trades buy no SPY.
 
 ### V1, proceeds in cash, from January 2022
 
