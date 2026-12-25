@@ -35,6 +35,7 @@ import statistics
 import sys
 from dataclasses import replace
 from datetime import datetime, timezone
+from itertools import groupby
 from pathlib import Path
 
 import dash
@@ -51,6 +52,7 @@ from portutils.research.targets import case_value, implied_text  # noqa: E402
 from portutils.research.scores import is_approved, latest_scores, score_colour, theme_rollup  # noqa: E402
 from portutils.research import jobs  # noqa: E402
 from components.job_chip import job_chip, register_job_chip  # noqa: E402
+from components import table_view as tv  # noqa: E402
 import plotly.graph_objects as go  # noqa: E402
 
 dash.register_page(__name__, path="/themes", name="Themes", title="Theme perspectives")
@@ -65,6 +67,8 @@ _SOURCE_SHORT = {
     "The Markets (Goldman Sachs)": "GS The Markets",
     "Reuters Morning Bid Europe": "Morning Bid",
     "Reuters Daily Briefing": "Daily Briefing",
+    "Bloomberg Daybreak Europe": "Daybreak Europe",
+    "Bloomberg Daybreak Asia": "Daybreak Asia",
 }
 _HORIZON_LABEL = {"<=3m": "≤ 3 months", "3-12m": "3–12 months", "1-3y": "1–3 years",
                   "structural": "Structural"}
@@ -198,14 +202,22 @@ def _answers(cells: dict, row_id: str) -> list:
 
 
 def _columns(cells: dict) -> list[dict]:
-    # One column per (commentator, document), oldest document first, then source and name.
+    # One column per (commentator, document), oldest document first, then source and name. A call
+    # with no score yet is one column under the "*" key (components/table_view.py), headed by its
+    # title because its speakers are only known once it is scored.
     cols = {}
     for r in cells.values():
         cols.setdefault(r.column_key, {
             "key": r.column_key, "commentator": r.commentator, "house": r.house,
             "date": r.doc_date, "source": _SOURCE_SHORT.get(r.source_label, r.source_label),
-            "title": r.doc_title,
+            "title": r.doc_title, "scored": True,
         })
+    for d in data.unscored_documents({r.doc_id for r in cells.values()}):
+        key, show = tv.call_key(d["doc_id"]), str(d.get("show", ""))
+        cols[key] = {"key": key, "commentator": d.get("title", ""),
+                     "house": "No view found" if d["no_view"] else "Not scored yet",
+                     "date": str(d.get("market_date") or d.get("published", ""))[:10],
+                     "source": _SOURCE_SHORT.get(show, show), "title": d.get("title", ""), "scored": False}
     return sorted(cols.values(), key=lambda c: (c["date"], c["source"], c["commentator"]))
 
 
@@ -252,10 +264,13 @@ def layout():
         # The call view's "select all shown" tick (17-12): {pids, on, t}, written by perspectives.js.
         dcc.Store(id="persp-src-bulk", data=None),
         dcc.Store(id="persp-hover-pick", data=None),   # a name clicked in a chart hover box (perspectives.js)
-        # ---- Column and question pickers (plan 17-10, as in Junior.ai). HIDDEN items are stored,
-        # not shown ones, so a call or question added later appears by default. Session storage:
-        # the choice survives moving between pages, not closing the browser.
-        dcc.Store(id="persp-hidden", data={"cols": [], "subs": []}, storage_type="session"),
+        # ---- Column and question pickers (plan 17-10, as in Junior.ai). What they hide lives in
+        # `persp-hidden`, in app/main.py since 2026-12-24 because the Calls page writes it too.
+        # The table's own view (2026-12-24): which calls, their order, and the most columns to draw.
+        dcc.Store(id="persp-table-view", data=dict(tv.DEFAULT_VIEW), storage_type="local"),
+        # The refresh button of an EMPTY cell, written by perspectives.js: {key, t}. One moving button
+        # serves every empty cell; a Dash button in each would mean thousands of components.
+        dcc.Store(id="persp-refresh-req", data=None),
         dcc.Store(id="persp-pick-open", data=None),     # "cols" | "qs" | None: which card is open
         dcc.Store(id="persp-pick-exp", data=[]),        # tree nodes expanded inside the cards
         # Summary saving (plan 17-11): {row, ask, msg, v}; written only by save_summary().
@@ -578,8 +593,9 @@ def open_source(source_req, _clicks, _btns, selected, edit=None):
     Input("persp-hidden", "data"),
     # A finished scoring job (Add calls or a refresh) redraws the grid with its new rows.
     Input("persp-job-done", "data"),
+    Input("persp-table-view", "data"),
 )
-def render_table(expanded, filter_row, selected, _version, density, hidden, _job_done):
+def render_table(expanded, filter_row, selected, _version, density, hidden, _job_done, table_view=None):
     # ============================================================================
     # THE GRID. Column groups: the question, the Summary block (Overall, Bear, Base,
     # Bull), then one column per commentator-call. With a filter set, only the
@@ -592,12 +608,12 @@ def render_table(expanded, filter_row, selected, _version, density, hidden, _job
     view = _as_view(filter_row)
     # The columns and questions left visible by the row's sort / filter and the two pickers; the
     # refresh buttons use the same helper, so they act on exactly what is drawn (plan 17-10).
-    all_cols, columns, ecells = _view_columns(cells, view, hidden)
+    all_cols, columns, ecells = _view_columns(cells, view, hidden, table_view)
     shown_subs = _shown_subs(hidden)
     sel_key = selected.get("key") if selected else None
     sel_row = selected.get("row") if selected else None
     return _draw_table(cells, ecells, themes, sub_name, subs_of, theme_name, view, expanded, all_cols,
-                       columns, shown_subs, sel_key, sel_row, density, hidden)
+                       columns, shown_subs, sel_key, sel_row, density, hidden, tv.as_view(table_view))
 
 
 def _shown_subs(hidden) -> list[str]:
@@ -606,16 +622,23 @@ def _shown_subs(hidden) -> list[str]:
     return [s["id"] for t in data.research_themes() for s in t["sub_themes"] if s["id"] not in gone]
 
 
-def _view_columns(cells: dict, view, hidden):
+def _view_columns(cells: dict, view, hidden, table_view=None):
     # ============================================================================
     # WHICH COMMENTATOR COLUMNS ARE DRAWN: (all columns, shown columns, ecells).
     # First the Columns picker drops hidden columns (plan 17-10); then the active
     # row's filter narrows and its sort orders what is left (2026-12-14).
+    # The table's own view (2026-12-24) comes around that: which calls (all, scored,
+    # not scored), then the newest N of what is left, in date order unless a row's
+    # sort is set.
     # ============================================================================
+    tview = tv.as_view(table_view)
     _, _, _, subs_of = _taxonomy()
     all_cols = _columns(cells)
     gone = set((hidden or {}).get("cols") or [])
-    columns = [c for c in all_cols if c["key"] not in gone]
+    columns = [c for c in all_cols if not tv.is_hidden(c["key"], gone)
+               and tview["show"] in ("all", "scored" if c["scored"] else "unscored")]
+    if tview["order"] == "new":
+        columns.reverse()
     # Display copies with level targets converted, for the Bear / Base / Bull rows only:
     # a KOSPI 10,000 floor shows as "+97% (+97%)", its return from today (from the call).
     ecells = {r.cell_key: r for r in data.with_implied_returns(list(cells.values()))}
@@ -652,7 +675,8 @@ def _view_columns(cells: dict, view, hidden):
                        + [c for c in columns if row_value(c, vr, vc) is None])
         elif srt in ("date_desc", "date_asc"):
             columns = sorted(columns, key=lambda c: (c["date"], c["source"], c["commentator"]), reverse=srt == "date_desc")
-    return all_cols, columns, ecells
+    # Last, so a row's filter picks from every call and the limit only trims what it found.
+    return all_cols, tv.newest(columns, tview["limit"]), ecells
 
 
 def _refresh_btn(scope: str, **ids):
@@ -661,8 +685,8 @@ def _refresh_btn(scope: str, **ids):
     # refresh icon (CSS mask, assets/perspectives.css). Shown on hover, like the
     # row filter button. Its id carries the scope; refresh() turns that into a job.
     # ============================================================================
-    titles = {"row": "Re-score this question for every column shown",
-              "theme": "Re-score this theme's questions for every column shown",
+    titles = {"row": "Re-score this question for every scored column shown",
+              "theme": "Re-score this theme's questions for every scored column shown",
               "col": "Re-score this speaker on every question shown",
               "cell": "Re-score this answer",
               "tcell": "Re-score this speaker on this theme's questions"}
@@ -670,25 +694,84 @@ def _refresh_btn(scope: str, **ids):
                        className=f"persp-refresh persp-refresh-{scope}", title=titles.get(scope, "Re-score"))
 
 
+def _table_menu(tview: dict):
+    # ============================================================================
+    # THE WHOLE TABLE'S MENU, in the "Question" header cell (user, 2026-12-24): the
+    # same three-line button and card as a row's sort and filter menu, but about the
+    # calls rather than one question. "Individual calls" goes to the Calls page,
+    # whose tick boxes choose what is in this table.
+    # ============================================================================
+    def item(op, value, label):
+        on = tview[op] == value
+        return html.Button(("✓ " if on else "") + label, id={"type": "ptview", "op": op, "value": value},
+                           n_clicks=0, className="persp-view-item" + (" on" if on else ""))
+    changed = tview != tv.DEFAULT_VIEW
+    return html.Div(className="persp-view persp-view-table" + (" persp-view-on" if changed else ""), children=[
+        html.Button("", className="persp-view-btn", title="Choose which calls this table shows"),
+        html.Div(className="persp-view-menu", children=[
+            html.Div("Calls", className="persp-view-h"),
+            item("show", "all", "All calls"), item("show", "scored", "Scored only"),
+            item("show", "unscored", "Not scored yet"),
+            html.Div("Order", className="persp-view-h"),
+            item("order", "new", "Newest first"), item("order", "old", "Oldest first"),
+            html.Div("Most columns", className="persp-view-h"),
+            *[item("limit", n, f"Newest {n}") for n in tv.LIMITS],
+            html.Div("Choose", className="persp-view-h"),
+            html.Button("Shows and speakers…", id={"type": "ppickbtn", "name": "cols-menu"}, n_clicks=0,
+                        className="persp-view-item"),
+            dcc.Link("Individual calls…", href="/calls", className="persp-view-item"),
+            html.Button("Back to the default view", id={"type": "ppickbtn", "name": "reset"}, n_clicks=0,
+                        className="persp-view-item persp-view-clear"),
+        ]),
+    ])
+
+
+@dash.callback(
+    Output("persp-table-view", "data"),
+    Input({"type": "ptview", "op": ALL, "value": ALL}, "n_clicks"),
+    Input({"type": "ppickbtn", "name": ALL}, "n_clicks"),
+    State("persp-table-view", "data"),
+    prevent_initial_call=True,
+)
+def set_table_view(_clicks, _btns, current):
+    # The one writer of the table's view. "reset" also clears the pickers, in pick_toggle.
+    if not _real_click():
+        return no_update
+    trig = ctx.triggered_id
+    if trig["type"] == "ppickbtn":
+        return dict(tv.DEFAULT_VIEW) if trig["name"] == "reset" else no_update
+    return {**tv.as_view(current), trig["op"]: trig["value"]}
+
+
 def _draw_table(cells, ecells, themes, sub_name, subs_of, theme_name, view, expanded, all_cols, columns,
-                shown_subs, sel_key, sel_row, density, hidden):
+                shown_subs, sel_key, sel_row, density, hidden, tview):
     # The grid itself, drawn from the stores' values (render_table resolves them first).
     shown = set(shown_subs)
     can_refresh = data.claude_available()
+    # What the header says about the columns: speakers with scores, calls without, and the limit.
+    n_new = sum(1 for c in columns if not c["scored"])
+    heading = f"Commentators ({len(columns) - n_new})" + (f" · {n_new} calls not scored" if n_new else "")
+    if len(columns) == tview["limit"]:
+        heading += f" · newest {tview['limit']} columns"
 
     group = html.Tr(className="persp-group-row", children=[
         html.Th("", className="persp-corner persp-group"),
         html.Th("Summary", colSpan=1, className="persp-group persp-sumgroup"),
-        html.Th(f"Commentators ({len(columns)})", colSpan=max(len(columns), 1), className="persp-group"),
+        html.Th(heading, colSpan=max(len(columns), 1), className="persp-group"),
     ])
-    header = html.Tr([html.Th("Question", className="persp-corner")]
+    header = html.Tr([html.Th(["Question", _table_menu(tview)], className="persp-corner")]
                      + [html.Th(["Overall", html.Div("median", className="persp-when")], className="persp-sumhead persp-sumhead-first")]
-                     + [html.Th(className="persp-colhead", title=c["title"], children=[
+                     + [html.Th(className="persp-colhead" + ("" if c["scored"] else " persp-colhead-new"),
+                                title=c["title"], **{"data-col": c["key"]}, children=[
                          html.Div(c["commentator"], className="persp-who"),
                          html.Div(c["house"], className="persp-house"),
                          html.Div(f"{c['source']} · {_short_date(c['date'])}", className="persp-when"),
                          # Refresh this speaker in this call on every question shown (plan 17-10).
-                         _refresh_btn("col", key=c["key"]) if can_refresh else None,
+                         # A call not scored yet gets a plain button that perspectives.js reports, not a
+                         # Dash id: several hundred of those slow every redraw.
+                         None if not can_refresh else _refresh_btn("col", key=c["key"]) if c["scored"]
+                         else html.Button("", className="persp-refresh persp-refresh-col", title="Score this call",
+                                          **{"data-key": c["key"]}),
                      ]) for c in columns])
 
     def summary_cells(row_id):
@@ -753,6 +836,18 @@ def _draw_table(cells, ecells, themes, sub_name, subs_of, theme_name, view, expa
             title=f"{row.commentator}: {_outcome_text(row.outcome)}"
                   + (f" · {implied_text(row.outcome['implied'])}" if row.outcome.get("implied") else "")))
 
+    # Neighbouring columns as (scored?, [columns]) runs. A run of calls not scored yet is drawn as ONE
+    # wide cell per row: with 300 such calls and every theme open that is thousands fewer cells.
+    runs = [(scored, list(group)) for scored, group in groupby(columns, key=lambda c: c["scored"])]
+
+    def across(cell):
+        # One row's cells over every column: `cell(column)` for scored ones. The unscored runs are
+        # tinted, so "nobody has scored this call" never reads as "this speaker has no view".
+        out = []
+        for scored, cols in runs:
+            out += [cell(c) for c in cols] if scored else [html.Td(colSpan=len(cols), className="persp-cell persp-cell-new")]
+        return out
+
     def score_cell(col, sub_ids, is_theme):
         if is_theme:
             # A theme row's chip is the mean over the sub-themes the Questions picker shows.
@@ -762,7 +857,8 @@ def _draw_table(cells, ecells, themes, sub_name, subs_of, theme_name, view, expa
             row = cells.get(f"{col['key']}|{sub_ids[0]}")
             val = row.score if row else None
         if val is None:
-            return html.Td(className="persp-cell")      # no score: a plain white box
+            # No score: a plain white box. perspectives.js puts a refresh button in it on hover.
+            return html.Td(className="persp-cell")
         key = f"{col['key']}|{'theme:' + sub_ids[0] if is_theme else sub_ids[0]}"
         attrs = {}
         if row is not None:
@@ -812,7 +908,9 @@ def _draw_table(cells, ecells, themes, sub_name, subs_of, theme_name, view, expa
         if not any(s in shown for s in sub_ids):
             continue
         open_ = tid in expanded
-        body.append(html.Tr(className="persp-theme-row" + (" persp-row-selected" if sel_row == tid else ""), children=[
+        # data-row: the second half of a cell's key, which an empty cell cannot carry itself.
+        body.append(html.Tr(className="persp-theme-row" + (" persp-row-selected" if sel_row == tid else ""),
+                            **{"data-row": f"theme:{sub_ids[0]}"}, children=[
             html.Th(className="persp-rowhead persp-theme", children=[
                 html.Button("▾" if open_ else "▸", id={"type": "ptoggle", "theme": tid}, n_clicks=0,
                             className="persp-toggle"),
@@ -823,14 +921,15 @@ def _draw_table(cells, ecells, themes, sub_name, subs_of, theme_name, view, expa
                 filter_button(tid),
             ]),
             *summary_cells(tid),
-        ] + [score_cell(c, sub_ids, True) for c in columns]))
+        ] + across(lambda c: score_cell(c, sub_ids, True))))
         if open_:
             for s in t["sub_themes"]:
                 if s["id"] not in shown:
                     continue
                 cases_open = f"cases:{s['id']}" in expanded
                 n_stated = sum(1 for r in _answers(cells, s["id"]) if r.outcome)
-                body.append(html.Tr(className="persp-sub-row" + (" persp-row-selected" if sel_row == s["id"] else ""), children=[
+                body.append(html.Tr(className="persp-sub-row" + (" persp-row-selected" if sel_row == s["id"] else ""),
+                                    **{"data-row": s["id"]}, children=[
                     html.Th(className="persp-rowhead persp-sub", children=[
                         html.Button("▾" if cases_open else "▸", id={"type": "pcase", "sub": s["id"]}, n_clicks=0,
                                     className="persp-toggle persp-case-toggle",
@@ -843,19 +942,21 @@ def _draw_table(cells, ecells, themes, sub_name, subs_of, theme_name, view, expa
                         filter_button(s["id"]),
                     ]),
                     *summary_cells(s["id"]),
-                ] + [score_cell(c, [s["id"]], False) for c in columns]))
+                ] + across(lambda c, sid=s["id"]: score_cell(c, [sid], False))))
                 if cases_open:
                     for case, label, bound in _CASES:
                         body.append(html.Tr(className="persp-case-row", children=[
                             html.Th([html.Span(label, className="persp-label"), filter_button(s["id"], bound)],
                                     className="persp-rowhead persp-case"),
                             case_summary(s["id"], bound),
-                        ] + [case_cell(c, s["id"], bound) for c in columns]))
+                        ] + across(lambda c, sid=s["id"], b=bound: case_cell(c, sid, b))))
 
-    table = html.Table(className="persp-table", children=[html.Thead([group, header]), html.Tbody(body)])
+    table = html.Table(className="persp-table" + (" persp-can-refresh" if can_refresh else ""), children=[html.Thead([group, header]), html.Tbody(body)])
     docs = {r.doc_id for r in cells.values()}
     dates = sorted(r.doc_date for r in cells.values())
-    stats = (f"{len(cells)} answers · {len(all_cols)} commentator-calls · {len(docs)} calls · "
+    waiting = sum(1 for c in all_cols if not c["scored"])
+    stats = (f"{len(cells)} answers · {len(all_cols) - waiting} commentator-calls · {len(docs)} calls scored · "
+             f"{waiting} not scored · "
              f"{_short_date(dates[0])} – {_short_date(dates[-1])}") if dates else "No scores yet"
     if view:
         case_word = {"low": " · Bear case", "mid": " · Base case", "high": " · Bull case"}.get(view.get("case"), "")
@@ -871,7 +972,8 @@ def _draw_table(cells, ecells, themes, sub_name, subs_of, theme_name, view, expa
     # The pickers' chip: how much is shown, with × to show everything again (plan 17-10).
     hidden = hidden or {}
     n_subs = sum(len(v) for v in subs_of.values())
-    hid_cols = len([c for c in all_cols if c["key"] in set(hidden.get("cols") or [])])
+    gone_cols = set(hidden.get("cols") or [])
+    hid_cols = sum(1 for c in all_cols if tv.is_hidden(c["key"], gone_cols))
     picked = hid_cols or len(shown) < n_subs
     pick_chip = html.Div(className="tb-chip", style={} if picked else {"display": "none"}, children=[
         html.Span(f"{len(all_cols) - hid_cols}/{len(all_cols)} columns · {len(shown)}/{n_subs} questions"),
@@ -1699,18 +1801,21 @@ def _col_tree(cells) -> list[tuple[str, str, list]]:
     for c in _columns(cells):
         doc = c["key"].split("|", 1)[1]
         titles[doc] = f"{_short_date(c['date'])} · {c['title']}"
-        shows.setdefault(c["source"], {}).setdefault(doc, []).append((f"col:{c['key']}", c["commentator"], c["key"]))
+        who = c["commentator"] if c["scored"] else c["house"]        # an unscored call: "Not scored yet"
+        shows.setdefault(c["source"], {}).setdefault(doc, []).append((f"col:{c['key']}", who, c["key"]))
     return [(src, f"show:{src}", [(f"doc:{d}", titles[d], cols) for d, cols in docs.items()])
             for src, docs in shows.items()]
 
 
-def _pick_leaves(kind: str, node: str, cells) -> list[str]:
+def _pick_leaves(kind: str, node: str, cells, columns=None) -> list[str]:
     # ============================================================================
     # THE LEAVES UNDER ONE NODE: column keys for the Columns tree, sub-theme ids for
-    # the Questions tree. "all" is the select-all row on top of each tree.
+    # the Questions tree. "all" is the select-all row on top of each tree. `columns`
+    # saves rebuilding the column list for every line when drawing a whole tree.
     # ============================================================================
     if kind == "cols":
-        keys = [c["key"] for c in _columns(cells)]
+        columns = _columns(cells) if columns is None else columns
+        keys = [c["key"] for c in columns]
         if node == "all":
             return keys
         level, _, val = node.partition(":")
@@ -1719,7 +1824,7 @@ def _pick_leaves(kind: str, node: str, cells) -> list[str]:
         if level == "doc":
             return [k for k in keys if k.split("|", 1)[1] == val]
         if level == "show":
-            return [c["key"] for c in _columns(cells) if c["source"] == val]
+            return [c["key"] for c in columns if c["source"] == val]
         return []
     _, _, _, subs_of = _taxonomy()
     if node == "all":
@@ -1730,7 +1835,7 @@ def _pick_leaves(kind: str, node: str, cells) -> list[str]:
 
 def _tick(kind: str, node: str, leaves: list[str], gone: set[str]):
     # One three-state tick: on (all shown), some (a dash), off (none shown).
-    n = sum(1 for x in leaves if x not in gone)
+    n = sum(1 for x in leaves if not (tv.is_hidden(x, gone) if kind == "cols" else x in gone))
     state = "on" if leaves and n == len(leaves) else ("some" if n else "off")
     return html.Button("", id={"type": "ppick", "kind": kind, "node": node}, n_clicks=0,
                        className=f"pick-tick pick-{state}", title="Show / hide")
@@ -1749,6 +1854,8 @@ def pick_open(_clicks, current):
     name = ctx.triggered_id["name"]
     if name == "close":
         return None
+    if name == "cols-menu":
+        return "cols"       # from the table's menu: always opens
     if name in ("cols", "qs"):
         return None if current == name else name
     return no_update
@@ -1772,12 +1879,17 @@ def pick_toggle(_ticks, _btns, hidden):
     trig = ctx.triggered_id
     hidden = {"cols": list((hidden or {}).get("cols") or []), "subs": list((hidden or {}).get("subs") or [])}
     if trig["type"] == "ppickbtn":
-        return {"cols": [], "subs": []} if trig["name"] == "clear" else no_update
+        return {"cols": [], "subs": []} if trig["name"] in ("clear", "reset") else no_update
     kind = trig["kind"]
     bucket = "cols" if kind == "cols" else "subs"
     cells = latest_scores(data.load_theme_scores())
     leaves = _pick_leaves(kind, trig["node"], cells)
     gone = set(hidden[bucket])
+    if bucket == "cols":
+        # Columns follow the whole-call rule shared with the Calls page (components/table_view.py).
+        all_shown = bool(leaves) and not any(tv.is_hidden(x, gone) for x in leaves)
+        hidden["cols"] = sorted(tv.set_shown(leaves, not all_shown, gone, [c["key"] for c in _columns(cells)]))
+        return hidden
     if leaves and all(x not in gone for x in leaves):
         gone |= set(leaves)
     else:
@@ -1820,6 +1932,7 @@ def render_picker(open_, hidden, expanded):
     cells = latest_scores(data.load_theme_scores())
     kind = open_
     gone = set((hidden or {}).get("cols" if kind == "cols" else "subs") or [])
+    columns = _columns(cells) if kind == "cols" else None
 
     def line(node, label, depth, children=None, extra=""):
         # One tree row: indent, ▸ / ▾ when it has children, the tick, the label.
@@ -1827,7 +1940,7 @@ def render_picker(open_, hidden, expanded):
         toggle = (html.Button("▾" if node in expanded else "▸", id={"type": "ppickx", "node": node}, n_clicks=0,
                               className="pick-x") if has else html.Span(className="pick-x-pad"))
         return html.Div(className=f"pick-line pick-d{depth}", children=[
-            toggle, _tick(kind, node, _pick_leaves(kind, node, cells), gone),
+            toggle, _tick(kind, node, _pick_leaves(kind, node, cells, columns), gone),
             html.Span(label, className="pick-label", title=label), html.Span(extra, className="pick-extra")])
 
     rows = [line("all", "Select all", 0)]
@@ -1868,13 +1981,15 @@ def render_picker(open_, hidden, expanded):
     Input({"type": "prefresh", "scope": ALL, "row": ALL}, "n_clicks"),
     Input({"type": "prefresh", "scope": ALL, "key": ALL}, "n_clicks"),
     Input({"type": "pbtn", "name": ALL}, "n_clicks"),
+    Input("persp-refresh-req", "data"),
     State("persp-filter", "data"),
     State("persp-hidden", "data"),
     State("persp-edit", "data"),
     State("persp-selected", "data"),
+    State("persp-table-view", "data"),
     prevent_initial_call=True,
 )
-def refresh(_rows, _keys, _btns, filter_row, hidden, edit, selected):
+def refresh(_rows, _keys, _btns, empty_req, filter_row, hidden, edit, selected, table_view=None):
     # ============================================================================
     # A REFRESH CLICK -> ONE REGENERATE JOB. The scope is the clicked row, column or
     # cell INTERSECTED with what is drawn (the same _view_columns / _shown_subs the
@@ -1886,16 +2001,24 @@ def refresh(_rows, _keys, _btns, filter_row, hidden, edit, selected):
     #   cell    one answer
     #   tcell   one speaker in one call x the theme's shown questions
     #   sources (sidebar) one answer, evidence limited to the ticked passages
+    # An EMPTY cell (2026-12-24) is a cell or tcell too: the scorer looks for a view
+    # and leaves the cell empty if there is none. Any button on a call not scored
+    # yet scores the whole call: every speaker, every question. A row or theme
+    # button skips those calls, or one click could start hundreds.
     # Every user refresh may supersede an approved answer (kept in history).
     # ============================================================================
     if not _real_click():
         return no_update
     trig = ctx.triggered_id
+    if trig == "persp-refresh-req":
+        trig = {"type": "prefresh", "scope": "cell", "key": empty_req["key"]}
     if trig["type"] == "pbtn" and trig["name"] != "rescore":
         return no_update
+    if str(trig.get("key", "")).startswith(tv.ANY + "|"):
+        return data.score_calls([trig["key"].split("|")[1]])
     cells = latest_scores(data.load_theme_scores())
     themes, sub_name, theme_of, subs_of = _taxonomy()
-    _, columns, _ = _view_columns(cells, _as_view(filter_row), hidden)
+    _, columns, _ = _view_columns(cells, _as_view(filter_row), hidden, table_view)
     shown = _shown_subs(hidden)
     scope = "sources" if trig["type"] == "pbtn" else trig["scope"]
     passages: list[str] = []
@@ -1903,7 +2026,7 @@ def refresh(_rows, _keys, _btns, filter_row, hidden, edit, selected):
     if scope in ("row", "theme"):
         rid = trig["row"]
         subs = [rid] if scope == "row" else [s for s in subs_of[rid] if s in shown]
-        cols = [c["key"] for c in columns]
+        cols = [c["key"] for c in columns if c["scored"]]
         what = sub_name.get(rid) or next(t["name"] for t in themes if t["id"] == rid)
         label = f"Refresh: {what} · {len(cols)} column{'s' * (len(cols) != 1)}"
     elif scope == "col":

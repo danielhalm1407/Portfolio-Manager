@@ -56,3 +56,11 @@ live_trading:
       currency: "USD"
       sec_type: "STK"
   client_id: 151
+
+# Commentary import (src/pipelines/import_vault_transcripts.py). Where the Obsidian vault keeps
+# its podcast transcripts on this machine; ~ is the home folder. Read-only: the import never
+# writes to the vault.
+commentary:
+  vault_transcripts: "~/Vaults/obsidian_notes/Knowledge/Market knowledge/Finance/Markets/News and podcast feeds/Transcripts"
+  # Reuters article notes (src/pipelines/import_vault_articles.py): summaries and short quotations.
+  vault_articles: "~/Vaults/obsidian_notes/Knowledge/Market knowledge/Finance/Markets/News and podcast feeds/Takeaways/Articles and article excerpts"

@@ -14,6 +14,8 @@ Opened from "+ Add calls" on the Themes and Calls toolbars.
   select all   one tick box in the tick column's header, three states (skill tick-box-select-all):
             ticked = every enabled show, empty = none, a dash = some. Rows start UNTICKED: pulling is
             an action the user opts into per show.
+  individual   (2026-12-24) a show, then a searchable list of its episodes not on this machine: only
+            those are pulled, whatever is ticked above. Picks from several shows add up.
   start     "Score after pulling" (on by default) and Start. The job runs as its own process
             (src/pipelines/regenerate_job.py); the log below follows its status file every 2 s.
 
@@ -59,6 +61,15 @@ def layout():
         ]),
         html.Div(className="addc-body", children=[
             dcc.Loading(html.Div(id="addc-table"), type="dot", color="#2f6fde"),
+            html.Div(className="addc-single", children=[
+                html.B("Or choose individual calls"),
+                # Sized through their wrappers: the dropdown's own class lands on an inner element.
+                html.Div(className="addc-dd-show", children=dcc.Dropdown(
+                    id="addc-show", placeholder="Any show",
+                    options=[{"label": s["name"], "value": s["key"]} for s in data.podcast_sources()])),
+                html.Div(className="addc-dd-eps", children=dcc.Dropdown(
+                    id="addc-episodes", multi=True, placeholder="Search by title or date…", options=[])),
+            ]),
             html.Div(className="addc-actions", children=[
                 dcc.Checklist(id="addc-score", className="addc-score",
                               options=[{"label": " Score the new calls after pulling (Claude Code)",
@@ -157,18 +168,54 @@ def select(master, rows, ids, options):
 
 
 @dash.callback(
+    Output("addc-episodes", "options"),
+    Input("addc-show", "value"),
+    # The table redraws once the feed check is in, which is when the episode lists exist.
+    Input("addc-table", "children"),
+    State("addc-episodes", "value"),
+)
+def episode_options(show, _table, picked):
+    # ============================================================================
+    # THE INDIVIDUAL EPISODES: each show's newest ones not on this machine, from the
+    # same cached feed check as the table. An option's value is "source|guid".
+    # Episodes already picked stay listed when the show changes: a dropdown drops a
+    # chosen value that is no longer among its options.
+    # ============================================================================
+    if not _table:
+        return []       # the page is still on its first feed check; a second one here would double it
+    names = {s["key"]: s["name"] for s in data.podcast_sources()}
+    keep = set(picked or [])
+    options = []
+    for res in data.check_podcast_sources():
+        for ep in res.get("recent", []):
+            value = f"{res['key']}|{ep['guid']}"
+            if show in (None, res["key"]) or value in keep:
+                options.append((ep["date"], {"label": f"{ep['date']} · {ep['title']} · {names[res['key']]}", "value": value}))
+    return [o for _, o in sorted(options, key=lambda x: x[0], reverse=True)]
+
+
+@dash.callback(
     Output("addc-msg", "children"),
     Input("addc-start", "n_clicks"),
     State("addc-checks", "data"),
     State("addc-score", "value"),
+    State("addc-episodes", "value"),
     prevent_initial_call=True,
 )
-def start(_n, checks, score):
-    # Start one add-calls job for the ticked shows; console_data refuses while another job runs.
-    if not checks:
-        return "Tick at least one show."
-    spec = jobs.JobSpec(job_id=jobs.new_job_id(), kind="add-calls", sources=sorted(checks),
-                        score=bool(score), label=f"Add calls: {len(checks)} show{'s' * (len(checks) != 1)}")
+def start(_n, checks, score, picked=None):
+    # Start one add-calls job; console_data refuses while another job runs. Individual picks win over
+    # the ticked shows, so a tick left on by accident cannot pull a whole show as well.
+    episodes: dict[str, list[str]] = {}
+    for value in picked or []:
+        source, guid = value.split("|", 1)
+        episodes.setdefault(source, []).append(guid)
+    if not checks and not episodes:
+        return "Tick a show or choose a call first."
+    sources = sorted(episodes or checks)
+    label = (f"Add {len(picked)} call{'s' * (len(picked) != 1)}" if episodes
+             else f"Add calls: {len(sources)} show{'s' * (len(sources) != 1)}")
+    spec = jobs.JobSpec(job_id=jobs.new_job_id(), kind="add-calls", sources=sources,
+                        score=bool(score), label=label, episodes=episodes)
     ok, msg = data.start_scoring_job(spec)
     return msg
 

@@ -45,7 +45,8 @@ def slug(doc_id: str) -> str:
 
 def unscored_calls() -> list[dict]:
     # Calls with a transcript on disk and passages built, but no ledger row yet; newest first.
-    scored = {r.doc_id for r in data.load_theme_scores()}
+    # A call scored before with no view found has no row either, and is not offered again.
+    scored = {r.doc_id for r in data.load_theme_scores()} | data.no_view_documents()
     return [d for d in data.list_documents()
             if d["doc_id"] not in scored and data.load_passages(d["doc_id"])]
 

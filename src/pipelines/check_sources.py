@@ -88,7 +88,7 @@ def check_source(key: str, run_whisper: bool = False) -> dict:
     cfg = PODCAST_SOURCES[key]
     res = {"key": key, "name": cfg.get("name", key), "ok": False, "error": "", "episodes": 0,
            "selected": 0, "new": 0, "newest": "", "newest_date": "", "on_disk_latest": "",
-           "methods": {}, "working_method": "", "offers": []}
+           "methods": {}, "working_method": "", "offers": [], "recent": []}
 
     # Step 1: the feed. An HTTP or XML error ends the check for this source.
     try:
@@ -107,6 +107,10 @@ def check_source(key: str, run_whisper: bool = False) -> dict:
     res["selected"] = len(chosen)
     out_dir = OUT_DIR / key
     res["new"] = sum(1 for ep in chosen if not (out_dir / f"{ep.market_date}_{ep.slug}.md").exists())
+    # The newest episodes not on disk yet, for the Add calls page's individual picker. 60 is about
+    # three months of a daily show.
+    res["recent"] = [{"guid": e.guid, "title": e.title, "date": e.market_date} for e in episodes[:60]
+                     if not (out_dir / f"{e.market_date}_{e.slug}.md").exists()]
     on_disk = sorted(p.name[:10] for p in out_dir.glob("*.md")) if out_dir.exists() else []
     res["on_disk_latest"] = on_disk[-1] if on_disk else ""
     if not chosen:

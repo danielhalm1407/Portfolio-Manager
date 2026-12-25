@@ -23,6 +23,10 @@ server = app.server  # exposes the Flask server — required for Render deployme
 
 app.layout = html.Div([
     dcc.Location(id="url"),
+    # Which calls, speakers and questions the Themes table hides. Here rather than in themes.py because
+    # the Calls page's tick boxes change it too. HIDDEN items are stored, not shown ones, so a call or
+    # question added later appears by default. Kept in this browser until changed.
+    dcc.Store(id="persp-hidden", data={"cols": [], "subs": []}, storage_type="local"),
     html.Nav([
         dcc.Link("Console", href="/"),
         dcc.Link("Themes", href="/themes"),

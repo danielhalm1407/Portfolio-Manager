@@ -19,6 +19,10 @@ STEPS (each one updates the status file, so the page's progress line follows alo
               per pack (same parallel cap)
   apply       apply_proposals.py --batch B --apply --syntheses [--replace-approved]
 
+LONG JOBS (more than BATCH calls, 2026-12-24) score and apply in batches named <job id>-b01, -b02 and so
+on, and write the syntheses once at the end under the job's own name. A crash, a sleeping laptop or a
+usage limit then loses at most one batch, and starting again skips the calls already scored.
+
 THREADING / PROCESS MODEL
 -------------------------
 One process per job. Child processes (the pipelines and each `claude -p`) run with subprocess; a
@@ -62,6 +66,8 @@ SCHEMA = ".claude/skills/score-commentary/proposal.schema.json"
 # Three Claude runs at once, as the handoff suggested: enough to finish a few calls quickly, few
 # enough not to hit the subscription's rate limits or starve the laptop while Whisper runs.
 MAX_PARALLEL = 3
+# Calls per batch in a long job (see LONG JOBS above).
+BATCH = 25
 # Seconds between heartbeats; well inside jobs.STALE_AFTER.
 HEARTBEAT = 5
 # A single scorer on a long transcript can take several minutes; beyond this it is stuck.
@@ -194,9 +200,6 @@ def run(spec: jobs.JobSpec) -> None:
 
 def _run_steps(job: Job, spec: jobs.JobSpec) -> None:
     import console_data as data
-    import scoring_context
-    from apply_proposals import check_batch
-    from portutils.utils import config
 
     batch = spec.job_id
     docs = list(spec.docs)
@@ -207,7 +210,9 @@ def _run_steps(job: Job, spec: jobs.JobSpec) -> None:
         before = _raw_files()
         for src in spec.sources:
             job.log(f"  pulling {src}")
-            out = _run_py(job, "ingest_podcasts.py", "--source", src)
+            # Episodes picked one by one on the Add calls page; none = the source's own rule.
+            picked = [a for g in spec.episodes.get(src, []) for a in ("--guid", g)]
+            out = _run_py(job, "ingest_podcasts.py", "--source", src, *picked)
             # Keep the ingest's own one-line verdicts (wrote / skip / FAILED); no transcript text.
             for line in out.splitlines():
                 if line.strip().startswith(("wrote", "FAILED")):
@@ -234,6 +239,33 @@ def _run_steps(job: Job, spec: jobs.JobSpec) -> None:
     if not docs:
         raise RuntimeError("no call in scope has a transcript on this machine")
 
+    # A long job: score and apply batch by batch, then one round of syntheses for everything. The
+    # last call applies no scores (its folder holds syntheses only), so nothing is appended twice.
+    groups = jobs.batches(docs, BATCH)
+    if len(groups) > 1:
+        rows = []
+        for i, group in enumerate(groups, 1):
+            job.log(f"  batch {i} of {len(groups)}")
+            rows += _score_docs(job, spec, f"{spec.job_id}-b{i:02d}", group, len(docs), (i - 1) * BATCH)
+        _synthesise_and_apply(job, spec, batch, rows)
+        return
+    rows = _score_docs(job, spec, batch, docs, len(docs), 0, apply=False)
+    if rows:
+        _synthesise_and_apply(job, spec, batch, rows)
+
+
+def _score_docs(job: Job, spec: jobs.JobSpec, batch: str, docs: list[str], total: int, before: int,
+                apply: bool = True) -> list:
+    # ============================================================================
+    # STEPS 3-5 FOR ONE BATCH: packs, scoring, checks; with `apply`, its rows go to
+    # the ledger at once. Returns the rows that passed. `total` and `before` are the
+    # whole job's call count and the calls done in earlier batches, for the chip.
+    # ============================================================================
+    import console_data as data
+    import scoring_context
+    from apply_proposals import check_batch
+    from portutils.utils import config
+
     # Step 3: packs, with the scope note for a targeted regenerate.
     job.step("packs")
     sub_names = {s["id"]: s["name"] for t in config.RESEARCH_THEMES for s in t["sub_themes"]}
@@ -246,7 +278,7 @@ def _run_steps(job: Job, spec: jobs.JobSpec) -> None:
         path = pack_dir / f"{scoring_context.slug(d)}.md"
         path.write_text(scoring_context.build_pack(d, scope=note), encoding="utf-8")
         packs.append(path)
-    job.count("packs", len(packs))
+    job.count("packs", total)
 
     # Step 4: score each pack with the call-scorer agent, MAX_PARALLEL at a time.
     job.step("score")
@@ -265,10 +297,14 @@ def _run_steps(job: Job, spec: jobs.JobSpec) -> None:
                 "Score this call as your instructions say.")
         _claude(job, "call-scorer", task, out, pack.stem[:60])
         done["n"] += 1
-        job.count("scored", done["n"])
+        job.count("scored", before + done["n"])
 
     with ThreadPoolExecutor(MAX_PARALLEL) as pool:
         list(pool.map(score_one, packs))
+    # Not one output from several scorers means Claude itself is unavailable (a usage limit, a lost
+    # login), so stop here rather than fail through every remaining batch.
+    if len(packs) >= 3 and not any(prop_dir.glob("*.json")):
+        raise RuntimeError("no scorer wrote any output; Claude may have hit a usage limit")
 
     # Drop out-of-scope proposals in code; the unfiltered output is kept beside it for debugging
     # under a suffix the checker does not read.
@@ -290,19 +326,42 @@ def _run_steps(job: Job, spec: jobs.JobSpec) -> None:
     job.step("check")
     results, _ = check_batch(batch, replace_approved=spec.replace_approved)
     ok_rows = [c.row for c in results if c.row]
-    job.count("passed", len(ok_rows))
-    job.count("rejected", len(results) - len(ok_rows))
+    counts = job.status["counts"]
+    job.count("passed", counts.get("passed", 0) + len(ok_rows))
+    job.count("rejected", counts.get("rejected", 0) + len(results) - len(ok_rows))
     if not ok_rows:
-        job.log("  no proposal passed the checks")
-        job.count("appended", 0)
-        return
+        # A real outcome, not a failure: the speaker or article may take no view on the questions.
+        job.log("  no view found")
+        job.count("appended", counts.get("appended", 0))
+        return []
+    if apply:
+        _apply(job, spec, batch)
+    return ok_rows
+
+
+def _apply(job: Job, spec: jobs.JobSpec, batch: str, *extra: str) -> None:
+    # Append one batch through the same script a person would run.
+    job.step("apply")
+    args = ["--batch", batch, "--apply", *extra] + (["--replace-approved"] if spec.replace_approved else [])
+    out = _run_py(job, "apply_proposals.py", *args)
+    n = next((int(l.split()[1]) for l in out.splitlines() if l.startswith("appended") and "proposed" in l), 0)
+    job.count("appended", job.status["counts"].get("appended", 0) + n)
+    job.log(f"  appended {n} proposed answer(s)")
+
+
+def _synthesise_and_apply(job: Job, spec: jobs.JobSpec, batch: str, ok_rows: list) -> None:
+    # ============================================================================
+    # STEPS 6-7: one synthesis per question that `ok_rows` touched, then append.
+    # ============================================================================
+    import scoring_context
+    pack_dir, prop_dir = PACKS / batch, PROPOSALS / batch
 
     # Step 6: one synthesis per changed question.
     job.step("synthesise")
     q_dir = pack_dir / "questions"
-    q_dir.mkdir(exist_ok=True)
+    q_dir.mkdir(parents=True, exist_ok=True)
     s_dir = prop_dir / "syntheses"
-    s_dir.mkdir(exist_ok=True)
+    s_dir.mkdir(parents=True, exist_ok=True)
     q_packs = []
     for sub_id in sorted({r.sub_theme_id for r in ok_rows}):
         path = q_dir / f"{sub_id}.md"
@@ -320,12 +379,7 @@ def _run_steps(job: Job, spec: jobs.JobSpec) -> None:
         list(pool.map(synth_one, q_packs))
 
     # Step 7: append, through the same script a person would run.
-    job.step("apply")
-    args = ["--batch", batch, "--apply", "--syntheses"] + (["--replace-approved"] if spec.replace_approved else [])
-    out = _run_py(job, "apply_proposals.py", *args)
-    appended = next((int(l.split()[1]) for l in out.splitlines() if l.startswith("appended") and "proposed" in l), 0)
-    job.count("appended", appended)
-    job.log(f"  appended {appended} proposed answer(s)")
+    _apply(job, spec, batch, "--syntheses")
 
 
 def main() -> None:

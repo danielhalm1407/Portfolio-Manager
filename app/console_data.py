@@ -799,16 +799,69 @@ def _split_front(text: str) -> tuple[dict, str]:
     return {}, text
 
 
+# doc_id -> (file modification time, parsed document). The Calls and Themes pages list every call on
+# each redraw; parsing several hundred front matters took over two seconds (2026-12-24).
+_DOCUMENT_CACHE: dict[str, tuple[int, dict]] = {}
+
+
 def load_document(doc_id: str) -> dict | None:
     """Front matter plus show notes for one raw document, or None if it is not on this machine."""
     path = RAW_COMMENTARY / (doc_id + ".md")
     if not path.exists():
         return None
+    mtime = path.stat().st_mtime_ns
+    if doc_id in _DOCUMENT_CACHE and _DOCUMENT_CACHE[doc_id][0] == mtime:
+        # A copy, so a caller that adds keys cannot change what the next caller sees.
+        return dict(_DOCUMENT_CACHE[doc_id][1])
     fm, rest = _split_front(path.read_text(encoding="utf-8"))
     notes = ""
     if "## Show notes" in rest:
         notes = rest.split("## Show notes", 1)[1].split("## Transcript", 1)[0].strip()
-    return {**fm, "doc_id": doc_id, "show_notes": notes}
+    doc = {**fm, "doc_id": doc_id, "show_notes": notes}
+    _DOCUMENT_CACHE[doc_id] = (mtime, doc)
+    return dict(doc)
+
+
+def no_view_documents() -> set[str]:
+    # ============================================================================
+    # CALLS THAT WERE SCORED AND HELD NO VIEW. The ledger has no row for them, so
+    # without this they would look unscored forever and be sent to Claude again.
+    # The evidence is the scorer's own output: a whole-call proposals file with an
+    # empty list. A targeted refresh that found nothing says so only about its scope,
+    # so jobs whose spec limits speakers or questions do not count.
+    # ============================================================================
+    out = set()
+    for f in PROPOSALS_DIR.glob("*/*.json"):
+        if f in _NO_VIEW_CACHE:
+            doc = _NO_VIEW_CACHE[f]
+        else:
+            try:
+                payload = json.loads(f.read_text(encoding="utf-8"))
+            except (json.JSONDecodeError, OSError):
+                continue        # still being written: look again next time
+            doc = payload.get("doc_id", "") if not payload.get("proposals") else ""
+            if doc:
+                spec = JOBS_DIR / f"{f.parent.name.split('-b')[0]}.spec.json"
+                try:
+                    limits = json.loads(spec.read_text(encoding="utf-8"))
+                    if any(limits.get(k) for k in ("commentators", "sub_themes", "passages")):
+                        doc = ""
+                except (json.JSONDecodeError, OSError):
+                    pass        # a batch run by hand has no spec and covers the whole call
+            _NO_VIEW_CACHE[f] = doc
+        if doc:
+            out.add(doc)
+    return out
+
+
+PROPOSALS_DIR = ROOT / "data" / "processed" / "commentary" / "proposals"
+_NO_VIEW_CACHE: dict = {}
+
+
+def unscored_documents(scored: set[str]) -> list[dict]:
+    """Documents on this machine with no score yet, newest first; `no_view` marks those already tried."""
+    tried = no_view_documents()
+    return [{**d, "no_view": d["doc_id"] in tried} for d in list_documents() if d["doc_id"] not in scored]
 
 
 def list_documents() -> list[dict]:
@@ -920,6 +973,22 @@ def start_scoring_job(spec) -> tuple[bool, str]:
                      cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, creationflags=flags,
                      close_fds=True)
     return True, f"Started: {spec.label or spec.job_id}"
+
+
+def score_calls(doc_ids: list[str]) -> str:
+    # ============================================================================
+    # SCORE WHOLE CALLS that have no score yet: every speaker, every question. One
+    # job; its answers land as `proposed`. replace_approved stays False, because a
+    # first scoring has nothing to replace. Returns the message for the page.
+    # ============================================================================
+    from portutils.research import jobs
+    if not doc_ids:
+        return "No unscored call to score."
+    n = len(doc_ids)
+    what = (load_document(doc_ids[0]) or {}).get("title", doc_ids[0]) if n == 1 else f"{n} calls"
+    spec = jobs.JobSpec(job_id=jobs.new_job_id(), kind="regenerate", docs=list(doc_ids), label=f"Score: {what}")
+    ok, msg = start_scoring_job(spec)
+    return f"{msg} · about {jobs.estimate_minutes(n)} min" if ok else msg
 
 
 def podcast_sources() -> list[dict]:
