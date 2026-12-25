@@ -50,6 +50,8 @@ class JobSpec:
     sub_themes: list[str] = field(default_factory=list)    # regenerate: questions in scope; [] = all
     passages: list[str] = field(default_factory=list)      # regenerate: evidence limited to these ids; [] = any
     replace_approved: bool = False              # a user-started regenerate may supersede an approved answer
+    # add-calls: pull only these episodes, {source key: [feed GUID, ...]}; {} = each source's own rule.
+    episodes: dict[str, list[str]] = field(default_factory=dict)
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), indent=1)
@@ -59,6 +61,25 @@ class JobSpec:
         raw = json.loads(text)
         # Ignore unknown keys so an older runner can read a newer spec without crashing.
         return cls(**{k: v for k, v in raw.items() if k in cls.__dataclass_fields__})
+
+
+# Measured on the 25-call job of 2026-12-24 (3 Claude runs at once): 487 s to score 25 calls and
+# 263 s to write 29 syntheses. Wall-clock seconds per item, so already divided by the parallelism.
+SECONDS_PER_CALL = 19.5
+SECONDS_PER_SYNTHESIS = 9
+# A job writes each changed question's synthesis once, at the end; about this many ever change.
+_MAX_QUESTIONS = 35
+
+
+def estimate_minutes(n_calls: int) -> int:
+    """Rough whole minutes to score `n_calls`, syntheses included; at least 1."""
+    questions = min(_MAX_QUESTIONS, 5 * n_calls)      # a call answers about five questions
+    return max(1, round((n_calls * SECONDS_PER_CALL + questions * SECONDS_PER_SYNTHESIS) / 60))
+
+
+def batches(docs: list[str], size: int = 25) -> list[list[str]]:
+    """`docs` in groups of `size`: a long job saves its scores after each group."""
+    return [docs[i:i + size] for i in range(0, len(docs), size)]
 
 
 def new_job_id(now: datetime | None = None) -> str:

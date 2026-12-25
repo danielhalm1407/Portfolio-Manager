@@ -37,6 +37,14 @@ Use multiples of 5. Between anchors, place the answer by how much argument and c
 
 Every answer needs one to three quotes copied **exactly** from the passages, with the passage id each comes from. Choose the words that carry the stance, 5 to 40 words. Code checks each quote against the stored transcript and rejects any that is not found, so never paraphrase inside a quote. Mark the strongest one as `best_passage_id`.
 
+## Articles
+
+A document whose id starts `articles/` is a news article, not a conversation. Its passages have two labels: `Reuters Quotation` (Reuters' own words) and `Vault Summary` (a paraphrase written after reading the article).
+
+- **Who holds the view.** Score the person the article reports ("Yannis Stournaras", house "ECB"). If only a firm is named, the firm is both commentator and house. For a poll, use "Reuters poll" with house "Reuters". The journalist gets an answer only where the article itself argues a view.
+- **Reported facts are not views.** A price move, a data release or a timetable gets no answer on its own. An article with no view gets no answers, and that is a correct result.
+- **Evidence.** Quotes from `Vault Summary` passages are allowed, copied exactly like any other. An answer that rests only on them has confidence `medium` at most.
+
 ## Stated numbers and targets
 
 When the speaker gives a number for the question, record it in `outcome` as `{low, mid, high, unit}`, with only the bounds they gave. Write the unit in their terms, with the horizon. For example:

@@ -151,6 +151,8 @@ The frequency charts are the first step. The next is a posterior distribution of
 | 2026-12-14 | Level targets → returns (17-08) | done | `portutils.research.targets` + `fetch_reference_levels.py` (Yahoo: ^KS11, BZ=F); KOSPI 10,000 from 5,064 = +97% (+19% a year over 4y); Brent $75 from $91.63 at call, $85.34 now = −12% now (−18% at call) |
 | 2026-12-15 | 17-05 dry run | at checkpoint | Skill, rubric, schema, call-scorer and question-synthesist agents, `scoring_context.py`, `apply_proposals.py`, `portutils.research.proposals` (5 tests). Three unscored Surveillance calls (4, 7, 8 Dec): 34 answers proposed, all 34 passed the code checks (every quote found verbatim), none collided with an approved score; 19 question syntheses, 4 flags. Synthesists read "consensus moved" inconsistently (backfilled calls predate scored ones), so it is now computed in code by batch. Nothing written to the ledger |
 | 2026-12-14 | Backfill | done | 20 more Surveillance episodes (24 Nov – 8 Dec) ingested; not yet scored |
+| 2026-12-24 | Every call in the table (17-14) | built | 343 vault transcripts and 5 Reuters articles imported; 30 calls scored (138 proposed); unscored calls get a column, the table has its own menu, the Calls page chooses and scores calls. Spec: `app/research_pages.md`. Next: 17-13 |
+| 2026-12-25 | December podcasts scored (17-13, Task 2) | part done | 48 calls in 19 min 47 s, 239 proposed, 0 rejected; then the 24 December Surveillance TV episode, 14 proposed. Open: the choice of Reuters articles |
 
 ## Decisions
 

@@ -148,6 +148,20 @@ It mirrors the Themes page (grid, Bear / Base / Bull rows, filter, sidebar with 
 
 **Columns and Questions pickers.** Two toolbar buttons open trees of tick boxes: podcast ▸ call ▸ speaker, and theme ▸ question. A parent's tick shows a dash when only some of its children are shown, and a select-all row sits on top. Hidden columns and questions leave the grid, a chip counts what is shown, and × shows everything again. Because every refresh acts on what is shown, picking first and then refreshing a row or column gives any level, from one answer up to a whole theme across a whole podcast.
 
+## Which calls the table shows (plan 17-14, 2026-12-24)
+
+**Every call has a column.** A scored call has one column per speaker. A call not scored yet has one grey column headed by its title, because its speakers are only known once it is scored. "No view found" means it was scored and nobody took a view on any question.
+
+**The table's menu.** The three-line button in the "Question" header chooses all calls, scored only or not scored; newest or oldest first; and the newest 100, 250 or 500 columns. The default is every call, newest first, up to 500. "Shows and speakers…" opens the Columns picker and "Individual calls…" goes to the Calls page. The choice is kept in the browser.
+
+**In table (Calls page).** The tick column after Name puts a call or one speaker in the table or takes it out, with a three-state select-all over the rows shown. It shares the Columns picker's state. A call unticked before it is scored stays out afterwards.
+
+**Scoring from the page.** Each call not scored yet has a Score button. "Score these…" scores every unscored call that is listed and ticked, after asking with the number of calls and the expected time; the search box also matches dates ("Dec 2026"). In the table, an empty cell shows the refresh button on hover and looks for that speaker's view on that question, leaving the cell empty if there is none. A row or theme refresh covers scored calls only. Jobs of more than 25 calls save after every 25.
+
+**Individual episodes (Add calls).** Below the shows, a show filter and a searchable list pull chosen episodes only.
+
+**Articles.** Reuters articles come from the vault with `src/pipelines/import_vault_articles.py`. They hold the vault's summary and short quotations, labelled as such, not the article.
+
 ## Rules that hold across pages
 
 - **Different speakers are different opinions,** even within one firm: columns and the consensus are never merged by house.

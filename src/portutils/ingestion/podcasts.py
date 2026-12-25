@@ -276,7 +276,7 @@ def show_notes_summary(ep: Episode, marker: str | None = None) -> str:
 
 
 def episode_markdown(ep: Episode, source_name: str, transcript: str, method: str,
-                     summary: str) -> str:
+                     summary: str, provenance: dict[str, str] | None = None) -> str:
     # ============================================================================
     # ONE EPISODE -> THE MARKDOWN FILE THE PIPELINE WRITES.
     # YAML front matter first, so theme_scan can read the metadata without parsing
@@ -298,8 +298,11 @@ def episode_markdown(ep: Episode, source_name: str, transcript: str, method: str
         f"guid: {q(ep.guid)}",
         f"audio_url: {q(ep.audio_url)}",
         f"transcript_method: {method}",
-        "---",
     ]
+    # Extra lines for text that did not come straight from the feed (the vault import records
+    # where it was copied from). None for a feed episode, whose file is then unchanged.
+    front += [f"{key}: {q(value)}" for key, value in (provenance or {}).items()]
+    front.append("---")
     return "\n".join(front) + (
         f"\n\n# {ep.title}\n\n## Show notes\n\n{summary or '_None._'}"
         f"\n\n## Transcript\n\n{transcript}\n"

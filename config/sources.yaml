@@ -116,6 +116,28 @@ podcasts:
       count: 3
     transcript: [feed_tag, whisper]
 
+  # ---- Added 2026-12-24 for the vault import (import_vault_transcripts.py). Same Omny host as
+  # Surveillance, resolved through Apple's search API. The vault already archives both daily, so
+  # the import is the main route and the feed fills gaps.
+
+  daybreak_europe:
+    name: "Bloomberg Daybreak Europe"
+    apple_id: 1663863397
+    feed_url: "https://www.omnycontent.com/d/playlist/e73c998e-6e60-432f-8610-ae210140c5b1/c1b39a51-1327-40f8-ae83-af80014e0b5c/8a433f03-1a96-430e-a3d0-af80014e0b7d/podcast.rss"
+    select:
+      mode: latest
+      count: 3
+    transcript: [feed_tag, whisper]
+
+  daybreak_asia:
+    name: "Bloomberg Daybreak Asia"
+    apple_id: 1663863437
+    feed_url: "https://www.omnycontent.com/d/playlist/e73c998e-6e60-432f-8610-ae210140c5b1/58e85be7-dbb5-4043-afed-af80014dc0b3/27143354-63aa-4ac5-965d-af80014dc0d3/podcast.rss"
+    select:
+      mode: latest
+      count: 3
+    transcript: [feed_tag, whisper]
+
 # faster-whisper settings for the `whisper` method.
 #   model        : "small.en" transcribed a 12-minute episode in ~110 s on 4 CPU cores with
 #                  clean output. "base.en" is ~2x faster and noticeably sloppier on names and

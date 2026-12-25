@@ -101,7 +101,7 @@ def _transcript_for(ep: pod.Episode, cfg: dict) -> tuple[str, str]:
 
 
 def run_source(key: str, dry_run: bool = False, days: int | None = None,
-               count: int | None = None) -> list[pathlib.Path]:
+               count: int | None = None, guids: list[str] | None = None) -> list[pathlib.Path]:
     # ============================================================================
     # ONE SOURCE: fetch feed -> select -> skip existing -> transcribe -> write.
     # Returns the paths written this run (empty on a dry run or nothing new).
@@ -117,7 +117,8 @@ def run_source(key: str, dry_run: bool = False, days: int | None = None,
         rule["days"] = days
     if count is not None:
         rule["count"] = count
-    chosen = pod.select_episodes(episodes, rule)
+    # Named episodes (the Add calls page's individual picker) replace the source's own rule.
+    chosen = [e for e in episodes if e.guid in set(guids)] if guids else pod.select_episodes(episodes, rule)
 
     out_dir = OUT_DIR / key
     written: list[pathlib.Path] = []
@@ -154,12 +155,16 @@ def main():
                         help="backfill: override a daily_pair source's number of days")
     parser.add_argument("--count", type=int,
                         help="backfill: override a latest source's number of episodes")
+    parser.add_argument("--guid", action="append",
+                        help="pull only the episode with this feed GUID; repeatable, with one --source")
     parser.add_argument("--dry-run", action="store_true",
                         help="list the episodes that would be fetched, write nothing")
     args = parser.parse_args()
+    if args.guid and len(args.source or []) != 1:
+        parser.error("--guid needs exactly one --source")
 
     for key in args.source or list(PODCAST_SOURCES):
-        run_source(key, dry_run=args.dry_run, days=args.days, count=args.count)
+        run_source(key, dry_run=args.dry_run, days=args.days, count=args.count, guids=args.guid)
 
 
 if __name__ == "__main__":

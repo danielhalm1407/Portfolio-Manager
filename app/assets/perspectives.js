@@ -286,6 +286,38 @@
         });
     }
 
+    // ============================================================================
+    // REFRESH ON AN EMPTY CELL (user, 2026-12-24). A scored cell carries its own Dash
+    // refresh button; an empty one gets this single button, moved in on hover, so
+    // thousands of empty cells cost nothing. The cell's key is its column header's
+    // data-col plus its row's data-row; the click writes it to the
+    // persp-refresh-req store and themes.refresh() starts the job.
+    // ============================================================================
+    var emptyBtn = document.createElement("button");
+    emptyBtn.className = "persp-refresh persp-refresh-cell";
+    document.addEventListener("mouseover", function (ev) {
+        var td = ev.target.closest && ev.target.closest("td.persp-cell");
+        if (td === emptyBtn.parentElement && td) return;
+        emptyBtn.remove();
+        // A run of calls not scored yet is one wide cell: those are scored from their column header.
+        if (!td || td.firstElementChild || td.colSpan > 1 || !td.closest(".persp-can-refresh")) return;
+        var row = td.parentElement.getAttribute("data-row");
+        // The column number counts every wide cell before this one at its full width.
+        var at = 0;
+        for (var p = td.previousElementSibling; p; p = p.previousElementSibling) at += p.colSpan;
+        var th = td.closest("table").querySelectorAll("thead tr:last-child th")[at];
+        var col = th && th.getAttribute("data-col");
+        if (!row || !col) return;
+        emptyBtn.setAttribute("data-key", col + "|" + row);
+        emptyBtn.title = "Look for this speaker's view here";
+        td.appendChild(emptyBtn);
+    });
+    // That button, and the one in the header of each call not scored yet, both carry data-key.
+    document.addEventListener("click", function (ev) {
+        var btn = ev.target.closest && ev.target.closest(".persp-refresh[data-key]");
+        if (btn) window.dash_clientside.set_props("persp-refresh-req", { data: { key: btn.getAttribute("data-key"), t: Date.now() } });
+    });
+
     // Scroll a newly drawn source passage into view, once per drawing.
     new MutationObserver(function () {
         addGrips();
