@@ -271,7 +271,7 @@ the user.
   rows. A regenerate the user asks for may supersede an approved answer (kept in history).
   Disabled where no Claude Code login exists (e.g. the Render deployment)
 - [ ] 17-13: Score December's remaining calls (48 podcasts, about 21 minutes) and chosen Reuters articles.
-  PLAN created 2026-12-24 (`phases/17-theme-scoring-console/17-13-PLAN.md`); 48 podcasts scored 2026-12-25, the 24 December episode and Reuters articles still open
+  PLAN created 2026-12-24 (`phases/17-theme-scoring-console/17-13-PLAN.md`); all December podcasts scored 2026-12-25, choice of Reuters articles still open
 - [x] 17-14: Every call in the table (user, 2026-12-24): unscored columns, the table's own menu, "In table"
   ticks and Score buttons on the Calls page, refresh on empty cells, individual episodes on Add calls,
   vault transcript and Reuters article imports, long jobs saved in batches (built, uncommitted)
