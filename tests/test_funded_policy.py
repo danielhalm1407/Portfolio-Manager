@@ -158,6 +158,26 @@ def test_the_strike_chart_shows_medians_by_type_and_the_spread_over_all_windows(
     medians = [t for t in fig.data if t.name.startswith("Median")]
     assert len({t.marker.color for t in medians}) == 1
     assert len({(t.marker.symbol, (t.meta or {}).get("texture")) for t in medians}) == len(gridfig.KIND_TEXTURE)
+    # The legend reads medians, then the spread, then the curves. Mixed and the extremes start hidden.
+    points = sorted((t for t in fig.data if t.mode == "markers"), key=lambda t: t.legendrank)
+    assert [t.name.split(" (")[0] for t in points] == [
+        "Median, all windows", "Median, drawdown windows", "Median, mixed windows", "Median, calm windows",
+        "90th percentile", "10th percentile", "Best window", "Worst window"]
+    assert [t.name.split()[0] + " " + t.name.split()[1] for t in points if t.visible == "legendonly"] == [
+        "Median, mixed", "Best window", "Worst window"]
+    assert min(t.legendrank for t in fig.data if t.mode == "lines" and t.showlegend is not False) > 14
+
+
+def test_event_labels_that_would_touch_are_put_on_different_rows():
+    import pipelines.option_grid_figures as gridfig
+    day = pd.Timestamp
+    lo, hi = day("2026-01-02"), day("2026-12-24")
+    drawn = [(day("2026-03-01"), "War begins"), (day("2026-06-14"), "A fairly long label on an event"),
+             (day("2026-06-17"), "Another long label"), (day("2026-06-18"), "A hidden one")]
+    rows = gridfig._label_rows(drawn, [True, True, True, False], lo, hi)
+    assert rows == [0, 0, 1, 2]
+    # A hidden category never moves a visible label.
+    assert gridfig._label_rows(drawn, [True, False, True, True], lo, hi)[2] == 0
 
 
 @pytest.mark.skipif(not report.FRESH_GRID.exists(), reason="needs saved prices")

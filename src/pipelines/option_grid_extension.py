@@ -630,11 +630,13 @@ def fig_mix_windows(stats, title=""):
 
 # Factor colours for the attribution figure. Spot keeps the underlying's blue; the other three
 # take categorical slots no put line uses now that strikes sit on the orange ramp.
+# Every put in this figure is one orange (2026-12-26, user): each strike has its own panel, so its
+# colour said nothing, and time decay moves from red to aqua to stand clear of that orange.
 FACTOR_STYLE = {
     "spot": ("SPY price", theme.CATEGORICAL[0]),
     "vol_level": ("Implied volatility level", theme.CATEGORICAL[6]),
     "skew_slide": ("Skew slide", theme.CATEGORICAL[4]),
-    "time": ("Time decay", theme.CATEGORICAL[7]),
+    "time": ("Time decay", theme.CATEGORICAL[2]),
 }
 
 
@@ -643,9 +645,11 @@ def fig_attribution(symbol="SPY", strikes=ILLUSTRATIVE_STRIKES, events=None, tit
 
     Every line is a multiple of the leg's entry price. The four driver lines are Shapley
     contributions (``portutils.strategies.attribution``), so on every bar 1 plus their sum is
-    the leg's value multiple, drawn in the strike's own colour. The dashed line reprices the same
+    the leg's value multiple, drawn in orange for every strike. The dashed line reprices the same
     spot and vol with the leg's full original time to expiry, which shows what the fall would
     have been worth to a leg that was not about to expire.
+
+    The legend has three rows: the value itself, the four contributions to it, and the dated events.
     """
     legs = {f: first_leg_attribution(symbol, f) for f in strikes}
     fig = make_subplots(rows=len(strikes), cols=1, shared_xaxes=True, vertical_spacing=0.04,
@@ -653,11 +657,11 @@ def fig_attribution(symbol="SPY", strikes=ILLUSTRATIVE_STRIKES, events=None, tit
                                         for f in strikes])
     for row, f in enumerate(strikes, start=1):
         a = legs[f]
-        colour = theme.put_strike_colour(f)
+        colour = theme.CATEGORICAL[1]
         for factor, (name, fcol) in FACTOR_STYLE.items():
             fig.add_trace(go.Scatter(
                 x=a.index, y=a[factor].to_numpy(), name=name, legendgroup=factor,
-                showlegend=(row == 1), line=dict(color=fcol, width=1.4),
+                showlegend=(row == 1), line=dict(color=fcol, width=1.4), legend="legend2",
                 customdata=(np.column_stack([a["spot_px"], a["spot_px"] / a["spot_px"].iloc[0] - 1])
                             if factor == "spot" else None),
                 hovertemplate="%{x|%Y-%m-%d}<br>" + name + " %{y:+.2f}x premium"
@@ -666,7 +670,7 @@ def fig_attribution(symbol="SPY", strikes=ILLUSTRATIVE_STRIKES, events=None, tit
                    if factor == "spot" else "") + "<extra></extra>"),
                 row=row, col=1)
         fig.add_trace(go.Scatter(
-            x=a.index, y=a["multiple"].to_numpy(), name="Put value / premium paid", legendgroup="mult",
+            x=a.index, y=a["multiple"].to_numpy(), name="Overall put value / premium paid", legendgroup="mult",
             showlegend=(row == 1), line=dict(color=colour, width=2.6),
             customdata=a[["bars_left", "base_iv", "strike_iv"]].to_numpy(),
             hovertemplate=("%{x|%Y-%m-%d}<br>put worth %{y:.2f}x its premium<br>%{customdata[0]} "
@@ -675,20 +679,29 @@ def fig_attribution(symbol="SPY", strikes=ILLUSTRATIVE_STRIKES, events=None, tit
                            "<extra>" + f"{f:.2f}x" + "</extra>")), row=row, col=1)
         fig.add_trace(go.Scatter(
             x=a.index, y=a["multiple_full_tenor"].to_numpy(),
-            name="Value with the full tenor left", legendgroup="full",
+            name="Overall value had the full tenor been left", legendgroup="full",
             showlegend=(row == 1), line=dict(color=colour, width=1.6, dash="dash"),
             hovertemplate=("%{x|%Y-%m-%d}<br>with full tenor %{y:.2f}x premium"
                            "<extra>" + f"{f:.2f}x" + "</extra>")), row=row, col=1)
         fig.add_hline(y=0.0, row=row, col=1, line=dict(color=theme.GRID, width=1))
         fig.update_yaxes(title_text="x premium", row=row, col=1)
-    gridfig.add_event_lines(fig, events)
+    gridfig.add_event_lines(fig, events, panel_px=215)
+    # The events follow on a legend row of their own, lines and markers together.
+    for item in (*fig.data, *fig.layout.shapes):
+        if str(item.legendgroup or "").startswith("event: "):
+            item.legend = "legend3"
     first = next(iter(legs.values()))
     gridfig._set_title(
         fig, title or f"What Moved the Value of the January Put, {symbol}, 2026",
         f"Each leg opened {first.attrs['opened']:%d %b} and expired {first.attrs['expiry']:%d %b}. "
-        f"Thick line: put value / premium paid = 1 + the four contributions. IN-SAMPLE, model marks.")
+        f"Thick line: overall put value / premium paid = 1 + the four contributions. IN-SAMPLE, model marks.")
     fig.update_layout(height=260 * len(strikes) + 200, hovermode="closest")
-    gridfig.apply_bottom_legend(fig, gap=0.06, margin_b=150)
+    gridfig.apply_bottom_legend(fig, gap=0.06, margin_b=170)
+    # One legend per row, each headed by what it lists. The page script moves the lower rows down
+    # where a narrow screen wraps the ones above them.
+    below = dict(orientation="h", x=0.0, xanchor="left", yanchor="top")
+    fig.update_layout(legend2=dict(**below, y=-0.092, title=dict(text="Contribution from:  ", side="left")),
+                      legend3=dict(**below, y=-0.124, title=dict(text="Events:  ", side="left")))
     return gridfig._inline_theme(fig)
 
 
@@ -850,7 +863,7 @@ FIGURE_AT = {
     "SMH hedged with SMH puts": "y2026_smh",
     "energy diversifier funded by": ["y2026_energy_spy", "y2026_energy_qqq", "y2026_energy_smh"],
     "fixed allocation to energy": ["energy_mix_windows"],
-    "time left on the leg": ["y2026_attribution"],
+    "decayed by the March trough": ["y2026_attribution"],
     # Not "8% trigger": the random-window heading also carries that phrase, which inserted these
     # two figures a second time with duplicate ids and left two empty boxes (fixed 2026-11-14).
     "would have monetised the SPY hedge": ["y2026_trigger_spy", "y2026_trigger_qqq",

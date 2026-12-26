@@ -6076,6 +6076,37 @@ window.addEventListener("load", function () {
 window.addEventListener("load", function () {
   document.querySelectorAll(".plotly-graph-div").forEach(function (gd) {
     if (!gd.on || !gd.data) return;
+    var full = gd._fullLayout, start = {};
+    // Event labels need about a thousand pixels. On a phone the marker stays and a tap gives the text.
+    var labels = [];
+    gd.data.forEach(function (t, i) {
+      if (/^event: /.test(t.legendgroup || "") && t.mode === "markers+text") labels.push(i);
+    });
+    if (window.innerWidth < 700 && labels.length) Plotly.restyle(gd, {mode: "markers"}, labels);
+    // Legends stacked in rows: when a narrow screen wraps one, those below it move down, and the
+    // chart grows by as much so that its panels keep their height.
+    if (full && full.legend2) {
+      var y = full.legend.y, h = full._size.h, first = y;
+      ["legend", "legend2", "legend3"].forEach(function (id) {
+        if (!full[id]) return;
+        start[id + ".y"] = y;
+        y -= ((full[id]._effHeight || full[id]._height || 28) + 4) / h;
+      });
+      var need = Math.ceil(-y * h) + 10, more = Math.max(need - full.margin.b, 0);
+      start["margin.b"] = full.margin.b + more;
+      start.height = full.height + more;
+      if (more) gd.parentElement.style.height = start.height + "px";
+      Plotly.relayout(gd, start);
+    }
+    // Names along the axis need about sixty pixels each. A phone leaves them to the legend, or turns them.
+    var info = gd.layout.meta;
+    if (info && info.names && window.innerWidth < 700) {
+      var last = "xaxis" + (full._subplots.xaxis.length > 1 ? full._subplots.xaxis.length : "");
+      var turn = {};
+      if (info.dropNames) turn[last + ".showticklabels"] = false;
+      else if (info.names > 4) { turn[last + ".tickangle"] = -90; turn[last + ".tickfont.size"] = 9; }
+      Plotly.relayout(gd, turn);
+    }
     var on = {};
     gd.data.forEach(function (t) {
       if (t.meta && t.meta.key) on[t.meta.key] = t.visible !== "legendonly";
@@ -6169,6 +6200,23 @@ window.addEventListener("load", function () {
     }, true);
 
     gd.on("plotly_legendclick", function (e) {
+      // A category of dated events is drawn as lines (shapes) and labelled markers (traces), and its
+      // legend entry belongs to the first line. Plotly numbers lines and traces separately, so the
+      // entry has to be recognised as a line before its number is used (fixed 2026-12-26, user: the
+      // labels stayed on when a category was switched off).
+      var entry = e.node && e.node.__data__ && e.node.__data__[0] && e.node.__data__[0].trace;
+      if (entry && entry._isShape) {
+        var group = entry.legendgroup, change = {}, traces = [], next = null;
+        if (!/^event: /.test(group || "")) return true;
+        gd.layout.shapes.forEach(function (s, i) {
+          if (s.legendgroup !== group) return;
+          if (next === null) next = s.visible === "legendonly" ? true : "legendonly";
+          change["shapes[" + i + "].visible"] = next;
+        });
+        gd.data.forEach(function (t, i) { if (t.legendgroup === group) traces.push(i); });
+        Plotly.update(gd, {visible: next}, change, traces).then(function () { Plotly.Fx.unhover(gd); });
+        return false;
+      }
       var hit = gd.data[e.curveNumber], key = hit && hit.meta && hit.meta.key;
       // An entry that is not a switch keeps Plotly's own behaviour.
       if (!key) return true;

@@ -932,15 +932,15 @@ def named_windows(trigger=LADDER_MONETISE_DRAWDOWN):
 WINDOW_PANELS = {f"panel_{i}": w for i, w in enumerate(scoring.INDICATIVE_WINDOWS) if i}
 FIGURE_AT = {
     # The motivation, moved here from Appendix D (13-08). Its own stems, as the grid below has others.
-    "gain that holding to expiry gives back": "rules",
-    "lowers the effective cost basis": "basis",
-    "follow a portfolio through the recovery": ["recovery", "decline", "whole"],
+    "otherwise be lost to time decay": "rules",
+    "at a lower effective cost basis": "basis",
+    "shows up in the recovery": ["recovery", "decline", "whole"],
     # Headings revised 2026-10-19 to formal action titles, and the outline restructured
     # 2026-11-14 into six top-level sections nesting down to h6. Each key is a phrase unique to
     # one heading at ANY level; the figure lands at the end of that heading's own sub-section.
     "blind roll of deep": "step1_blind",
     "significant hedging potential": "step2_armed",
-    "rescues deep strikes from time decay": "step2b_compare",
+    "Monetising helps deeper strikes": "step2b_compare",
     "three crisis and three calm windows": list(WINDOW_PANELS),
     "every strike reduces maximum drawdown": "grid_mdd",
     "hedging costs become more pertinent": "grid_ret",
@@ -1176,9 +1176,7 @@ def study_values(results):
     at = grid[np.isclose(grid["monetise_drawdown"].fillna(-1), t0)].groupby("floor")["score"]
     for q, k in ((.1, "p10"), (.9, "p90")):
         v[f"{k}_90"] = f"{at.quantile(q)[REFERENCE_FLOOR]:.2f}"
-    v["mean_peak"], v["mean_peak_all"] = f"{at.mean().idxmax():g}", f"{med(grid).idxmax()[0]:g}"
     v["max_90"], v["min_90"] = f"{at.max()[REFERENCE_FLOOR]:.2f}", f"{at.min()[REFERENCE_FLOOR]:.2f}"
-    v["mean_90"] = f"{at.mean()[REFERENCE_FLOOR]:.2f}"
 
     # ---- snapping ----
     spot = load_full()[0]
@@ -1211,8 +1209,8 @@ def study_values(results):
     start_value = ref_run["series"]["equity"].astype(float).groupby(ref_run["series"].index.year).first()
     paid = ext.premium_spend(ref_run, UNDERLYING)
     share = (paid.groupby(pd.to_datetime(paid.index).year).sum() / start_value).dropna()
-    v["ref_n"], v["ref_median"], v["ref_mean"], v["ref_lo"], v["ref_hi"] = (
-        str(len(share)), pct(share.median(), places=2), pct(share.mean(), places=2), pct(share.min()),
+    v["ref_n"], v["ref_median"], v["ref_lo"], v["ref_hi"] = (
+        str(len(share)), pct(share.median(), places=2), pct(share.min()),
         pct(share.max()))
     # What the equal budget spends in a year, across the configurations of the standing sweep.
     spend = []
@@ -1279,6 +1277,9 @@ def export_optimisation_analysis(out_dir=DOCS_DIR, figures_dir=None):
     motive, m_values = v2.motivation()
     figs = {**figs, **motive}
     values = {**(values or {}), **v2.excerpt()[1], **m_values, **study_values(results)}
+    # The comparison tables, drawn (2026-12-26, user). The write-up says where each one goes.
+    from pipelines.put_hedge_levels import appendix_c
+    figs.update(appendix_c(values))
 
     # One standalone page per figure, so a chart can be opened by double-clicking a file with no
     # kernel and no report around it. The SAME figure objects are then handed to build_report, so
@@ -1287,11 +1288,20 @@ def export_optimisation_analysis(out_dir=DOCS_DIR, figures_dir=None):
         theme.apply_export_theme(fig)
         theme.apply_export_spacing(fig)
         path = figures_dir / f"{name}.html"
-        fig.write_html(path, include_plotlyjs=PLOTLY_SRC_FIGURE)
         # Plotly's <body> carries no background of its own, so the margin around a dark figure is
         # browser white until this injects the shared page rule.
-        path.write_text(theme.darken_page(path.read_text(encoding="utf-8")).replace(
-            "</body>", TEXTURE_SCRIPT + "</body>"), encoding="utf-8")
+        # Written once and retried: OneDrive briefly locks a file it is still uploading, which stopped
+        # the whole build at a different figure each time (2026-12-26).
+        page = theme.darken_page(fig.to_html(include_plotlyjs=PLOTLY_SRC_FIGURE)).replace(
+            "</body>", TEXTURE_SCRIPT + "</body>")
+        for attempt in range(6):
+            try:
+                path.write_text(page, encoding="utf-8")
+                break
+            except OSError:
+                if attempt == 5:
+                    raise
+                time.sleep(1.5)
 
     build_report(
         figures=figs,

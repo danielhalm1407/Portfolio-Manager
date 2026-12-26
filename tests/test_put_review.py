@@ -200,6 +200,9 @@ def test_each_measure_picks_its_own_worst_and_best_year():
     assert rule["equity", "Best"] == pytest.approx(114) and rule["dd", "Best"] == .04
     assert rule["equity", "Median"] == pytest.approx(100) and rule["dd", "Median"] == .06
     assert rule["score", "Worst"] < rule["score", "Median"] < rule["score", "Best"]
+    # A tenth lies between the median and the extreme, on the worse side of each measure.
+    assert 90 < rule["equity", "Worst 10%"] < rule["equity", "Worst 20%"] < 100 < rule["equity", "Best 10%"] < 114
+    assert .06 < rule["dd", "Worst 20%"] < rule["dd", "Worst 10%"] < .09 and .04 < rule["dd", "Best 10%"] < .06
     # SPY has a worst drawdown and equity, but always scores one against itself.
     assert ("SPY", "All", "dd", "Worst") in at.index and ("SPY", "All", "score", "Worst") not in at.index
 
@@ -210,13 +213,12 @@ def _outer(trace):
 
 def test_a_circle_has_one_size_per_outcome_whatever_the_window():
     report, rows, spot = _three_years()
-    figs = (report.fig_equity_drawdown(report.equity_drawdown_points(rows, spot)),
-            report.fig_measures(report.measure_outcomes(rows, spot)))
-    for fig in figs:
+    # The three-panel comparison shows its extremes as lines, so only this chart has circles of three sizes.
+    for fig in (report.fig_equity_drawdown(report.equity_drawdown_points(rows, spot)),):
         sizes = {}
         for t in fig.data:
             keys = t.meta["keys"]
-            if keys:
+            if keys and t.mode == "markers":
                 sizes.setdefault(keys[-1].split("|")[-1], set()).add(round(_outer(t), 6))
         assert set(sizes) == {"Worst", "Median", "Best"}
         assert all(len(s) == 1 for s in sizes.values())
@@ -226,12 +228,28 @@ def test_a_circle_has_one_size_per_outcome_whatever_the_window():
 def test_the_comparisons_open_on_the_chosen_circles():
     report, rows, spot = _three_years()
     shown = lambda fig: {tuple(t.meta["keys"][1:]) for t in fig.data  # noqa: E731
-                         if t.meta["keys"] and t.visible != "legendonly"}
+                         if t.meta["keys"] and t.mode == "markers" and t.visible != "legendonly"}
     first = report.fig_equity_drawdown(report.equity_drawdown_points(rows, spot))
     assert shown(first) == {("All", "Median"), ("Drawdown", "Median")}
     second = report.fig_measures(report.measure_outcomes(rows, spot))
-    assert shown(second) == {("All", "All|Worst"), ("All", "All|Median"), ("Drawdown", "Drawdown|Median")}
-    assert all(axis.type == "category" for axis in second.select_xaxes())
+    assert shown(second) == {("All", "All|Median"), ("Drawdown", "Drawdown|Median")}
+    # Everything but the medians is a short line, wider for the single best and worst year.
+    marks = [t for t in second.data if t.mode == "lines" and t.meta["keys"]]
+    opened = {t.meta["keys"][-1] for t in marks if t.visible is True}
+    assert opened == {"All|Worst 10%"}
+    width = {t.meta["keys"][-1].split("|")[1]: round(max(t.x) - min(t.x), 6) for t in marks}
+    assert width["Worst"] == width["Best"] > width["Worst 10%"] == width["Best 10%"] > width["Worst 20%"] > 0
+    # The main report's version keeps three strategies and opens on all windows alone.
+    lead = report.fig_measures(report.measure_outcomes(rows, spot), rules=report.LEAD_RULES, markets=("All",))
+    assert {t.name for t in lead.data if t.mode == "markers" and t.meta["keys"]} == {
+        "SPY only", "Blind roll", "Sell all at 8%, into SPY"}
+    assert shown(lead) == {("All", "All|Median")}
+    assert all(axis.type == "linear" for axis in second.select_xaxes())
+    # SPY has a line for every set of circles that is on, in the two panels where it is not 1 by definition.
+    lines = [t for t in second.data if t.mode == "lines+text"]
+    assert {tuple(t.meta["keys"]) for t in lines if t.visible is True} == {
+        ("All", "All|Worst 10%"), ("All", "All|Median"), ("Drawdown", "Drawdown|Median")}
+    assert {t.yaxis for t in lines} == {"y2", "y3"}
     # Each row of the legend agrees with the circles it switches.
     for fig in (first, second):
         on = {t.meta["key"]: t.visible != "legendonly" for t in fig.data if "key" in t.meta}

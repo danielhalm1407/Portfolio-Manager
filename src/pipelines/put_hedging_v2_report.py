@@ -92,12 +92,13 @@ EXAMPLES = {
 }
 PERIODS.update({key: (a, b) for key, (a, b, _) in EXAMPLES.items()})
 
+# The three-panel comparison opens the page (2026-12-26, user). The write-up places it itself, right
+# under the sub-heading the main report links to, so it is not in this map.
 FIGURE_AT = {**{title: key for key, (_, _, title) in EXAMPLES.items()},
-             "ending equity and drawdown": "outcomes",
-             "on score, drawdown and equity separately": "measures",
+             "Ending equity and drawdown depend": "outcomes",
              "size of the hedge": "size",
-             "reduces drawdown in the worst periods": "windows",
-             "through the 2007 to 2009 crisis": "crisis",
+             "can reduce the worst drawdowns": "windows",
+             "during the Great Financial Crisis": "crisis",
              "Value and return attribution of each rule": "attribution",
              "Effective cost basis of each rule, October 2007": "basis",
              "Value and return attribution from the low": "attribution-low",
@@ -214,6 +215,10 @@ window.addEventListener("load", function () {
   var levels = document.getElementById("fig-measures");
   if (levels && levels.on && window.innerWidth < 700) {
     Plotly.relayout(levels, {"xaxis3.showticklabels": false});
+    // Nor is there room for the names of SPY's lines beside the last strategy. A tap still names them.
+    var named = [];
+    levels.data.forEach(function (t, i) { if (t.mode === "lines+text") named.push(i); });
+    Plotly.restyle(levels, {mode: "lines"}, named);
   }
   var gd = document.getElementById("fig-size");
   if (!gd || !gd.on) return;
@@ -308,13 +313,26 @@ def fig_size(table, spy_bad):
 
 # The endpoints are actual windows, ranked by the main report's score.
 # Component medians can come from different years, so they carry no trade date.
-OUTCOMES = {"Worst": 26, "Median": 18, "Best": 11}
+# Diameters in pixels, a third smaller since 2026-12-26 (user), so that a circle's side of a line is clear.
+OUTCOMES = {"Worst": 17, "Median": 12, "Best": 7}
 ENVIRONMENTS = ("All", "Drawdown", "Calm")
 # What the comparison of equity with drawdown opens on (2026-12-26, user). The rest wait in the legend.
 OUTCOMES_OPEN = {"All", "Drawdown", "Median"}
 # And the three-panel comparison, where each type of window has its own choice of outcomes. Calm
 # windows wait in the legend, and show their median once they are switched on.
-LEVELS_OPEN = {"All": ("Worst", "Median"), "Drawdown": ("Median",), "Calm": ("Median",)}
+# Since later that day the lines of the worst tenth open instead of the single worst year, which one
+# exceptional period decides, and only over all windows (user).
+LEVELS_OPEN = {"All": ("Median", "Worst 10%"), "Drawdown": ("Median",), "Calm": ("Median",)}
+# What that comparison draws beside its median circles, as (half-width, thickness) of a short line:
+# wide for the one best and worst year, narrow for the level that one window in ten lies beyond, and
+# narrower still for one in five. The same marks as the strike charts, in place of circles of three
+# sizes. In the legend's order.
+LEVEL_MARKS = {"Median": None, "Best 10%": (.19, 2.0), "Worst 20%": (.12, 2.0), "Worst 10%": (.19, 2.0),
+               "Best": (.34, 3.2), "Worst": (.34, 3.2)}
+# The strategies of the main report's lead chart: the one followed, beside the blind roll and SPY.
+LEAD_RULES = ("SPY", "blind roll", "all at 8%, SPY")
+# The type of window, for a line that cannot be hollow or hatched.
+MARK_DASH = {"All": "solid", "Drawdown": "2px,2px", "Calm": "6px,2px,2px,2px"}
 LEVELS_MARKETS_OPEN = ("All", "Drawdown")
 
 
@@ -324,7 +342,7 @@ def outcome_marker(outcome, market, colour):
 
     Plotly draws half of a marker's outline outside its nominal size. A ring's outline is thicker
     than a filled circle's, so its nominal size is smaller by the difference."""
-    ring, edge, thick = market == "Drawdown", 1.2, 2.4
+    ring, edge, thick = market == "Drawdown", 0.8, 2.0
     return dict(size=OUTCOMES[outcome] - (thick - edge if ring else 0), color=colour,
                 symbol="circle-open" if ring else "circle",
                 opacity=.45 if market == "Calm" else .92,
@@ -475,7 +493,9 @@ LEVELS = {"score": dict(title="Score", axis="Score (SPY = 1)", high=True, form="
 
 
 def measure_outcomes(windows, spot):
-    """The worst, median and best of EACH measure on its own, by rule and type of window.
+    """The median, the best and worst tenth, and the best and worst year of EACH measure on its own,
+    by rule and type of window. A tenth is the level that one window in ten lies beyond, and a fifth
+    the level that one in five does.
 
     The year with the worst drawdown need not be the year with the worst score, so every measure
     picks its own (2026-12-26, user). ``equity_drawdown_points`` instead keeps both sides of one year."""
@@ -492,10 +512,18 @@ def measure_outcomes(windows, spot):
             for measure, how in LEVELS.items():
                 versus = {"score": pd.Series(1.0, index=part.index), "dd": part.spy_dd,
                           "equity": part.benchmark}[measure]
-                for outcome in OUTCOMES:
+                for outcome in LEVEL_MARKS:
                     if outcome == "Median":
                         value, other = part[measure].median(), versus.median()
                         period = f"Median of {len(part)} windows"
+                    elif outcome.endswith("%") and not (rule == "SPY" and measure == "score"):
+                        # SPY's own tenth, not SPY in the hedge's, so that it matches SPY's line.
+                        side, share = outcome.split()
+                        q = float(share.rstrip("%")) / 100
+                        q = q if (side == "Worst") == how["high"] else 1 - q
+                        value, other = part[measure].quantile(q), versus.quantile(q)
+                        period = (f"One window in {'ten' if share == '10%' else 'five'} was "
+                                  f"{'worse' if side == 'Worst' else 'better'}")
                     # SPY scores one against itself in every year, so it has no worst or best score.
                     elif rule == "SPY" and measure == "score":
                         continue
@@ -514,12 +542,34 @@ def measure_values(levels):
     at = levels[levels.market == "All"].set_index(["rule", "measure", "outcome"])["value"]
     names = {"SPY": "spy", "blind roll": "blind", "V1, cash": "v1", "all at 8%, SPY": "all8",
              "step down, SPY": "down", "step 8%, SPY": "down8"}
-    v = {f"lv_{k}_{m}_{o.lower()}": LEVELS[m]["form"].format(at[rule, m, o])
-         for rule, k in names.items() for m in LEVELS for o in OUTCOMES if (rule, m, o) in at.index}
+    v = {f"lv_{k}_{m}_{o.lower().replace(' ', '').rstrip('%')}": LEVELS[m]["form"].format(at[rule, m, o])
+         for rule, k in names.items() for m in LEVELS for o in LEVEL_MARKS if (rule, m, o) in at.index}
     hedges = at.drop("SPY", level="rule")
     spread = lambda m, o, s: [LEVELS[m]["form"].format(f(s.xs((m, o), level=(1, 2)))) for f in (min, max)]  # noqa: E731
     v["lv_dd_lo"], v["lv_dd_hi"] = spread("dd", "Median", hedges)
     v["lv_eq_lo"], v["lv_eq_hi"] = spread("equity", "Median", hedges)
+    # Against SPY's lines: every rule falls less than SPY in the median year and ends below it, whereas
+    # over drawdown windows every rule but the blind roll also ends above it.
+    falls = levels[levels.market == "Drawdown"].set_index(["rule", "measure", "outcome"])["value"]
+    v["lv_spy_equity_falls"] = LEVELS["equity"]["form"].format(falls["SPY", "equity", "Median"])
+    in_falls = falls.drop("SPY", level="rule").xs(("equity", "Median"), level=(1, 2))
+    early = in_falls.drop("blind roll")
+    v["lv_eq_falls_lo"], v["lv_eq_falls_hi"] = (LEVELS["equity"]["form"].format(x) for x in (early.min(), early.max()))
+    v["lv_blind_eq_falls"] = LEVELS["equity"]["form"].format(in_falls["blind roll"])
+    if (early.min() <= falls["SPY", "equity", "Median"] or in_falls["blind roll"] >= falls["SPY", "equity", "Median"]
+            or hedges.xs(("equity", "Median"), level=(1, 2)).max() >= at["SPY", "equity", "Median"]
+            or hedges.xs(("dd", "Median"), level=(1, 2)).max() >= at["SPY", "dd", "Median"]):
+        raise ValueError("a rule has crossed SPY's line: reread the text beside fig_measures")
+    # At the worst tenth every rule is ahead of SPY on both sides, over all windows and in drawdowns.
+    v["lv_dd10_lo"], v["lv_dd10_hi"] = spread("dd", "Worst 10%", hedges)
+    v["lv_eq10_lo"], v["lv_eq10_hi"] = spread("equity", "Worst 10%", hedges)
+    v["lv_score10_lo"], v["lv_score10_hi"] = spread("score", "Worst 10%", hedges)
+    for some in (at, falls):
+        tenth = some.xs("Worst 10%", level=2).unstack()
+        rules = tenth.drop("SPY")
+        if (rules["dd"].max() >= tenth.loc["SPY", "dd"] or rules["equity"].min() <= tenth.loc["SPY", "equity"]
+                or (some is at and rules["score"].max() >= 1)):
+            raise ValueError("a rule is no longer ahead of SPY at the worst tenth: reread the text beside fig_measures")
     # The three that keep a put throughout against the four that sell without a full replacement.
     keep = ["blind roll", "step down, SPY", "step 8%, SPY"]
     held, sold = hedges.loc[keep], hedges.drop(keep, level="rule")
@@ -536,45 +586,86 @@ def measure_values(levels):
     return v
 
 
-def fig_measures(levels):
+# SPY's own result, the line each circle has to beat. The dash says which windows it belongs to.
+SPY_DASH = {"All": "dash", "Drawdown": "dot", "Calm": "dashdot"}
+
+
+def fig_measures(levels, rules=None, markets=LEVELS_MARKETS_OPEN, height=None,
+                 title="Score, Drawdown and Ending Equity by Strategy"):
     """Every rule side by side on the score, the drawdown and the ending equity.
 
     Two layers of switches: a type of window, and under it the outcomes drawn for that type. Both
-    apply to every rule and every panel. Calm windows are hatched by the shared page script."""
+    apply to every rule and every panel. Calm windows are hatched by the shared page script.
+    Medians are circles and the rest are short lines (``LEVEL_MARKS``).
+
+    Under the score, a line marks SPY's result for every set of circles shown, and shares that set's
+    switches (2026-12-26, user).
+
+    ``rules`` keeps some of the strategies, and ``markets`` are the types of window it opens on."""
     labels, colours = {"SPY": "SPY only", **NAMES}, {"SPY": theme.CATEGORICAL[0], **COLOUR}
+    if rules:
+        labels = {rule: labels[rule] for rule in rules}
+        levels = levels[levels.rule.isin(rules)]
     fig = make_subplots(rows=len(LEVELS), cols=1, shared_xaxes=True, vertical_spacing=0.05,
                         subplot_titles=[how["title"] for how in LEVELS.values()])
-    scale = 16 / max(OUTCOMES.values())   # Plotly caps a legend's markers at 16 pixels.
 
-    def switch(name, key, section, marker, on=True, listed=True, under=None):
+    def switch(name, key, section, glyph, on=True, listed=True, under=None):
         fig.add_trace(tag(go.Scatter(
-            x=[None], y=[None], name=name, mode="markers", hoverinfo="skip", showlegend=listed,
+            x=[None], y=[None], name=name, hoverinfo="skip", showlegend=listed,
             visible=True if on else "legendonly", legendgroup=section,
-            legendgrouptitle_text=section, marker=marker), key=key, section=under), row=1, col=1)
+            legendgrouptitle_text=section, **glyph), key=key, section=under), row=1, col=1)
 
-    def key_marker(market, outcome="Median", colour=theme.INK):
-        m = outcome_marker(outcome, market, colour)
-        return {**m, "size": max(m["size"] * scale, 5)}
+    def glyph(market, outcome="Median", colour=theme.INK):
+        if LEVEL_MARKS[outcome] is None:
+            return dict(mode="markers", marker=outcome_marker("Median", market, colour))
+        return dict(mode="lines", line=dict(color=colour, width=LEVEL_MARKS[outcome][1], dash=MARK_DASH[market]),
+                    opacity=.6 if market == "Calm" else 1.0)
 
     for rule, name in labels.items():
-        switch(name, name, "Strategy", key_marker("All", colour=colours[rule]))
+        switch(name, name, "Strategy", glyph("All", colour=colours[rule]))
     counts = levels.drop_duplicates("market").set_index("market")["count"]
     for market, n in counts.items():
-        switch(f"{market} ({n})", market, "Windows", key_marker(market), market in LEVELS_MARKETS_OPEN)
+        switch(f"{market} ({n})", market, "Windows", glyph(market), market in markets)
     for market in counts.index:
-        for outcome in OUTCOMES:
-            switch(outcome, f"{market}|{outcome}", f"{market} windows", key_marker(market, outcome),
-                   outcome in LEVELS_OPEN[market], market in LEVELS_MARKETS_OPEN, under=market)
+        for outcome in LEVEL_MARKS:
+            switch(outcome, f"{market}|{outcome}", f"{market} windows", glyph(market, outcome),
+                   outcome in LEVELS_OPEN[market], market in markets, under=market)
 
-    # Largest first, so that a small circle is never hidden behind a large one.
-    for outcome in OUTCOMES:
+    # Strategies stand at whole numbers, so that the lines can run past the first and the last of them.
+    names = list(labels.values())
+    # SPY's lines come first and so lie under the circles. Points along each let any part of it answer.
+    # Fewer strategies stand further apart, so the marks and that room shrink to keep their size.
+    unit = len(names) / 8
+    end = len(names) - 0.5 + 1.5 * unit
+    span = np.linspace(-0.5, end, 40)
+    for p in levels[(levels.rule == "SPY") & (levels.measure != "score")].itertuples():
+        how = LEVELS[p.measure]
+        shown = p.market in markets and p.outcome in LEVELS_OPEN[p.market]
+        fig.add_trace(tag(go.Scatter(
+            x=span, y=np.full(len(span), p.value), mode="lines+text", showlegend=False,
+            name=f"SPY, {p.market.lower()} windows, {p.outcome.lower()}",
+            # Kept short, so that it fits beside the last strategy. A line without an outcome is a median.
+            text=[""] * (len(span) - 1) + [("SPY" if p.outcome == "Median" else f"SPY {p.outcome.lower()}")
+                                           + f", {p.market.lower()}"],
+            textposition="top left", textfont=dict(size=10, color=theme.INK),
+            visible=True if shown else "legendonly",
+            line=dict(color=theme.INK, width=1.0, dash=SPY_DASH[p.market]),
+            hovertemplate=(f"<b>SPY only</b><br>{p.market} windows · {p.outcome} {how['title'].lower()}"
+                           f"<br>{how['form'].format(p.value)}<br>{p.period}<extra></extra>")),
+            p.market, f"{p.market}|{p.outcome}"), row=list(LEVELS).index(p.measure) + 1, col=1)
+
+    # The median circles come last, so that no line crosses them.
+    for outcome in sorted(LEVEL_MARKS, key=lambda o: LEVEL_MARKS[o] is None):
         for p in levels[levels.outcome == outcome].itertuples():
             how, name = LEVELS[p.measure], labels[p.rule]
-            shown = p.market in LEVELS_MARKETS_OPEN and outcome in LEVELS_OPEN[p.market]
+            shown = p.market in markets and outcome in LEVELS_OPEN[p.market]
             against = "" if p.rule == "SPY" else f"<br>SPY {how['form'].format(p.spy)}"
+            half = (LEVEL_MARKS[outcome] or (0,))[0] * unit
+            # Several points along a line, so that any part of it answers to the pointer.
+            x = names.index(name) + (np.linspace(-half, half, 7) if half else np.zeros(1))
             fig.add_trace(tag(go.Scatter(
-                x=[name], y=[p.value], name=name, mode="markers", showlegend=False,
-                visible=True if shown else "legendonly", marker=outcome_marker(outcome, p.market, colours[p.rule]),
+                x=x, y=np.full(len(x), p.value), name=name, showlegend=False,
+                visible=True if shown else "legendonly", **glyph(p.market, outcome, colours[p.rule]),
                 hovertemplate=(f"<b>{name}</b><br>{p.market} windows · {outcome} {how['title'].lower()}"
                                f"<br>{how['form'].format(p.value)}{against}<br>{p.period}<extra></extra>")),
                 name, p.market, f"{p.market}|{outcome}"), row=list(LEVELS).index(p.measure) + 1, col=1)
@@ -586,16 +677,20 @@ def fig_measures(levels):
     fig.update_yaxes(autorange="reversed", tickformat=".0%", row=2, col=1)
     fig.update_yaxes(tickprefix="$", tickformat=".0f", row=3, col=1)
     # A fixed order, whichever strategies are switched off, and names short enough to sit side by side.
-    names = list(labels.values())
-    # The type is stated, because the empty legend entries make Plotly guess a numeric axis in the first
-    # panel and leave its circles out.
-    fig.update_xaxes(type="category", categoryorder="array", categoryarray=names, range=[-0.5, len(names) - 0.5],
-                     tickvals=names, ticktext=[n.replace(", into ", ",<br>into ").replace(" at ", "<br>at ")
-                                               for n in names], tickangle=0)
-    _finish(fig, "Score, Maximum Drawdown and Ending Equity by Strategy",
-            f"{SIZE:.0%} budget. In-sample. Filled circles show all windows, rings drawdowns and hatching "
-            "calm markets. From largest to smallest: worst, median and best, chosen separately for each "
-            "measure. Higher is better in every panel.", theme.STACKED_FIGURE_HEIGHT[4])
+    # The type is stated, because the empty legend entries make Plotly guess the axis of the first panel.
+    # The room to the right of the last strategy is for the names of SPY's lines.
+    short = [n.replace(", into ", ",<br>into ").replace(" at ", "<br>at ").replace("Step down", "Step<br>down")
+             .replace("in thirds", "in<br>thirds") for n in names]
+    fig.update_xaxes(type="linear", range=[-0.5, end], tickvals=list(range(len(names))),
+                     ticktext=short, tickangle=0, zeroline=False)
+    _finish(fig, title, "", height or theme.STACKED_FIGURE_HEIGHT[4])
+    # Shorter lines than elsewhere, as the text column beside a side legend is where this chart is read.
+    gridfig._set_title(
+        fig, title,
+        f"0.90× strike, {SIZE:.0%} budget. In-sample. Circles = medians: filled for all windows, rings for drawdowns, "
+        "hatched for calm markets. Short lines = the worst 10%, the level that one window in ten falls beyond. "
+        "Lines across = SPY. Higher is better in every panel. The best and worst windows, and the worst 20%, "
+        "are in the legend.", sub_width=105)
     fig.update_layout(meta=dict(pointComparison=True), legend=dict(
         groupclick="toggleitem", itemdoubleclick=False, tracegroupgap=14))
     for ann in fig.layout.annotations:
@@ -784,12 +879,14 @@ def recovery_table(cases, low):
             a = hedge_attribution(r["series"], r["blotter"], sweep.UNDERLYING, low).iloc[-1]
             parts = [f"{held['units']:.2f}", f"{held['contracts']:.2f}",
                      points_text(a["underlying"]), points_text(a["options"])]
-        day = out[name]["half"]
+        day, after = out[name]["half"], equity.loc[low:].index
+        # Counted in trading days, so that strategies can be compared at a glance (2026-12-26, user).
         rows.append([name] + parts + [report._pct(gain, True), f"{share:.0%}",
-                                      "Not by then" if day is None else f"{day.day} {day:%b %Y}"])
+                                      f"Not by then ({len(after) - 1})" if day is None else
+                                      f"{after.get_loc(day)} trading days, by {day.day} {day:%b %Y}"])
     return ext._md_table(
         ["Rule", "SPY Units at the Low", "Puts at the Low", "Return from SPY", "Return from Puts",
-         "Total Return", "Share of the Loss Recovered", "Half Recovered By"], rows), out
+         "Total Return", "Share of the Loss Recovered", "Trading Days to Recover Half"], rows), out
 
 
 def points_text(x):
@@ -1033,6 +1130,9 @@ def build(show_values=False):
     for fig in [*figures.values(), by_rule]:
         strategy_trade_controls(fig)
         style_blind_roll(fig)
+    # The comparison tables, drawn. Deferred, as that module imports this one's neighbours.
+    from pipelines.put_hedge_levels import appendix_d
+    figures.update(appendix_d(v))
     shared = dict(
         values=v, plotly_src="../assets/plotly.min.js", section_levels=(2, 3),
         header_note=("Figures are fully interactive. Generated from "
@@ -1066,7 +1166,9 @@ def build(show_values=False):
 # ============================================================================
 # What the charts open on. The blind roll beside the 8% sale kept in cash isolates selling early. The
 # cost basis adds the same sale reinvested, which is the strategy itself.
-MOTIVATION_OPEN = ("blind roll", "V1, cash")
+# Since 2026-12-26 (user) the first chart opens on the sale reinvested in SPY, the strategy followed,
+# and the version kept in cash waits in the legend.
+MOTIVATION_OPEN = ("blind roll", "all at 8%, SPY")
 BASIS_OPEN = ("V1, cash", "all at 8%, SPY")
 # The attribution opens on all three (2026-12-26, user). The strategy itself is drawn in full. Beside
 # it stands the unrealised gain on SPY of the same sale kept in cash, which is smaller because no SPY
@@ -1149,6 +1251,22 @@ def motivation():
               "m_spy_start": f"{any_run['series']['spot'].iloc[0]:.0f}",
               "m_spy_low_gain": report._pct(back["SPY only"]["gain"])})
     return figs, v
+
+
+def lead():
+    """The main report's first chart, the comparison that opens this page kept to ``LEAD_RULES``, and
+    the numbers quoted beside it."""
+    levels = measure_outcomes(window_table(), report._spy_window()[0])
+    at = levels[(levels.market == "All") & (levels.rule == "all at 8%, SPY")].set_index(["measure", "outcome"])
+    ahead = lambda m, o: (at.value[m, o] > at.spy[m, o]) == LEVELS[m]["high"]  # noqa: E731
+    # What the write-up says of the strategy followed: ahead of SPY at the median on all but ending
+    # equity, and at the worst tenth on all but the score.
+    if [ahead(m, o) for o in ("Median", "Worst 10%") for m in ("score", "dd", "equity")] != [
+            True, True, False, False, True, True]:
+        raise ValueError("the strategy followed has crossed one of SPY's lines: reread the primary results")
+    fig = fig_measures(levels, rules=LEAD_RULES, markets=("All",), height=theme.STACKED_FIGURE_HEIGHT[3],
+                       title="The Strategy Followed against SPY and a Blind Roll, over One Year")
+    return style_blind_roll(fig), measure_values(levels)
 
 
 def excerpt():

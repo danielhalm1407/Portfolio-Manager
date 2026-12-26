@@ -2,21 +2,49 @@
 
 ## Abstract
 
-Does holding put options against SPY, the S&P 500 ETF, improve on holding SPY alone? I find that over most one-year periods it does, for a small cost in return. Of {{year_n}} one-year periods between 2006 and 2026, one starting each month, the hedged portfolio had a smaller maximum drawdown than SPY in {{year_dd_n}} ({{year_dd_share}}). The median drawdown was {{year_dd}} against {{year_spy_dd}} for SPY, at a median cost of {{year_cost}} percentage points of return.
+Does holding put options against SPY, the S&P 500 ETF, improve on holding SPY alone? I find that over most one-year periods between 2006 and 2026 it does, for a small cost in return. Of {{year_n}} such periods, one starting each month, the hedged portfolio had a smaller maximum drawdown than SPY in {{year_dd_n}} ({{year_dd_share}}). The median drawdown was {{year_dd}} against {{year_spy_dd}} for SPY, at a median cost of {{year_cost}} percentage points of return.
 
-The strategy pays for itself. Each premium is paid by selling SPY, and nothing is borrowed. I buy three-month puts, sell them all once SPY falls 8% from its price at purchase, and use the proceeds to buy more SPY while it is cheaper. I then buy puts again either when a put expires or, after a sale, once implied volatility has fallen. Selling early contributes most for strikes further below the market. The exact strike matters less, as strikes between 0.85× and 1.00× of the SPY price perform similarly, and I follow the 0.90× strike throughout.
+The strategy is self-financing: each premium is paid by selling SPY, and nothing is borrowed. I buy three-month puts, sell them all once SPY falls 8% from its price at purchase, and use the proceeds to buy more SPY while it is cheaper. I then buy puts again either when a put expires or, after a sale, once implied volatility has fallen. Selling early contributes most for strikes further below the market. The exact strike matters less, as strikes between 0.85× and 1.00× of the SPY price perform similarly, and I follow the 0.90× strike throughout.
 
 <div class="callout">
 
-**Main limitation: timing.** The size of the benefit depends on how long before a fall the put was bought, on how expensive volatility was at purchase, and on a few extreme days ([detail below](#results-depend-significantly-on-timing)). The sample is also small: the {{grid_n}} one-year periods used to choose the hedge overlap, and amount to only about {{grid_effective}} separate years. This is a research result and not a strategy ready to trade.
+**Main limitations:**
+
+**Timing:** the size of the benefit depends on how long before a fall the put was bought, on how expensive volatility was at purchase, and on a few extreme days ([detail below](#results-depend-significantly-on-timing)).
+
+**Small sample size:** the {{grid_n}} one-year periods used to choose the hedge overlap, and amount to only about {{grid_effective}} separate years. The hedge has been tested only on the returns SPY realised between 2006 and 2026, and not over a longer history or on simulated return paths.
+
+This is therefore a research result and not a strategy ready to trade.
 
 </div>
 
-## Over most periods, the hedge reduces drawdown for a small cost in return
+## Primary results
 
-The table below starts a new hedge at the beginning of each month since 2006 and compares it with SPY over four lengths of time. The score divides relative wealth by relative drawdown, so a score above SPY means that the reduction in drawdown outweighed any return given up.
+**The strategy followed.** I buy three-month puts on SPY at 0.90× its price, sell them all once SPY falls 8%, and use the proceeds to buy SPY. The [step-by-step design](#the-hedge-is-bought-quarterly-sold-on-an-8-fall-and-the-proceeds-buy-spy) is set out below. This combination is chosen for its robustness and low cost and does not have the highest score of those tested, although [the difference is too small to rely on](#the-median-score-supports-a-range-of-strikes-just-below-the-market).
 
-[Appendix C defines the relative score and explains why it is used](../../docs/optimisation/index.html#the-relative-score-measures-performance-against-spy-on-a-common-scale).
+### Over most periods, the hedge reduces drawdown for a small cost in return
+
+Below, I start the strategy afresh in each of {{year_n}} one-year windows and compare it with SPY alone and with a blind roll, which holds the same puts to expiry. The first panel shows the score, and the two beneath it show what the score is built from. For each window, the score divides ending equity relative to SPY by maximum drawdown relative to SPY, so SPY scores 1 and a higher score is better ([definition in Appendix C](../../docs/optimisation/index.html#the-relative-score-measures-performance-against-spy-on-a-common-scale)).
+
+<!--FIGURE:measures-->
+
+- **In the median case, the strategy is ahead of SPY on the score and on drawdown, and slightly behind on ending equity.** It scores {{lv_all8_score_median}}. Its maximum drawdown is {{lv_all8_dd_median}} against {{lv_spy_dd_median}} for SPY, and $100 becomes {{lv_all8_equity_median}} against {{lv_spy_equity_median}}.
+- **In the worst 10% of cases, it is ahead on drawdown and on ending equity, but not on the score.** One window in ten had a drawdown beyond {{lv_all8_dd_worst10}}, against {{lv_spy_dd_worst10}} for SPY, and one in ten ended below {{lv_all8_equity_worst10}}, against {{lv_spy_equity_worst10}}. One in ten also scored below {{lv_all8_score_worst10}}. These are different windows, in which the hedge cost more than it saved.
+- **The blind roll protects more in the worst cases and costs more in the others.** One window in ten had a drawdown beyond {{lv_blind_dd_worst10}}, yet its median ending equity is only {{lv_blind_equity_median}} and its median score {{lv_blind_score_median}}.
+
+Each level is found separately in each panel, so the three need not come from the same window. [Appendix D](../../docs/put-hedging-v2/index.html#on-score-drawdown-and-equity-the-selling-rules-differ-most-in-the-worst-years) shows the same comparison for every selling rule tested.
+
+### Deeper strikes tend to protect more in a crisis, yet a single window, such as the GFC, cannot decide the best strike
+
+Every strike spends the same premium, so a deeper strike buys more contracts and gains more when SPY falls far enough ([equal budgets in Appendix C](../../docs/optimisation/index.html#an-equal-premium-budget-compares-strikes-for-the-same-money)). There are {{saved_n}} one-year periods in which SPY fell at least 20% below its starting price. At the low of SPY, the 0.80× hedge was ahead of the 0.95× hedge in {{saved_ahead}} of them. In the median period, it had saved {{saved80}} percentage points relative to SPY, against {{saved90}} at 0.90× and {{saved95}} at 0.95×. The advantage has a limit, as 0.70× saved only {{saved70}} ([every strike and crisis in Appendix C](../../docs/optimisation/index.html#for-a-given-premium-deeper-strikes-tend-to-protect-more-at-the-low-of-a-crisis)).
+
+The next figure holds the 8% trigger fixed through the 2007 to 2009 crisis and changes only the strike. It is a case in which the advantage nearly disappears by March 2009, with a loss of {{strike80_loss}} at 0.80× and {{strike95_loss}} at 0.95×, against {{roll_spy_loss}} for SPY. The 0.80× puts gained less on the smaller falls before September 2008, and every strike then held SPY without puts through the steepest part of the fall. The result also depends on the pricing model, which limits how far a volatility spike raises the price of a put. That limit was fitted to one short spike and is probably too severe for 2008. Without it, the losses are {{strike80_loss_plain}} and {{strike95_loss_plain}}. The chart opens on these two strikes, and 0.85× and 0.90× can be added from the legend.
+
+In the calm market of 2013 to 2015, no put was sold and every strike spent the same premium. The strike therefore made almost no difference, with a return of {{strike80_calm}} at 0.80× and {{strike95_calm}} at 0.95×. A deeper put does cost more in an ordinary year, however, because it expires worthless more often. The median cost is {{deep_cost}} points a year at 0.80×, against {{deep_cost_90}} at 0.90×. Crises alone would favour a deeper strike, so the choice rests on many periods.
+
+### The value of the hedge improves with time, and over the long term it has performed well
+
+The table below starts a new hedge at the beginning of each month since 2006 and compares it with SPY over four lengths of time. A score above SPY means that the reduction in drawdown outweighed any return given up.
 
 **How to read the table.** Length is how long each hedge is held, and each row covers every window of that length, one starting in each month. The first two columns give the percentage of those windows in which the statement in the heading was true. The last two give the median difference from SPY across the same windows.
 
@@ -30,34 +58,40 @@ The table below starts a new hedge at the beginning of each month since 2006 and
 
 The benefit grows with time, as a longer period is more likely to contain a fall. The median cost disappears over two years, the only length at which more than half of the hedges finished ahead of SPY. The cost is not always small: in one of every ten one-year periods, the hedge gave up more than {{year_cost_p90}} percentage points of return.
 
-**Every hedge starts afresh.** Each result in this report opens the hedge on the first day of the period shown. A hedge already running since 2006 looks better, with a smaller drawdown than SPY in {{running_dd_share}} of one-year periods, as it can enter a period holding a put that has already gained. An investor starting today has no such put.
+Over the full history, a single hedge held since 2006 returned {{d_all8_full_ret}}, against {{d_spy_full_ret}} for SPY. That lead rests on [a few days](#results-depend-significantly-on-timing) in which volatility spiked.
+
+**Every hedge starts afresh.** Apart from that one, each result in this report opens the hedge on the first day of the period shown. A hedge already running since 2006 looks better, with a smaller drawdown than SPY in {{running_dd_share}} of one-year periods, as it can enter a period holding a put that has already gained. An investor starting today has no such put.
 
 These periods overlap heavily and include the history used to choose the hedge, so the percentages describe the past rather than the probability of a future result.
 
-## The hedge is bought quarterly, sold on an 8% fall, and the proceeds buy SPY
+## Strategy design
+
+This section gives the rules of the hedge, then the reasons for selling the puts early and for buying SPY with the proceeds.
+
+### The hedge is bought quarterly, sold on an 8% fall, and the proceeds buy SPY
 
 - **Buy** a put with 63 trading days to expiry, corresponding approximately to one quarter, and replace it at expiry.
 - **Pay** for each put with any cash in hand, then by selling SPY. Nothing is borrowed, so protection always costs some of the holding it protects.
-- **Sell** every put once SPY closes 8% below its price when the put was bought, provided the put is worth at least what it cost ([reason in Appendix C](../../docs/optimisation/index.html#the-drawdown-trigger-is-restricted-to-hedges-that-have-earned-their-premium)).
-- **Reinvest** the proceeds in SPY on the same day, so that no cash is held ([reason in Appendix C](../../docs/optimisation/index.html#selling-puts-early-funds-purchases-of-spy-at-lower-prices)).
+- **Sell** every put once SPY closes 8% below its price when the put was bought, provided the put is worth at least what it cost ([reason in Appendix C](../../docs/optimisation/index.html#puts-are-only-monetised-if-they-are-worth-at-least-what-they-cost)). The choice of 8% is explained [below](#an-8-trigger-is-chosen-for-its-lower-cost-as-later-triggers-score-about-the-same), and [Appendix D](../../docs/put-hedging-v2/index.html#on-score-drawdown-and-equity-the-selling-rules-differ-most-in-the-worst-years) compares it with a sale at 5%.
+- **Reinvest** the proceeds in SPY on the same day, so that no cash is held ([reason in Appendix C](../../docs/optimisation/index.html#motivation-for-reinvesting-the-proceeds-in-spy), [comparison of different reinvestment strategies in Appendix D](../../docs/put-hedging-v2/index.html#on-score-drawdown-and-equity-the-selling-rules-differ-most-in-the-worst-years)).
 - **Wait** to buy a put again until implied volatility falls back to 18%, or until 126 trading days have passed.
-- **Spend** the same premium at each purchase, whichever strike is chosen. A cheaper put therefore means more contracts rather than a smaller hedge ([Appendix C](../../docs/optimisation/index.html#each-strike-is-allocated-the-same-premium-budget)). The budget is three quarters of the premium of one 0.95× put for each unit of SPY, the largest of three sizes at which this rule kept the median cost within two points a year ([Appendix D](../../docs/put-hedging-v2/index.html#the-size-of-the-hedge-determines-how-much-protection-can-be-afforded)). A budget set as [a fixed share of the portfolio](../../docs/optimisation/index.html#a-fixed-share-of-portfolio-value-as-an-alternative-budget) is an alternative.
+- **Spend** the same premium at each purchase, whichever strike is chosen. A cheaper put therefore means more contracts rather than a smaller hedge ([Appendix C](../../docs/optimisation/index.html#each-strike-is-allocated-the-same-premium-budget)). The budget is three quarters of the premium of one 0.95× put for each unit of SPY, the largest of three sizes at which this rule kept the median cost within two points a year ([Appendix D](../../docs/put-hedging-v2/index.html#choosing-the-size-of-the-hedge)). A budget set as [a fixed share of the portfolio](../../docs/optimisation/index.html#a-fixed-share-of-portfolio-value-as-an-alternative-budget) is an alternative.
 
 An outright put is used because the monetisation decision proved largely separable from the choice of structure, with put spreads and collars differing mainly in financing cost ([Appendix B](../../docs/validation/index.html#what-this-supports-and-what-it-does-not)). At-the-money puts are excluded as a practical choice, as they cost roughly 14% of notional a year ([Appendix A](../../docs/probing/index.html#protection-costs-fall-sharply-as-the-strike-falls)).
 
-## Selling the put realises a gain that rolling gives back
+### Monetising is preferred over rolling, in order to realise profits on puts as opposed to letting them expire
 
 Buying and rolling a put, without ever selling it early, can give a smoother path. As SPY falls, the put gains by construction and offsets part of the loss each day. Through the crisis, a 0.90× put held to expiry reduced annualised volatility to {{roll_vol}}, against {{roll_spy_vol}} for SPY.
 
 Those gains are unrealised, however, and decay if the put is held. The 0.90× roll still lost {{m_blind_crisis_loss}} through the crisis, against {{m_spy_crisis_loss}} for SPY, and over the full history it returned {{d_blind_full_ret}}, against {{full_spy_ret}} for SPY. Rolling puts further below the market did worse, and at 0.80× lost more than SPY itself ([rolling deeper puts in Appendix C](../../docs/optimisation/index.html#a-blind-roll-of-deep-out-of-the-money-puts-loses-more-than-it-protects)). Selling the 0.90× put after an 8% fall reduced the loss in the crisis to {{m_cash_crisis_loss}} when the proceeds were kept in cash, and to {{m_spy8_crisis_loss}} when they bought SPY.
 
-The advantage of selling [depends on the strike](../../docs/optimisation/index.html#monetisation-rescues-deep-strikes-from-time-decay-but-costs-protection-at-the-near-strike). Over one-year periods, selling raises the median score of the 0.90× put from {{roll_grid_median}} to {{grid_median}}. At 0.95×, rolling scores slightly higher, at {{roll95_grid_median}} against {{sell95_grid_median}} ([grid in Appendix C](../../docs/optimisation/index.html#the-median-score-of-every-strike-and-trigger)).
+The advantage of selling [depends on the strike](../../docs/optimisation/index.html#monetising-helps-deeper-strikes-which-would-otherwise-decay-but-not-strikes-close-to-the-market). Over one-year periods, selling raises the median score of the 0.90× put from {{roll_grid_median}} to {{grid_median}}. At 0.95×, rolling scores slightly higher, at {{roll95_grid_median}} against {{sell95_grid_median}} ([grid in Appendix C](../../docs/optimisation/index.html#the-median-score-of-every-strike-and-trigger)).
 
 Keeping the proceeds in cash protected better while SPY was still falling. The strategy followed here gives up part of that protection to own more SPY before a recovery, as the next two sections set out.
 
-The figure below holds the strike at 0.90× through the crisis and compares rolling the put at expiry with selling it after an 8% fall and keeping the cash. The last panel shows the units of SPY each portfolio holds. Every premium is paid by selling some of them, and only the rules that reinvest buy them back. Those rules, including the one followed here, can be added from the legend, and [Appendix D](../../docs/put-hedging-v2/index.html#buying-spy-on-the-way-down-gave-back-protection-through-the-2007-to-2009-crisis) compares them in detail.
+The figure below holds the strike at 0.90× through the crisis and compares rolling the put at expiry with selling it after an 8% fall and buying SPY, the strategy followed here. The last panel shows the units of SPY each portfolio holds. Every premium is paid by selling some of them, and only the rules that reinvest buy them back. The version that keeps the proceeds in cash can be added from the legend with the other rules, and [Appendix D](../../docs/put-hedging-v2/index.html#reinvesting-in-spy-during-the-great-financial-crisis-increased-exposure-at-a-lower-cost-basis-as-the-market-was-falling) compares them in detail.
 
-## Selling the puts lowers what each unit of SPY has cost
+### Monetising puts allows the cash to be reinvested into more units of the underlying, at a lower effective cost basis
 
 The effective cost basis is the starting capital, less any cash in hand, divided by the units of SPY held. It is the price at which SPY returns the portfolio to its starting value, with open puts counted as worthless. For an investor who buys SPY and holds it, the basis never moves from the ${{m_spy_start}} first paid.
 
@@ -67,7 +101,7 @@ The reduction is not permanent. SPY did not reach the trigger again until May 20
 
 Below, the two uses of the proceeds are compared with holding SPY alone, and the other rules can be added from the legend.
 
-### The additional units earn more in the recovery through 2010
+#### Holding more units of SPY led to a stronger recovery through 2010
 
 A comparison that ends in March 2009 shows the cost of buying SPY in a falling market and none of the benefit. From the low to the end of 2010, SPY gained {{m_spy_low_gain}}. The portfolio that had reinvested gained {{m_spy8_low_gain}}, against {{m_cash_low_gain}} with the proceeds in cash and {{m_blind_low_gain}} under the blind roll, whose puts cost {{m_blind_low_puts}} points over the recovery.
 
@@ -75,19 +109,15 @@ The larger recovery did not fully repay the larger fall by then. From October 20
 
 Below, I compare the blind roll with the 8% sale, both into cash and into SPY. The upper panel shows the value of each portfolio, and the lower panel the part of its return earned by SPY and the part earned by its puts. The unrealised gain on SPY is larger for the portfolio that reinvested, as it held more units through the recovery. The buttons switch between the recovery, the decline before it and the whole period, and each view counts from its own first day.
 
-## Deeper strikes protect more in the crisis, yet one window cannot settle the strike
+## Choosing the strike and the trigger
 
-Every strike spends the same premium, so a deeper strike buys more contracts and gains more when SPY falls far enough ([equal budgets in Appendix C](../../docs/optimisation/index.html#an-equal-premium-budget-compares-strikes-for-the-same-money)). There are {{saved_n}} one-year periods in which SPY fell at least 20% below its starting price. At the low of SPY, the 0.80× hedge was ahead of the 0.95× hedge in {{saved_ahead}} of them. In the median period, it had saved {{saved80}} percentage points relative to SPY, against {{saved90}} at 0.90× and {{saved95}} at 0.95×. The advantage has a limit, as 0.70× saved only {{saved70}} ([every strike and crisis in Appendix C](../../docs/optimisation/index.html#deeper-strikes-save-more-at-the-low-of-a-crisis-for-the-same-premium)).
+I choose both on the median score over one-year periods. Many combinations score about the same, so I follow a 0.90× strike with an 8% trigger, mainly because it costs less than selling later. The sub-sections below cover the overall ranking, the trigger, the strike, and how the two interact.
 
-The next figure holds the 8% trigger fixed through the 2007 to 2009 crisis and changes only the strike. It is a case in which the advantage nearly disappears by March 2009, with a loss of {{strike80_loss}} at 0.80× and {{strike95_loss}} at 0.95×, against {{roll_spy_loss}} for SPY. The 0.80× puts gained less on the smaller falls before September 2008, and every strike then held SPY without puts through the steepest part of the fall. The result also depends on the pricing model, which limits how far a volatility spike raises the price of a put. That limit was fitted to one short spike and is probably too severe for 2008. Without it, the losses are {{strike80_loss_plain}} and {{strike95_loss_plain}}. The chart opens on these two strikes, and 0.85× and 0.90× can be added from the legend.
-
-In the calm market of 2013 to 2015, no put was sold and every strike spent the same premium. The strike therefore made almost no difference, with a return of {{strike80_calm}} at 0.80× and {{strike95_calm}} at 0.95×. A deeper put does cost more in an ordinary year, however, because it expires worthless more often. The median cost is {{deep_cost}} points a year at 0.80×, against {{deep_cost_90}} at 0.90×. Crises alone would favour a deeper strike, so the choice rests on many periods.
-
-## The median score supports a range of strikes just below the market
+### The median score supports a range of strikes just below the market
 
 Each configuration receives one score, its final wealth relative to SPY divided by its maximum drawdown relative to SPY. SPY therefore scores 1, and a higher score represents a better balance of return and drawdown ([derivation in Appendix C](../../docs/optimisation/index.html#the-relative-score-measures-performance-against-spy-on-a-common-scale)). I score 13 strikes and 13 selling rules, which are a sale at every whole percentage point from 4% to 15% and holding to expiry. Each hedge is started at the beginning of a month and held for one year, giving {{grid_n}} periods.
 
-Configurations are ranked by their median score, because a few exceptional periods can dominate a mean ([example in Appendix C](../../docs/optimisation/index.html#the-median-score-of-every-strike-and-trigger)). With the 8% trigger, strikes from 0.85× to 1.00× have median scores between {{plateau_lo}} and {{plateau_hi}}, too close to separate.
+Configurations are ranked by their median score, so that a few exceptional periods cannot decide the ranking ([example in Appendix C](../../docs/optimisation/index.html#the-median-score-of-every-strike-and-trigger)). With the 8% trigger, strikes from 0.85× to 1.00× have median scores between {{plateau_lo}} and {{plateau_hi}}, too close to separate.
 
 I follow 0.90× with an 8% trigger, which has a median of {{grid_median}} and scores above SPY in {{grid_wins}} of {{grid_n}} periods. It is not the single best configuration. A {{best_strike}}× strike with a trigger of {{best_trigger}} scores {{best_median}}, a difference too small to rely on given about {{grid_effective}} separate years of history. A {{roll_best}}× put held to expiry scores the same, yet its median cost is {{roll_best_cost}} points of return a year, against {{sell8_spy_cost}} for the hedge followed here.
 
@@ -101,17 +131,17 @@ A later sale does protect more in the largest falls. In the {{cut20_n}} periods 
 
 I keep 8% because it costs less. The median cost at 0.90× rises from {{sell8_spy_cost}} points a year at 8% to {{sell10_spy_cost}} at 10% and {{sell13_spy_cost}} at 13%, as a deeper trigger is reached less often and more puts expire worthless. Selling at 5% costs less, at {{sell5_spy_cost}} points, but protects less in the worst periods. Someone who values protection in a severe crisis above the annual cost could reasonably choose a later trigger ([every trigger compared in Appendix C](../../docs/optimisation/index.html#an-8-trigger-remains-a-reasonable-choice-when-the-proceeds-buy-spy)).
 
-### The strike balances time decay against the gain in a fall
+### Choosing a strike is a trade-off between time decay and convexity
 
 A put struck close to the market keeps its value for longer, but gains by a smaller multiple when the market falls. A put struck far below can gain many times its cost, yet loses its value quickly if no fall arrives ([illustration in Appendix C](../../docs/optimisation/index.html#deeper-out-of-the-money-puts-carry-more-convexity-and-decay-faster)). The best strike sits between the two.
 
 Below, I fix the trigger at 8% and fit a penalised B-spline to the median score at each strike. It peaks at {{spline_peak}}× and is nearly flat from 0.85× to 1.00×. This is a rough relationship and not a precise optimum. Fitted to every individual score, the strike explains only {{spline_all_r2}} of the variation, as the market conditions in each period matter far more ([method in Appendix C](../../docs/optimisation/index.html#a-penalised-spline-lets-the-data-choose-its-smoothness)).
 
-The best strike also depends on the market. The figure therefore shows the median for each type of period beside the median of all of them, and horizontal lines for the best and worst period at each strike and for the 10th and 90th percentiles. In periods where SPY fell by at least 10%, the median is highest at {{drawdown_strike}}×, whereas in mixed periods it keeps rising to {{mixed_strike}}×. Only {{calm_n}} of the {{grid_n}} periods count as calm, so their median is a weak guide.
+The best strike also depends on the market. The figure therefore shows the median for drawdown and calm periods beside the median of all of them, and horizontal lines for the 10th and 90th percentiles. Mixed periods, and the best and worst period at each strike, can be added from the legend. In periods where SPY fell by at least 10%, the median is highest at {{drawdown_strike}}×, whereas in mixed periods it keeps rising to {{mixed_strike}}×. Only {{calm_n}} of the {{grid_n}} periods count as calm, so their median is a weak guide.
 
 A strike nearer the market is also more dependable. At-the-money puts scored above SPY more often, in {{grid_wins100}} of {{grid_n}} periods, but by a smaller margin.
 
-### A surface over strike and trigger shows that deeper strikes need an early sale
+### Deeper strikes tend to perform well only when monetised after smaller drawdowns
 
 The figure below extends the fit to both choices ([method in Appendix C](../../docs/optimisation/index.html#extending-the-fit-to-both-parameters-with-a-tensor-product-surface)), using the median score of every strike and drawdown trigger tested. It shows two routes to a similar score. A put close to the market scores well whether it is sold late or simply rolled, and the highest point of the surface is there, at {{surface_strike}}× with a {{surface_trigger}} trigger. A put further below the market needs an early sale, and its score falls away once the trigger is deeper than about 9%. The surface is nearly level around that point, however, so its exact position carries little information. The highest median actually tested is {{best_median}}, at {{best_strike}}× and {{best_trigger}}. The chosen 0.90× and 8% sits where the two regions meet, at a lower cost than the highest point. The same surface is drawn for each type of period in [Appendix C](../../docs/optimisation/index.html#the-fitted-optimum-differs-between-types-of-window).
 
@@ -154,7 +184,7 @@ In the figure below, the hedge was sold on {{y26_90_8_sold1}} at {{y26_90_8_mult
 
 ### Results depend significantly on timing
 
-**A put bought too long before a fall has little left to give.** Close to expiry, a put barely responds to a fall in SPY or a rise in volatility. By March 2026, the put bought in January was close to expiry and sold for only {{y26_90_8_mult1}} times its cost. A 0.85× put bought on the same day was worth less than it cost, so it was not sold, and that hedge returned {{y26_85_8_ret}} for the year against {{latest_ret}} ([Appendix C](../../docs/optimisation/index.html#the-deep-puts-lost-their-value-because-the-trough-came-with-little-time-left-on-the-leg)).
+**A put bought too long before a fall has little left to give.** Close to expiry, a put barely responds to a fall in SPY or a rise in volatility. By March 2026, the put bought in January was close to expiry and sold for only {{y26_90_8_mult1}} times its cost. A 0.85× put bought on the same day was worth less than it cost, so it was not sold, and that hedge returned {{y26_85_8_ret}} for the year against {{latest_ret}} ([Appendix C](../../docs/optimisation/index.html#deeper-puts-had-decayed-by-the-march-trough-because-they-were-close-to-expiry)).
 
 **A put bought when volatility is already high has less to gain.** Its premium is expensive at purchase, so a later spike raises it by a smaller multiple. Where SPY fell more than 5% during the life of a 0.90× put, those bought with implied volatility above 18% peaked at a median of {{entry_high_mult}} times their cost, against {{entry_low_mult}} times for those bought at or below it. The rule waits for volatility to fall only after a sale, and not at a scheduled replacement.
 
@@ -174,9 +204,9 @@ The supporting tables are in [Appendix C](../../docs/optimisation/index.html#the
 
 ### The next step is to test whether to re-hedge at a lower strike
 
-Once the puts are sold, the portfolio stays unhedged for an average of {{sell8_spy_flat}} trading days in the years with a sale, and it holds more SPY during that time. An alternative is to step down: sell the puts, buy the same number at a lower strike, and invest only the difference in SPY. The portfolio then never goes without protection.
+Once the puts are sold, the portfolio stays unhedged for {{sell8_spy_flat}} trading days in the median year with a sale, and it holds more SPY during that time. An alternative is to step down: sell the puts, buy the same number at a lower strike, and invest only the difference in SPY. The portfolio then never goes without protection.
 
-Initial results favour it. With the same 8% trigger, stepping down has the higher median score at {{step_n_better}} of the {{step_n}} strikes. At 0.90× it scores {{step8_score}} against {{sell8_spy_score}}, and reduces the drawdown exceeded in one period in ten from {{sell8_spy_bad}} to {{step8_bad}}, at a median cost of {{step8_cost}} points a year against {{sell8_spy_cost}}. I compare the two strike by strike in [Appendix C](../../docs/optimisation/index.html#re-hedging-at-a-lower-strike-could-improve-on-selling-every-put), and trade by trade in [Appendix D](../../docs/put-hedging-v2/index.html#retaining-cover-at-a-lower-strike-reduces-drawdown-in-the-worst-periods).
+Initial results favour it. With the same 8% trigger, stepping down has the higher median score at {{step_n_better}} of the {{step_n}} strikes. At 0.90× it scores {{step8_score}} against {{sell8_spy_score}}, and reduces the drawdown exceeded in one period in ten from {{sell8_spy_bad}} to {{step8_bad}}, at a median cost of {{step8_cost}} points a year against {{sell8_spy_cost}}. I compare the two strike by strike in [Appendix C](../../docs/optimisation/index.html#re-hedging-at-a-lower-strike-could-improve-on-selling-every-put), and trade by trade in [Appendix D](../../docs/put-hedging-v2/index.html#stepping-down-to-a-lower-strike-keeps-the-portfolio-hedged-and-can-reduce-the-worst-drawdowns).
 
 Below, I compare the selling rules at the 0.90× strike, each at three sizes of hedge, over {{d_n}} one-year periods. All of these results are in-sample.
 
@@ -205,7 +235,7 @@ The following stage seeks to develop a strategy tailored to work around a put op
 
 ### [Appendix C: Optimising put option moneyness for drawdown-adjusted returns](../../docs/optimisation/index.html)
 
-Extending this idea further, I then optimise how far out of the money a put should be struck, and how far the market should fall before the hedge is closed. A full parameter sweep is scored on windows spanning market environments including crises and calm stretches. Its opening section sets out [why the proceeds of a sale buy SPY](../../docs/optimisation/index.html#selling-puts-early-funds-purchases-of-spy-at-lower-prices), and it also compares puts with [a holding in energy](../../docs/optimisation/index.html#a-fixed-allocation-to-energy-reduced-drawdown-only-where-energy-drove-the-fall).
+Extending this idea further, I then optimise how far out of the money a put should be struck, and how far the market should fall before the hedge is closed. A full parameter sweep is scored on windows spanning market environments including crises and calm stretches. Its opening section sets out [why the proceeds of a sale buy SPY](../../docs/optimisation/index.html#motivation-for-reinvesting-the-proceeds-in-spy), and it also compares puts with [a holding in energy](../../docs/optimisation/index.html#a-fixed-allocation-to-energy-reduced-drawdown-only-where-energy-drove-the-fall).
 
 ### [Appendix D: Making the put hedge affordable](../../docs/put-hedging-v2/index.html)
 

@@ -111,12 +111,10 @@ Words and phrases Daniel reaches for. Prefer these to plainer or more casual equ
 - **Page titles** (the `# ` line): a descriptive gerund or noun phrase naming the subject, sentence
   case. "Optimising put option moneyness for drawdown-adjusted returns", "Hedging an equity
   portfolio with put options", "Option hedge structures compared over the GFC".
-- **Section headings** (`## `): **action titles** that state the section's takeaway as a full
-  claim, sentence case, no full stop. "Monetisation on a drawdown reverses the ordering of strikes",
-  "Hedging costs return in calm markets, and deeper strikes cost more", "Additional analysis is
-  needed to validate the strategy's out-of-sample performance and the robustness of its optimal
-  parameters". Never a label ("Results", "Why this exists", "What this establishes, and what it
-  does not"). Evidence: 2026-10-19 preference and the 2026-10-24 retitle request.
+- ~~**Section headings** (`## `): **action titles** that state the section's takeaway as a full claim, sentence case, no full stop. "Monetisation on a drawdown reverses the ordering of strikes", "Hedging costs return in calm markets, and deeper strikes cost more", "Additional analysis is needed to validate the strategy's out-of-sample performance and the robustness of its optimal parameters". Never a label ("Results", "Why this exists", "What this establishes, and what it does not"). Evidence: 2026-10-19 preference and the 2026-10-24 retitle request.~~ (superseded 2026-12-26: Daniel found that action titles were used too often and read as unnatural.)
+- **Section headings** (`## `): a plain statement or noun phrase is fine, and often better: "Primary results", "Strategy design", "Parameter ranges tested". The sub-headings beneath can then carry the claims. Use a claim at this level only where it reads naturally.
+- **A heading that makes a claim is written as Daniel would explain it aloud,** with the reason in it, even if that makes it longer: "Monetising is preferred over rolling, in order to realise profits on puts as opposed to letting them expire". Compressed, aphoristic claims are rejected as "AI slop. Like nobody writes like that": "Selling the put realises a gain that rolling gives back", "Selling the puts lowers what each unit of SPY has cost". Test each one by asking whether a person would say it.
+- In headings, prefer the term of art to a paraphrase: "monetising", "rolling", "the underlying", "effective cost basis".
 - Methodological sections may use a descriptive heading where there is no single takeaway
   ("Design of the empirical optimisation analysis", "Reproducing this analysis").
 - **Sub-headings** (`### `): also claims where possible ("Each strike is allocated the same premium
@@ -158,7 +156,7 @@ Words and phrases Daniel reaches for. Prefer these to plainer or more casual equ
 
 ## Checklist before handing text back
 
-1. Does every `##` heading state a takeaway, not a topic?
+1. Does every heading sound like something a person would say? A plain topic title is fine, and a claim must read naturally.
 2. Is the subject of each narrative sentence the analysis? Where a person is needed, is it "I",
    never "we"?
 3. Any em dashes in new prose? Replace with a comma, "and", "yet" or a full stop.
@@ -197,3 +195,4 @@ Words and phrases Daniel reaches for. Prefer these to plainer or more casual equ
 | 2026-12-05 | Direct instruction, README.md | Meta sentence ("the distinction between them is the first thing to understand") rejected as "AI slop"; concise yet insightful over detail that adds nothing; Title Case table headers and row labels; "Where to start"; style applies to the README |
 | 2026-12-22 | Direct instruction, put_hedging_report.md | Labelled "Question / Answer / The hedge" opening rejected as "AI slop"; a normal abstract that asks the question, answers it with "I find that", and states the sample |
 | 2026-12-25 | Direct instruction, put_hedging_report.md | "It needs to be clearer exactly what this table is showing": explain the rows, number the columns, define them beneath |
+| 2026-12-26 | Direct instruction, put_hedging_report.md headings | Action titles over-used and AI-sounding; statement titles such as "Strategy design" are fine; claims are written out with their reason, using "monetising" and "effective cost basis" |

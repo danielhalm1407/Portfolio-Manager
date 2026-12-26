@@ -83,13 +83,13 @@ COST_NOTE = ("Hedge started on the first day shown. Modelled puts, 2% on each si
 
 # Heading phrase -> figure, the same guard as the other pages: a renamed heading fails the build.
 FIGURE_AT = {
-    "rolling gives back": "rules",
-    "lowers what each unit of SPY has cost": "basis",
+    "preferred over rolling": "rules",
+    "at a lower effective cost basis": "basis",
     # Three charts behind one row of buttons, the recovery first (2026-12-26, user).
     "recovery through 2010": ["recovery", "decline", "whole"],
-    "Deeper strikes protect more in the crisis": "strikes",
-    "balances time decay": "median_spline",
-    "surface over strike and trigger": "median_surface",
+    "Deeper strikes tend to protect more in a crisis": "strikes",
+    "trade-off between time decay": "median_spline",
+    "monetised after smaller drawdowns": "median_surface",
     "In the crisis": "crisis",
     "In the calm period": "calm",
     "In the mixed period": "mixed",
@@ -404,7 +404,9 @@ def build_figures():
         if key == "latest":
             sub += " Shaded: not used to score the hedge."
         fig = gridfig.fig_moneyness_stack(runs, spot.loc[start:end], title=title,
-                                          reentry_iv=sweep.LADDER_REENTRY_IV, positions=True)
+                                          reentry_iv=sweep.LADDER_REENTRY_IV, positions=True,
+                                          # The same dated events as Appendix C's 2026 charts.
+                                          events=ext.load_events() if key == "latest" else None)
         if key == "latest":
             for row in (1, 2, 3, 4):
                 fig.add_vrect(x0=LAST_SCORED, x1=end, fillcolor="#f3d9a4", opacity=0.13,
@@ -443,14 +445,18 @@ def selling_values(grid):
                 "cost": cost.median(), "quiet_cost": cost[quiet].median(),
                 "bad": d["dd"].quantile(.9), "sold": int((~quiet).sum()),
                 "episodes": _episodes(d["first_sale"]),
-                # Days without a put, averaged over the windows in which something was sold.
-                "flat": d.loc[~quiet, "flat_days"].mean()}
+                # Days without a put, over the windows in which something was sold. The median since
+                # 2026-12-26 (user), as everywhere else.
+                "flat": d.loc[~quiet, "flat_days"].median()}
 
     rows, by_trigger = [], {}
     for t in TRIGGERS:
         a = summary(_cell(grid, STRIKE, t))
         c = summary(_cell(variants[variants["set"] == "cash"], STRIKE, t))
         by_trigger[t] = (a, c)
+        # One circle stands for both on the chart, as the proceeds do not affect when a put is bought.
+        if a["flat"] != c["flat"]:
+            raise ValueError(f"the days without a put now depend on the use of the proceeds at {t}")
         rows.append([f"{t:.0%}", str(a["sold"]), str(a["episodes"]), f"{a['score']:.2f}",
                      f"{c['score']:.2f}", f"{a['cost']:.1f}", f"{c['cost']:.1f}", _pct(a["bad"]),
                      _pct(c["bad"]), f"{a['flat']:.0f}"])
@@ -494,14 +500,21 @@ def selling_values(grid):
     left = [at[~at.index.isin(fall.index[fall == f])].median().idxmax() for f in fall.unique()]
     v["fall_n"], v["fall_keep"] = str(len(left)), str(sum(np.isclose(left, TRIGGER)))
     v["fall_other"] = " or ".join(f"{t:.0%}" for t in sorted({t for t in left if t != TRIGGER}))
-    rows = []
+    rows, mid = [], {}
     for f in fall.unique():
         some = at.loc[fall.index[fall == f]]
         if len(some) >= 8:
+            # Medians since 2026-12-26 (user), as for every other score on these pages.
+            mid[pd.Timestamp(f).year] = some[[TRIGGER, 0.11, 0.13]].median().tolist()
             rows.append([f"{pd.Timestamp(f):%B %Y}", str(len(some))]
-                        + [f"{some[t].mean():.2f}" for t in (TRIGGER, 0.11, 0.13)])
+                        + [f"{some[t].median():.2f}" for t in (TRIGGER, 0.11, 0.13)])
+    # What the write-up says of these falls, in words.
+    if (any(mid[y][i] < mid[y][0] + 0.05 for y in (2011, 2018, 2020) for i in (1, 2))
+            or any(mid[y][i] > mid[y][0] - 0.05 for y in (2007, 2010, 2015) for i in (1, 2))
+            or not mid[2025][1] < mid[2025][0] < mid[2025][2]):
+        raise ValueError("the later triggers now do better or worse in other falls: reread the text")
     v["fall_table"] = ext._md_table(
-        ["First Sale at 8%", "Windows", "Mean Score at 8%", "Mean Score at 11%", "Mean Score at 13%"],
+        ["First Sale at 8%", "Windows", "Median Score at 8%", "Median Score at 11%", "Median Score at 13%"],
         rows)
     kinds = one_each.set_index("start")["kind"]
     deep = at[kinds.reindex(at.index) == scoring.DRAWDOWN].median()
@@ -795,13 +808,16 @@ def export_put_hedging_report(out_path=OUT_PATH):
     size, d_values = v2.excerpt()
     # The three charts that motivate selling early, drawn there once for this page and Appendix C.
     motive, m_values = v2.motivation()
+    # The result the page opens on (2026-12-26, user), from the same windows as Appendix D's first chart.
+    measures, l_values = v2.lead()
     page = build_report(
-        figures={**build_figures(), **motive, "size": size}, write_up=WRITE_UP, out_path=out_path, figure_at=FIGURE_AT,
+        figures={**build_figures(), **motive, "size": size, "measures": measures}, write_up=WRITE_UP, out_path=out_path, figure_at=FIGURE_AT,
         plotly_src="../assets/plotly.min.js", 
         # The 2026 comparisons in Appendix C are quoted here too, from the same runs.
-        values={**ext.page_values(), **robustness_values(), **d_values, **m_values},
-        # Every heading level is a section: the periods are h3s and each carries its own chart.
-        section_levels=(2, 3),
+        values={**ext.page_values(), **robustness_values(), **d_values, **m_values, **l_values},
+        # Every heading level is a section: the periods are h3s and each carries its own chart. The
+        # design's own sub-sections moved one level down on 2026-12-26 (user), hence h4 as well.
+        section_levels=(2, 3, 4), contents_depth=3,
         # This page IS the top of the research, so its up-link goes to the project's front door.
         hub_href="../index.html", hub_label="Portfolio Manager",
         header_note=("Figures are fully interactive. Generated from {source_link} by "

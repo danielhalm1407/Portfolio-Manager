@@ -66,7 +66,7 @@ That is as far as the engineering goes on this page. The rest is what the model 
 
 ### What changes the price of a put after it is bought
 
-Once a put is bought, its strike is fixed and four inputs to its price keep moving. [Appendix C](../../docs/optimisation/index.html#the-deep-puts-lost-their-value-because-the-trough-came-with-little-time-left-on-the-leg) uses them to explain what happened to the puts bought in January 2026.
+Once a put is bought, its strike is fixed and four inputs to its price keep moving. [Appendix C](../../docs/optimisation/index.html#deeper-puts-had-decayed-by-the-march-trough-because-they-were-close-to-expiry) uses them to explain what happened to the puts bought in January 2026.
 
 - **SPY price.** How far SPY stands from the strike. In the pricing formula this is S, both in d₁ and in the term S e<sup>−qτ</sup> Φ(−d₁). A put gains when SPY falls and loses when SPY rises.
 - **Implied volatility level.** How large a move the market expects at the money, whatever the strike. This is σ₀, the first term of the surface. A put gains when it rises.

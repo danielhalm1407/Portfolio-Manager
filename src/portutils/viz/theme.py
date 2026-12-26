@@ -124,6 +124,10 @@ CATEGORICAL = [
     "#e66767",  # 8 red
 ]
 
+# One idea in three steps, light to dark: a shallower to a deeper trigger, an older to a more recent
+# crisis (2026-12-26, user). Lighter than SPY's blue at one end and darker at the other.
+BLUE_STEPS = ("#b5d6fa", "#5c9fee", "#2458b8")
+
 # Presentation order for funded put hedges. The short simulation identifiers
 # remain stable so changing a caption never changes a saved run or its inputs.
 # The blind roll shares the cash rule's orange at reduced opacity, preserving marker shapes.

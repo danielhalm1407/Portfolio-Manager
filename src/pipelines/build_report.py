@@ -577,6 +577,11 @@ def build_report(figures=None, write_up=WRITE_UP, out_path=REPORT_PATH, figure_a
 
     # Swap each placeholder for its rendered figure. Done after the prose is complete so a figure's
     # own markup can never be touched by the link rewriting or the table wrapping above.
+    # A write-up may also place a figure itself, with the same placeholder. One that names no figure
+    # would vanish from the page unnoticed, as it is a comment, so it stops the build.
+    unknown = set(re.findall(r"<!--FIGURE:([\w-]+)-->", body)) - set(figures)
+    if unknown:
+        raise KeyError(f"{write_up.name} places figures that were not built: {sorted(unknown)}")
     divs = _figure_divs(figures)
     for name, div in divs.items():
         body = body.replace(f"<!--FIGURE:{name}-->", f'<div class="figure">{div}</div>')

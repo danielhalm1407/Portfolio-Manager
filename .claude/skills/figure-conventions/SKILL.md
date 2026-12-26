@@ -23,6 +23,7 @@ A reader should recognise a chart from one page on the next. Reuse the builders 
 | Is monetising the options lowering what the underlying cost? | `src/pipelines/option_grid_figures.py::fig_cost_basis`: price and cost basis, units held, value |
 | What moved one put's value? | `src/pipelines/option_grid_extension.py::fig_attribution` |
 | Which holdings made the return? | `src/pipelines/rebalance_study.py::fig_attribution` |
+| Which strategy or strike is higher, on several measures, and is it above SPY? | `src/pipelines/option_grid_figures.py::fig_levels`, filled from the page's own tables in `src/pipelines/put_hedge_levels.py`. Use it instead of a table of numbers: one panel per measure, a ring and a filled circle for two readings of the same strategy, and SPY as a line. Keep a table only for lookups, such as definitions and lists of trades |
 | Score by strike, trigger or window | `src/pipelines/option_grid_figures.py::fig_score_grid`, `src/pipelines/option_grid_figures.py::fig_pooled_contour`. For surfaces that are compared, pass `limits`, `centre` and `values` so that they share one scale and print the tested scores |
 | Lines or stacked areas from a table | `src/portutils/viz/dash_timeseries_app.py::make_level_figure` |
 | The same chart over several periods, chosen by a button | `src/portutils/viz/legend_filters.py::as_tab`, with `TAB_SCRIPT` last on the page. One whole figure per period, each counted from its own first day |
@@ -37,6 +38,8 @@ All colours come from `src/portutils/viz/theme.py`. Do not type a new hex code i
 
 - **The underlying is always blue,** `CATEGORICAL[0]`. No strategy or option takes it.
 - **Puts take their strike's colour** from `src/portutils/viz/theme.py::put_strike_colour`, whenever colour means the strike or the instrument.
+- **Where each strike has its own panel,** every put is the same orange, `CATEGORICAL[1]`, and the other colours are left for what is being explained, as in `fig_attribution`.
+- **Dated events** open on War and diplomacy and on AI and markets. Data notes start hidden.
 - **Strategies on the same strike** take `CATEGORICAL[1:]` in order, and keep the same colour in every figure on the page. For put sales and reinvestment use the specific convention below.
 - **Tickers** use `src/portutils/viz/theme.py::ticker_colour_map`.
 - **Totals and reference lines** use `INK`. Unexplained remainders use `RESIDUAL_COLOUR`.
