@@ -32,9 +32,14 @@ RULES = {"V1, cash": dict(monetise_drawdown=report.TRIGGER),
          "all at 5%, SPY": dict(monetise_drawdown=STEP, reinvest=True),
          "thirds, SPY": dict(step_mode="slice", **STEPPED),
          "step down, SPY": dict(step_mode="down", **STEPPED)}
-CASES = {(name, size): dict(hedge_ratio=size, **kw) for name, kw in RULES.items() for size in SIZES}
+# Appendix D now tests the later 8% step alongside blind quarterly renewal.
+# Keep the earlier cases available for reproducing the original main-page excerpt.
+LEGACY = RULES.copy()
+RULES.update({"step 8%, SPY": dict(STEPPED, monetise_drawdown=.08),
+              "blind roll": dict(monetise_drawdown=None)})
+CASES = {(name, size): dict(hedge_ratio=size, purchase_reference=True, **kw) for name, kw in RULES.items() for size in SIZES}
 # The cap sets its own spend, so a size does not apply to it.
-CASES[("V1, 5% yearly cap", 1.0)] = dict(monetise_drawdown=report.TRIGGER, budget_pct=0.05,
+CASES[("V1, 5% yearly cap", 1.0)] = dict(monetise_drawdown=report.TRIGGER, budget_pct=0.05, purchase_reference=True,
                                          rule_cls=PortfolioBudgetPutRule)
 
 
@@ -50,6 +55,9 @@ def job(args):
     spy, puts = blot[blot["symbol"] == "SPY"], blot[blot["symbol"] != "SPY"]
     # An early sale is one the trigger made. Settling at expiry is logged as a roll.
     early = events[(events["action"] == "close") & events["reason"].isin(["monetise", "step"])]
+    # A trigger on the settlement date can start the wait, but the cash is
+    # intrinsic value. Count only closes strictly before expiry as early sales.
+    early = early[early["bar"] < early["symbol"].str.extract(r"@b(\d+)")[0].astype(int)]
     # New money only: a step down swaps one put for a cheaper one and spends nothing extra.
     swapped = events[(events["action"] == "open") & (events["reason"] == "step")]["symbol"]
     new = puts[(puts["side"] > 0) & ~puts["symbol"].isin(swapped)]

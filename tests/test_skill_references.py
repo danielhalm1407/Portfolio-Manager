@@ -18,6 +18,18 @@ REFERENCES = [(skill, path, name) for skill in ("strategy-simulation", "figure-c
                                            (SKILLS / skill / "SKILL.md").read_text(encoding="utf-8"))]
 
 
+@pytest.mark.parametrize("skill", ["markdown-formatting", "publish-writing-style",
+                                   "learn-writing-style", "strategy-simulation", "figure-conventions"])
+def test_codex_uses_shared_skill(skill):
+    # Codex discovers the name and description before it opens the instructions.
+    # Keep that trigger and the link to the authoritative document in sync.
+    shared = SKILLS / skill / "SKILL.md"
+    entry = PROJECT_ROOT / ".agents" / "skills" / skill / "SKILL.md"
+    text = entry.read_text(encoding="utf8")
+    assert text.split("---")[1].strip() == shared.read_text(encoding="utf8").split("---")[1].strip()
+    assert (entry.parent / re.search(r"\]\(([^)]+)\)", text)[1]).resolve() == shared.resolve()
+
+
 def test_the_skills_name_shared_parts():
     assert len(REFERENCES) > 15
 

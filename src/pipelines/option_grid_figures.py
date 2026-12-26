@@ -50,7 +50,7 @@ from portutils.strategies import scoring
 from portutils.strategies.attribution import hedge_attribution
 from portutils.strategies.blotter import cost_basis
 from portutils.strategies.blotter import positions as held_positions
-from portutils.strategies.blotter import realised_gains
+from portutils.strategies.blotter import realised_gains, trade_date
 from portutils.strategies.scoring import MONETISE, OPEN, ROLL, STEP, classify_option_events
 from portutils.viz import theme
 from portutils.viz.legend_filters import enable as legend_filters_on
@@ -61,7 +61,8 @@ from pipelines.option_probe_figures import _inline_theme
 # The no-bid/ask caveat, stated on the face of every figure rather than in a report nobody opens.
 # Monetisations fill at the model mark, which flatters the configurations that trade MOST — so a
 # ladder figure in which the busiest line wins is not yet evidence that it would.
-MARK_CAVEAT = "fills at the model mark — no bid/ask, no slippage"
+# Since 13-08 every run these builders draw is self-financed (option_grid_sweep.run_funded).
+MARK_CAVEAT = "Modelled puts, 2% on each side, paid for by selling the underlying"
 
 # ============================================================================
 # MARKER SHAPE PER LIFECYCLE CLASS. Shape ONLY — no colour, because in this
@@ -200,6 +201,10 @@ def event_customdata(events, frame, blotter, underlying="SPY", positions=False):
         # What the options sold made against their own cost, which is not what the swap released.
         gain = realised_gains(blotter, underlying)["options"].reindex(ts).fillna(0.0).to_numpy()
         columns += [np.round(gain, 6) + 0.0, np.round(gain / point, 6) + 0.0]
+        # Reviewed fills carry event-specific text shared with the detailed blotter.
+        if "trade_detail" in frame:
+            columns.append(frame["trade_detail"].reindex(ts).to_numpy())
+            columns.append([trade_date(day) for day in ts])
     return np.column_stack(columns)
 
 
@@ -330,7 +335,8 @@ def moneyness_styles(labels):
 # hidden (legend click to show), so a figure opens on the events that frame the window.
 # "AI and markets" added 2026-12-06 (13-04): the window now runs through the AI sell-off, which
 # frames the year's deeper drawdown, so its events open visible like the war's.
-EVENT_DEFAULT_VISIBLE = ("War and diplomacy", "AI and markets", "Data notes")
+# Data notes start hidden since 2026-12-26 (user): they concern the volatility prints, not the market.
+EVENT_DEFAULT_VISIBLE = ("War and diplomacy", "AI and markets")
 # One line style per category, so categories are told apart without a legend lookup.
 EVENT_STYLE = {
     "War and diplomacy": dict(color=theme.INK, dash="dash"),
@@ -348,11 +354,33 @@ EVENT_STYLE = {
 }
 
 
-# Events closer than this many days apart have their labels staggered vertically.
-LABEL_GAP_DAYS = 30
+# What a printed event label takes up, in pixels, on a chart about this wide. Labels that would touch
+# are put on different rows. (Until 2026-12-26 any two events within 30 days were staggered over four
+# rows, whatever their length, so long labels still printed over each other.)
+LABEL_CHAR_PX, LABEL_PAD_PX, LABEL_ROW_PX, LABEL_PLOT_PX = 5.2, 14, 25, 1000
 
 
-def add_event_lines(fig, events, visible=EVENT_DEFAULT_VISIBLE):
+def _label_rows(drawn, first, lo, hi):
+    """The row each event's label goes on, counted up from the data. ``drawn`` is [(date, label)].
+
+    ``first`` marks the events shown when the chart opens. They are placed before the others, so that
+    a hidden category never pushes a visible label higher than it needs to be."""
+    per_day = LABEL_PLOT_PX / max((hi - lo).days, 1)
+    rows, taken = [0] * len(drawn), []
+    for i in sorted(range(len(drawn)), key=lambda i: (not first[i], drawn[i][0])):
+        when, label = drawn[i]
+        mid = (when - lo).days * per_day
+        half = (len(label) * LABEL_CHAR_PX + LABEL_PAD_PX) / 2
+        row = next((r for r, used in enumerate(taken)
+                    if all(mid + half <= a or mid - half >= b for a, b in used)), len(taken))
+        if row == len(taken):
+            taken.append([])
+        taken[row].append((mid - half, mid + half))
+        rows[i] = row
+    return rows
+
+
+def add_event_lines(fig, events, visible=EVENT_DEFAULT_VISIBLE, panel_px=400):
     """Labelled vertical lines for dated events, toggleable by category, with detail on hover.
 
     ``events`` is a frame with ``date``, ``category``, ``label``, ``detail`` and ``source``. Each
@@ -360,6 +388,7 @@ def add_event_lines(fig, events, visible=EVENT_DEFAULT_VISIBLE):
     stacked panels, plus an invisible-line marker at the top of the first panel that carries the
     hover text. Shape and marker share a ``legendgroup`` per category, and one legend entry per
     category toggles every event in it. Events outside the figure's date range are skipped.
+    ``panel_px`` is the first panel's height, which sets how far apart the rows of labels are.
     """
     if events is None or not len(events):
         return fig
@@ -376,39 +405,48 @@ def add_event_lines(fig, events, visible=EVENT_DEFAULT_VISIBLE):
     if not xs:
         return fig
     lo, hi = min(xs), max(xs)
+    days = pd.DatetimeIndex(sorted(set(xs)))
     y_mark = max(top) if top else 1.0
     span = (y_mark - min(bottom)) if bottom else 1.0
     shown = set()
-    # Labels of events close together in time are STAGGERED down from the top of the first
-    # panel, so neighbouring labels (the MoU signed and broken within weeks) do not print over
-    # each other. A gap of more than LABEL_GAP_DAYS resets to the top level.
-    level, prev = 0, None
-    for _, ev in events.sort_values("date").iterrows():
+    # Labels of events close together in time are STAGGERED up from the top of the data, so
+    # neighbouring labels (the MoU signed and broken within weeks) do not print over each other or
+    # over the lines. The panel's own range grows to hold the rows in use.
+    events = events.sort_values("date")
+    events = events[events["date"].between(lo, hi)]
+    if not len(events):
+        return fig
+    rows = _label_rows(list(zip(pd.to_datetime(events["date"]), events["label"])),
+                       events["category"].isin(visible).tolist(), lo, hi)
+    deep = max(r for r, on in zip(rows, events["category"].isin(visible)) if on) + 1 \
+        if events["category"].isin(visible).any() else 1
+    step = LABEL_ROW_PX / max(panel_px - LABEL_ROW_PX * deep, LABEL_ROW_PX) * span
+    for (_, ev), level in zip(events.iterrows(), rows):
         when = pd.Timestamp(ev["date"])
-        if when < lo or when > hi:
-            continue
-        level = (level + 1) % 4 if prev is not None and (when - prev).days <= LABEL_GAP_DAYS             else 0
-        prev = when
-        y_at = y_mark - level * 0.07 * span
+        y_at = y_mark + (level + 0.6) * step
+        # An event at a weekend is drawn on the next day shown, as closed days are cut from the axis
+        # and take their markers with them. The hover still gives its own date.
+        drawn = days[days.searchsorted(when)]
         cat = ev["category"]
         style = EVENT_STYLE.get(cat, dict(color=theme.MUTED, dash="dot"))
         vis = True if cat in visible else "legendonly"
         group = f"event: {cat}"
-        fig.add_shape(type="line", xref="x", yref="paper", x0=when, x1=when, y0=0, y1=1,
+        fig.add_shape(type="line", xref="x", yref="paper", x0=drawn, x1=drawn, y0=0, y1=1,
                       line=dict(color=style["color"], width=1, dash=style["dash"]),
                       opacity=0.8, layer="below", legendgroup=group, name=cat,
                       showlegend=cat not in shown, visible=vis)
         shown.add(cat)
         fig.add_trace(go.Scatter(
-            x=[when], y=[y_at], mode="markers+text", text=[ev["label"]],
+            x=[drawn], y=[y_at], mode="markers+text", text=[ev["label"]],
             # Label text always white (user request, 2026-12-06): in the category's colour it clashed
             # with the orange put lines; the line and marker still carry the category colour.
             textposition="top center", textfont=dict(size=9, color="#ffffff"),
             marker=dict(color=style["color"], symbol="triangle-down", size=8),
             name=ev["label"], legendgroup=group, showlegend=False, visible=vis,
             # Wrapped for the hover box, which does not wrap on its own.
-            customdata=[["<br>".join(textwrap.wrap(str(ev["detail"]), 70)), ev["source"]]],
-            hovertemplate=("<b>%{text}</b>  %{x|%d %b %Y}<br>" + cat + "<br>"
+            customdata=[["<br>".join(textwrap.wrap(str(ev["detail"]), 70)), ev["source"],
+                         f"{when:%d %b %Y}"]],
+            hovertemplate=("<b>%{text}</b>  %{customdata[2]}<br>" + cat + "<br>"
                            "%{customdata[0]}<extra></extra>")), row=1, col=1)
     return fig
 
@@ -441,6 +479,15 @@ def _numeric(frame, column):
     return col if col.notna().any() else None
 
 
+def trade_hover(kind, label, series, positions=True):
+    """All panels, including premium sales, use the same event header and body."""
+    date = "%{x|%Y-%m-%d}"
+    body = POSITION_HOVER if positions else EVENT_HOVER
+    if positions and "trade_detail" in series:
+        date, body = "%{customdata[23]}", "%{customdata[22]}"
+    return f"<b>{kind}</b> {label}  {date}<br>{body}<extra></extra>"
+
+
 def _hover_targets(fig):
     """Make a trade marker's own hover win when the pointer is right on it.
 
@@ -459,6 +506,28 @@ def _hover_targets(fig):
     return fig
 
 
+# The strikes a chart opens on when it compares more than two (2026-12-26, user): one deep and one near
+# the market show the difference, and the strikes between them are a click away in the legend.
+OPEN_STRIKES = (0.80, 0.95)
+
+
+def _strike(label, res):
+    """A run's strike, from its parameters or else from a label such as ``0.80x/dd10%``."""
+    floor = (res.get("params") or {}).get("floor")
+    found = re.search(r"\d\.\d+(?=x)", label) if floor is None else None
+    return float(floor) if floor is not None else float(found.group()) if found else None
+
+
+def _open_on_two_strikes(fig, results):
+    strikes = {label: _strike(label, res) for label, res in results.items()}
+    drawn = {k for k in strikes.values() if k is not None}
+    if len(drawn) <= len(OPEN_STRIKES) or not set(OPEN_STRIKES) <= drawn:
+        return
+    for tr in fig.data:
+        if strikes.get(tr.legendgroup, OPEN_STRIKES[0]) not in OPEN_STRIKES:
+            tr.visible = "legendonly"
+
+
 def fig_moneyness_stack(results, spot, title="", reentry_iv=None, underlying="SPY",
                         colours=None, show_events=True, events=None, styles=None,
                         positions=False):
@@ -471,10 +540,10 @@ def fig_moneyness_stack(results, spot, title="", reentry_iv=None, underlying="SP
         directly). ``series`` is ``build_series_frame``'s shape, so it already carries ``equity``
         AND the rule's per-bar ``state`` / ``multiple`` / ``iv`` — one frame feeds all three
         panels and nothing is re-derived from the simulator.
-    reentry_iv : float or None
+    reentry_iv : float, Series or None
         Drawn as a dotted level on the vol panel ONLY when a configuration armed one. A threshold
         drawn on a run that never tested it invites the reader to explain the path with a rule
-        that was not running.
+        that was not running. A Series draws a level that moves from day to day.
     show_events : bool
         Marker overlay. Left on for monetising configurations and worth turning off for a
         blind-roll panel crowded with rolls and nothing else.
@@ -522,7 +591,7 @@ def fig_moneyness_stack(results, spot, title="", reentry_iv=None, underlying="SP
                                         "Implied vol and reentry gate",
                                         f"Units of {underlying} held")[:n_rows])
     # Which marker shapes this figure needs a key for: a step only where some rule took one.
-    symbols, hover = dict(EVENT_SYMBOL), POSITION_HOVER if positions else EVENT_HOVER
+    symbols = dict(EVENT_SYMBOL)
     # Lower-panel trade markers, held back so that they are drawn on top of every line.
     trade_marks = []
 
@@ -596,6 +665,7 @@ def fig_moneyness_stack(results, spot, title="", reentry_iv=None, underlying="SP
                 continue
             ts = pd.DatetimeIndex(rows["ts"])
             custom = event_customdata(rows, series, res.get("blotter"), underlying, positions)
+            template = trade_hover(kind, label, series, positions)
             fig.add_trace(go.Scatter(
                 x=ts, y=equity.reindex(ts).to_numpy(), mode="markers",
                 # showlegend=False: with four strikes x three classes the legend would carry
@@ -609,8 +679,7 @@ def fig_moneyness_stack(results, spot, title="", reentry_iv=None, underlying="SP
                 # the rule's state / drawdown / multiple / iv on that bar — the same read-out
                 # fig_ladder gives on the hedge-structures page.
                 customdata=custom,
-                hovertemplate=("<b>" + kind + "</b> " + label + "  %{x|%Y-%m-%d}<br>"
-                               + hover + "<extra></extra>")), row=1, col=1)
+                hovertemplate=template), row=1, col=1)
             # The same trade, with the same read-out, on the other panels' own lines. Panel 2 gets
             # its monetise markers below in every figure, so only the other kinds are added there.
             if positions:
@@ -624,8 +693,7 @@ def fig_moneyness_stack(results, spot, title="", reentry_iv=None, underlying="SP
                         marker=dict(color=colour, symbol=symbol, size=7,
                                     line=dict(color=theme.INK, width=0.6)),
                         customdata=custom,
-                        hovertemplate=("<b>" + kind + "</b> " + label + "  %{x|%Y-%m-%d}<br>"
-                                       + hover + "<extra></extra>"))))
+                        hovertemplate=template)))
         if positions:
             fig.add_trace(go.Scatter(
                 x=held.index, y=held["units"].to_numpy(), name=label, legendgroup=label,
@@ -661,8 +729,7 @@ def fig_moneyness_stack(results, spot, title="", reentry_iv=None, underlying="SP
                                 line=dict(color=theme.INK, width=0.6)),
                     customdata=(event_customdata(mon, series, res["blotter"], underlying, True)
                                 if positions else None),
-                    hovertemplate=("<b>MONETISE</b> " + label + "  %{x|%Y-%m-%d}<br>" + hover
-                                   + "<extra></extra>") if positions else
+                    hovertemplate=trade_hover(MONETISE, label, series) if positions else
                     "monetised " + label
                                   + " %{x|%Y-%m-%d}<br>%{y:.2f}x premium<extra></extra>"),
                     row=2, col=1)
@@ -717,7 +784,13 @@ def fig_moneyness_stack(results, spot, title="", reentry_iv=None, underlying="SP
     # any configuration's parameters: above it the legs are worth more than they cost.
     fig.add_hline(y=1.0, row=2, col=1, line=dict(color=theme.INK, width=1.0, dash="dash"),
                   annotation_text="Break-even (1.0x)", annotation_position="top left")
-    if reentry_iv is not None:
+    if isinstance(reentry_iv, pd.Series):
+        # A gate that moves with the underlying's own volatility is a line, not one level.
+        fig.add_trace(go.Scatter(
+            x=reentry_iv.index, y=reentry_iv.to_numpy(), name="Reentry IV", legendgroup="gate",
+            line=dict(color=theme.CATEGORICAL[4], width=1.4, dash="dot"),
+            hovertemplate="%{x|%Y-%m-%d}<br>reentry at or below %{y:.3f}<extra></extra>"), row=3, col=1)
+    elif reentry_iv is not None:
         fig.add_hline(y=float(reentry_iv), row=3, col=1,
                       line=dict(color=theme.CATEGORICAL[4], width=1.2, dash="dot"),
                       annotation_text=f"Reentry IV {float(reentry_iv):.3f}",
@@ -771,6 +844,7 @@ def fig_moneyness_stack(results, spot, title="", reentry_iv=None, underlying="SP
                 tr.hovertemplate = tr.hovertemplate.replace("%{x|%Y-%m-%d}<br>", "")
         legend_filters_on(fig, spot.index)
         _hover_targets(fig)
+    _open_on_two_strikes(fig, results)
     # Subplot titles are annotations, so they inherit neither the axis font nor apply_export_theme's
     # stamp — a label left on Plotly's default near-black vanishes into the dark export surface.
     for ann in fig.layout.annotations:
@@ -794,14 +868,18 @@ def _trade_markers(res, line, label, colour, underlying, size=8, start=None):
         if not len(rows):
             continue
         ts = pd.DatetimeIndex(rows["ts"])
+        heading = kind
+        if kind == MONETISE and res.get("trades") is not None:
+            trades = res["trades"]
+            if "event" in trades and "EXPIRY" in trades["event"].values:
+                heading = "EXPIRY"
         out.append(tag(go.Scatter(
             x=ts, y=line.reindex(ts).to_numpy(), mode="markers", name=f"{label} {kind}",
             showlegend=False,
             marker=dict(color=colour, symbol=symbol, size=size,
                         line=dict(color=theme.INK, width=0.8)),
             customdata=event_customdata(rows, series, res["blotter"], underlying, True),
-            hovertemplate=("<b>" + kind + "</b> " + label + "  %{x|%Y-%m-%d}<br>"
-                           + POSITION_HOVER + "<extra></extra>")), label, kind))
+            hovertemplate=trade_hover(heading, label, series)), label, kind))
     return out
 
 
@@ -869,22 +947,37 @@ def _trade_keys(fig, underlying, results):
                 marker=dict(color=theme.INK, symbol=symbol, size=9)), key=kind), row=1, col=1)
 
 
-def _part_keys(fig, label, colour, underlying, hatch="/", listed=True, shaded=True):
+# What a strategy's legend section can switch, by the name used in each trace's key.
+_TOTALS = ("total", "realised total")
+_PARTS = tuple(f"{leg}|{kind}" for leg, kind in _BANDS)
+
+
+def _parts_open(shaded, label):
+    """The switches that start on for one strategy (see ``shaded`` below)."""
+    if isinstance(shaded, dict):
+        return set(shaded.get(label, _TOTALS))
+    return {*_TOTALS, *(_PARTS if label in shaded else ())}
+
+
+def _part_keys(fig, label, colour, underlying, hatch="/", listed=True, on=(*_TOTALS, *_PARTS)):
     """One strategy's own legend section: its two totals, then each instrument's realised and
-    unrealised part, every one a switch (2026-12-24, user). With ``shaded`` off, the four parts
-    start switched off and only the two total lines are drawn."""
+    unrealised part, every one a switch (2026-12-24, user). ``on`` names the switches that start on,
+    so with only the totals in it, the four parts start switched off and only the two total lines
+    are drawn."""
     group = dict(legendgroup=f"parts {label}", legendgrouptitle=dict(text=label), showlegend=listed,
                  x=[None], y=[None], mode="lines", hoverinfo="skip")
     for key, name, dash in (("realised total", "Realised total", "solid"),
                             ("total", "Realised + unrealised", "dash")):
         fig.add_trace(tag(go.Scatter(name=name, line=dict(color=colour, width=2.2, dash=dash),
+                                     visible=True if key in on else "legendonly",
                                      **group), key=f"{label}|{key}", section=label), row=1, col=1)
     for leg, name in (("underlying", underlying), ("options", "Puts")):
         for kind in ("realised", "unrealised"):
             fill = theme.split_fill(colour, kind, theme.INSTRUMENT_STRENGTH[leg], hatch)
             fig.add_trace(tag(go.Scatter(
                 name=f"{name} {kind}", fill="tozeroy",
-                visible=True if shaded else "legendonly", line=dict(color=fill["fillcolor"], width=0.5),
+                visible=True if f"{leg}|{kind}" in on else "legendonly",
+                line=dict(color=fill["fillcolor"], width=0.5),
                 **fill, **group), key=f"{label}|{leg}|{kind}", section=label), row=1, col=1)
 
 
@@ -903,6 +996,9 @@ def fig_equity_and_attribution(results, colours, underlying="SPY", opened=None, 
     ``shaded`` names the strategies whose realised and unrealised areas are filled at first
     (2026-12-24, user). The rest open on their two total lines, as overlapping areas are hard to
     read, and their areas wait in the legend. By default every strategy is shaded.
+    A mapping ``{strategy: switches}`` names the lines and areas that start on one by one, from
+    ``total``, ``realised total``, and ``underlying`` or ``options`` followed by ``|realised`` or
+    ``|unrealised`` (2026-12-26, user). A strategy missing from it opens on its two totals.
     """
     opened = list(results) if opened is None else opened
     shaded = list(results) if shaded is None else shaded
@@ -930,9 +1026,10 @@ def fig_equity_and_attribution(results, colours, underlying="SPY", opened=None, 
             label, key=label), row=1, col=1)
         # Neighbouring strategies hatch in different directions, so where they overlap all still show.
         for tr in _attribution_traces(a, held, label, colour, underlying, label, "/\\|"[i % 3]):
-            # Only the areas belong to a stack. The two total lines follow the strategy alone.
-            area_off = tr.stackgroup and label not in shaded
-            fig.add_trace(tr.update(visible="legendonly" if area_off else visible), row=2, col=1)
+            # Only the areas belong to a stack. The two total lines follow the strategy alone, unless
+            # ``shaded`` names them. A trace's last key is its own switch, "<strategy>|<part>".
+            off = tr.meta["keys"][-1].split("|", 1)[1] not in _parts_open(shaded, label)
+            fig.add_trace(tr.update(visible="legendonly" if off else visible), row=2, col=1)
         for row, line in ((1, equity), (2, a["total"])):
             marks += [(row, tr.update(visible=visible))
                       for tr in _trade_markers(res, line, label, colour, underlying, start=start)]
@@ -943,7 +1040,7 @@ def fig_equity_and_attribution(results, colours, underlying="SPY", opened=None, 
     # Only the strategies drawn have their parts listed. Switching one on adds its section.
     for i, label in enumerate(results):
         _part_keys(fig, label, colours[label], underlying, "/\\|"[i % 3], label in opened,
-                   label in shaded)
+                   _parts_open(shaded, label))
     _hover_targets(fig)
     fig.add_hline(y=0.0, row=2, col=1, line=dict(color=theme.INK, width=1))
     _set_title(fig, title, sub)
@@ -1056,7 +1153,7 @@ def fig_hedge_attribution(results, colours, underlying="SPY", title="", sub=""):
 def fig_score_grid(scores, value_col="score", row="config", col="window", title="",
                    trial_count=None, normalise="column", colourbar_title=None,
                    text_format="{:.2f}", midpoint=None, higher_is_better=True, note=None,
-                   aggfunc="mean"):
+                   aggfunc="mean", calibrate=False):
     """The coloured score grid — one cell per (row, col) pair, text the raw value.
 
     ==========================================================================
@@ -1085,6 +1182,9 @@ def fig_score_grid(scores, value_col="score", row="config", col="window", title=
     never has to re-learn the colours between two adjacent figures. ``note`` replaces the
     sub-line's metric description, since the asterisk note only means anything on a ratio with a
     floored denominator.
+
+    ``calibrate`` (2026-12-26, user) runs the shared scale from the lowest cell to the highest, for a
+    grid whose cells all lie on one side of any natural midpoint and would otherwise be one colour.
     """
     # ``aggfunc`` (2026-11-14): "median" gives the grid a reader can trust when one window is an
     # outlier, as the March 2020 aftermath is over the random windows.
@@ -1124,7 +1224,7 @@ def fig_score_grid(scores, value_col="score", row="config", col="window", title=
         colourscale = "RdBu" if higher_is_better else "RdBu_r"
         # Zero is the only meaningful anchor a Calmar has; 1.0 is the anchor for a ratio against
         # the index. Passed explicitly rather than guessed from the column name.
-        zmid = 0.0 if midpoint is None else midpoint
+        zmid = None if calibrate else 0.0 if midpoint is None else midpoint
         bar_title = colourbar_title or value_col
 
     # Cell text: the RAW value in every case, with an asterisk where the floor bound. Built as
@@ -1193,7 +1293,7 @@ def _mesh(fit, xs, ys):
     return z.reshape(gx.shape)
 
 
-def fig_grid_heatmap(scores, title="", trial_count=None, aggfunc="mean"):
+def fig_grid_heatmap(scores, title="", trial_count=None, aggfunc="mean", calibrate=False, note=None):
     """THE RAW DESIGN POINTS — moneyness across, monetisation drawdown down, colour the score
     pooled over every window. No smoothing anywhere: this is what was actually simulated.
 
@@ -1208,7 +1308,7 @@ def fig_grid_heatmap(scores, title="", trial_count=None, aggfunc="mean"):
                           title=title or f"Raw grid — {SCORE_LABEL}, pooled over all windows",
                           trial_count=trial_count, normalise=None,
                           colourbar_title=f"{aggfunc.capitalize()}<br>relative score",
-                          text_format="{:.2f}", aggfunc=aggfunc)
+                          text_format="{:.2f}", aggfunc=aggfunc, calibrate=calibrate, note=note)
 
 
 def fig_window_surfaces(fits, optima, bounds, title="", trial_count=None, n_mesh=60):
@@ -1269,13 +1369,20 @@ def fig_window_surfaces(fits, optima, bounds, title="", trial_count=None, n_mesh
 
 
 def fig_pooled_contour(fit, scores, opt, bounds, title="", trial_count=None, n_mesh=80,
-                       subtitle="", colourbar_title="Fitted"):
+                       subtitle="", colourbar_title="Fitted", centre=None, limits=None,
+                       values=False):
     """THE POOLED SURFACE AS A FILLED CONTOUR, WITH THE DESIGN POINTS DRAWN ON TOP.
 
     Same axes and same orientation as ``fig_grid_heatmap``, deliberately, so the two can be read
     one after the other. The design points are overlaid as open markers rather than left to the
     reader's memory of the previous figure: a contour that bulges where there is no design point
     underneath it is the smoother inventing structure, and that is visible here and nowhere else.
+
+    For surfaces that are compared with one another (2026-12-26, user): ``centre`` is the score drawn
+    in white and ``limits`` the lowest and highest colour, so that one colour means one score on all
+    of them. ``values`` prints the SIMULATED score at each design point in place of its circle, so
+    the smoothing can be checked by eye. ``opt=None`` leaves the cross out, for a surface with no
+    single peak to mark.
     """
     (lox, hix), (loy, hiy) = bounds
     xs = np.linspace(lox, hix, n_mesh)
@@ -1289,6 +1396,20 @@ def fig_pooled_contour(fit, scores, opt, bounds, title="", trial_count=None, n_m
         colorbar=dict(title=colourbar_title),
         hovertemplate=(f"{X_LABEL}: %{{x:.3f}}<br>{Y_LABEL}: %{{y:.3f}}"
                        "<br>fitted: %{z:.3f}<extra></extra>")))
+    if limits is not None:
+        # Fixed steps as well as fixed ends: left alone, each surface picks its own contour levels.
+        fig.data[0].update(zmin=limits[0], zmax=limits[1], zmid=centre, autocontour=False)
+        fig.data[0].contours.update(start=limits[0], end=limits[1], size=0.02)
+    if limits is not None and centre is None and limits[0] < 1.0 < limits[1]:
+        # The colours run from the lowest score to the highest, so white is only their middle. This
+        # line says where SPY's own score lies.
+        fig.add_trace(go.Contour(
+            z=_mesh(fit, xs, ys), x=xs, y=ys, name="SPY = 1.0", showlegend=True, showscale=False,
+            hoverinfo="skip", contours=dict(start=1.0, end=1.0, size=1, coloring="none"),
+            line=dict(color=theme.INK, width=2.6, dash="dash")))
+    if values:
+        # The printed scores take the place of the contour labels, which would run through them.
+        fig.data[0].contours.showlabels = False
 
     pooled = scores.groupby([X_PARAM, Y_PARAM])["score"].mean().reset_index()
     fig.add_trace(go.Scatter(
@@ -1297,17 +1418,34 @@ def fig_pooled_contour(fit, scores, opt, bounds, title="", trial_count=None, n_m
         customdata=pooled["score"],
         hovertemplate=(f"{X_LABEL}: %{{x:.3f}}<br>{Y_LABEL}: %{{y:.3f}}"
                        "<br>SIMULATED: %{customdata:.3f}<extra></extra>")))
-    fig.add_trace(go.Scatter(
-        x=[opt.point[0]], y=[opt.point[1]], mode="markers", name="In-sample optimum",
-        marker=dict(color=theme.CATEGORICAL[1], symbol="x", size=13, line=dict(width=1)),
-        hovertemplate=(f"<b>in-sample optimum</b><br>{X_LABEL} %{{x:.3f}}"
-                       f"<br>{Y_LABEL} %{{y:.3f}}<extra></extra>")))
+    if values:
+        # Dark text on the pale middle of the scale, white on its two dark ends.
+        mid = centre if centre is not None else 0.0 if limits is None else sum(limits) / 2
+        half = np.inf if limits is None else max(abs(x - mid) for x in limits)
+        pale = (pooled["score"] - mid).abs() < 0.55 * half
+        # Numbers on the border are moved inside it, or half of each would fall off the surface.
+        place = [f"{'top' if y == loy else 'bottom' if y == hiy else 'middle'} "
+                 f"{'right' if x == lox else 'left' if x == hix else 'center'}"
+                 for x, y in zip(pooled[X_PARAM], pooled[Y_PARAM])]
+        next(t for t in fig.data if t.name == "Design points").update(
+            mode="text", textposition=place, text=[f"{s:.2f}" for s in pooled["score"]],
+                           name="Simulated median",
+                           textfont=dict(size=11, color=np.where(pale, theme.PAGE_BG, theme.INK)))
+    if opt is not None:
+        fig.add_trace(go.Scatter(
+            x=[opt.point[0]], y=[opt.point[1]], mode="markers", name="In-sample optimum",
+            marker=dict(color=theme.CATEGORICAL[1], symbol="x", size=13, line=dict(width=1)),
+            hovertemplate=(f"<b>in-sample optimum</b><br>{X_LABEL} %{{x:.3f}}"
+                           f"<br>{Y_LABEL} %{{y:.3f}}<extra></extra>")))
 
     trials = f" — {trial_count} trials" if trial_count is not None else ""
     _set_title(fig, title or "Pooled fitted surface, on the same axes as the raw grid",
-               f"{subtitle + ' ' if subtitle else ''}IN-SAMPLE{trials}. Open circles are the "
-               f"SIMULATED design points; the contour between them is fitted. A bulge with no "
-               f"point under it is the smoother inventing structure. {MARK_CAVEAT}.")
+               f"{subtitle + ' ' if subtitle else ''}IN-SAMPLE{trials}. "
+               + ("Numbers are the SIMULATED medians; the colour between them is fitted. "
+                  if values else
+                  "Open circles are the SIMULATED design points; the contour between them is "
+                  "fitted. A bulge with no point under it is the smoother inventing structure. ")
+               + f"{MARK_CAVEAT}.")
     fig.update_layout(xaxis_title=X_LABEL, yaxis_title=Y_LABEL, height=720)
     # Marker keys BELOW the x-axis, colour bar alone on the right (D5): the two used to share
     # the right-hand strip and their text overprinted.
@@ -1544,8 +1682,258 @@ def fig_strike_fit_layers(points, layers, active, title="", subtitle="", trial_c
     return _inline_theme(fig)
 
 
+# The types of window, in the order every chart lists them. Texture tells them apart, in one colour
+# (2026-12-26, user): solid, a ring, dots and hatching. The last two are drawn by the page script.
+KIND_TEXTURE = {"all": None, scoring.DRAWDOWN: "ring", "mixed": "dots", "calm": "hatch"}
+
+
+# What the strike charts open on: the medians below and the middle of the spread (2026-12-26, user).
+STRIKE_OPEN = ("all", scoring.DRAWDOWN, "calm", "90th percentile", "10th percentile")
+
+
+def fig_strike_medians(scores, layers=None, active=(), kind_fits=None, title="", subtitle=""):
+    """The MEDIAN score at each strike, for all windows and for each type, with fitted curves.
+
+    One builder for the main report and for every step of Appendix C's fitting section, so that the
+    points never change while the curve through them does. ``scores`` holds one trigger.
+
+    Medians are white and told apart by texture. Short lines give the spread over all windows: the
+    widest are the best and worst window, the narrower ones the 90th and 10th percentiles. The legend
+    lists the medians first, then the spread, then the curves, and ``STRIKE_OPEN`` names what is shown
+    when the chart opens. ``layers`` is
+    ``option_grid_sweep.fit_strike_layers``'s shape, with the names in ``active`` drawn and the rest in
+    the legend. ``kind_fits`` maps a type to the same procedure's fit on that type's medians, also in
+    the legend.
+    """
+    by = scores.groupby("floor")["score"]
+    # The best windows score two to three times the medians. On one axis they would press the medians,
+    # which are the point of the chart, into a strip, so they wait in the legend. The axis stretches to
+    # hold them once they are switched on. (They had a panel of their own until 2026-12-26, which stood
+    # empty whenever they were switched off.)
+    fig = go.Figure()
+    fig.add_hline(y=1.0, line=dict(color=theme.INK, width=1.0, dash="dash"),
+                  annotation_text="SPY = 1.0", annotation_position="bottom right")
+    # The legend's order is set apart from the drawing order, in which the medians come last, on top.
+    rank = {**{k: 1 + i for i, k in enumerate(KIND_TEXTURE)}, "90th percentile": 11, "10th percentile": 12,
+            "Best window": 13, "Worst window": 14, "curve": 20}
+    xs = np.linspace(scores["floor"].min(), scores["floor"].max(), 200)
+    strike = "Strike %{x:.3f}×"
+
+    def curve(name, fit, colour, dash, on):
+        fig.add_trace(go.Scatter(
+            x=xs, y=np.asarray(fit.predict(xs), dtype=float), mode="lines", name=name,
+            legendgroup=name, visible=True if on else "legendonly",
+            line=dict(color=colour, width=2.6, dash=dash), legendrank=rank["curve"],
+            hovertemplate=f"{name}<br>{strike}<br>fitted %{{y:.3f}}<extra></extra>"))
+
+    for name, spec in (layers or {}).items():
+        curve(name, spec["fit"], spec["colour"], spec.get("dash", "solid"), name in active)
+        if spec.get("knots") is not None and len(spec["knots"]):
+            # Segments parted by gaps, in the fit's legend group, so that they hide with the fit.
+            lo, hi = by.quantile(.1).min(), by.quantile(.9).max()
+            fig.add_trace(go.Scatter(
+                x=[v for k in spec["knots"] for v in (float(k), float(k), None)],
+                y=[v for _ in spec["knots"] for v in (lo, hi, None)], mode="lines",
+                name=f"{name}, knots", legendgroup=name, showlegend=False,
+                visible=True if name in active else "legendonly",
+                line=dict(color=spec["colour"], width=1.0, dash="dot"),
+                hovertemplate="knot at %{x:.3f}<extra></extra>"))
+    for kind, fit in (kind_fits or {}).items():
+        curve(f"Fit to {kind} windows", fit, KIND_COLOUR[kind], "dash", False)
+
+    # The spread over all windows. Each end of the range also says when it happened.
+    def level(name, y, width, thick, custom=None, more=""):
+        fig.add_trace(go.Scatter(
+            x=list(y.index), y=y.to_numpy(), mode="markers", name=name, customdata=custom,
+            marker=dict(symbol="line-ew", size=width, color=theme.INK, line=dict(color=theme.INK, width=thick)),
+            legendrank=rank[name], visible=True if name in STRIKE_OPEN else "legendonly",
+            hovertemplate=f"{name}<br>{strike}<br>score %{{y:.2f}}{more}<extra></extra>"))
+
+    for name, pick in (("Best window", "idxmax"), ("Worst window", "idxmin")):
+        row = scores.loc[getattr(by, pick)()].set_index("floor")
+        level(name, row["score"], 30, 2.6, row[["start", "kind"]].to_numpy(),
+              "<br>started %{customdata[0]} (%{customdata[1]})")
+    for name, q in (("90th percentile", .9), ("10th percentile", .1)):
+        level(name, by.quantile(q), 16, 1.8)
+
+    for kind, texture in KIND_TEXTURE.items():
+        part = scores if kind == "all" else scores[scores["kind"] == kind]
+        med = part.groupby("floor")["score"].median()
+        name = f"Median, {kind} windows ({part['window'].nunique()})"
+        fig.add_trace(go.Scatter(
+            x=med.index, y=med.to_numpy(), mode="markers", name=name,
+            meta=dict(texture=texture) if texture in ("dots", "hatch") else None,
+            legendrank=rank[kind], visible=True if kind in STRIKE_OPEN else "legendonly",
+            marker=dict(symbol="circle" if texture is None else "circle-open", size=12 if texture is None else 11,
+                        color=theme.INK, line=dict(color=theme.INK, width=1.0 if texture is None else 2.0)),
+            hovertemplate=f"{name}<br>{strike}<br>median %{{y:.3f}}<extra></extra>"))
+
+    _set_title(fig, title, f"{subtitle} Medians: filled = all windows, ring = drawdown, dotted = mixed, "
+                           "hatched = calm. Short lines = 90th and 10th percentiles over all windows. "
+                           "Mixed windows and the best and worst window can be added from the legend. "
+                           f"IN-SAMPLE. {MARK_CAVEAT}.")
+    fig.update_layout(height=900, hovermode="closest")
+    fig.update_xaxes(title_text="Strike as a Multiple of the SPY Price")
+    fig.update_yaxes(title_text="Score (SPY = 1)")
+    apply_bottom_legend(fig, gap=0.12, margin_b=190)
+    return _inline_theme(fig)
+
+
+# ============================================================================
+# LEVELS (2026-12-26, user). A table of numbers across strategies or strikes, drawn as circles in
+# stacked panels, one panel per measure. It answers "which is higher, and is it above SPY" at a glance,
+# which a table does not. Same look as Appendix D's opening comparison.
+# ============================================================================
+SPY_DASHES = ("dash", "dot", "dashdot")
+
+
+def fig_levels(names, panels, title, sub="", colours=None, faded=(), closed=(), lines=False, switch=None,
+               axis_title=None, panel_px=225):
+    """One stacked panel per measure, with ``names`` along the shared axis.
+
+    ``panels`` is a list of dicts: ``title``, ``axis``, ``tick`` (a Plotly tick format), ``down`` to draw
+    the axis downwards so that higher is better, ``bar`` for bars, ``px`` for a height of its own,
+    ``right`` to title a second axis on the right, and ``series``. Each series has:
+
+    - ``name`` and ``group``: its legend entry and the heading it stands under. The same pair in two
+      panels is one switch. A series without a group is not listed.
+    - ``values``: one number per name, None for a gap, or a list of (value, words) pairs where a name
+      has several points, such as the sales of one hedge. ``text``: the hover's wording of each value.
+    - ``symbol``: ``square`` for a total beside its parts. ``hatch``: a hatched circle, for a reading
+      that a ring and a filled circle share. ``bar``: bars for this series alone. ``right``: read on
+      the second axis. ``off``: waits in the legend when the chart opens.
+    - ``hollow``: a ring, to tell two readings of the same strategy apart. ``colour`` overrides the
+      colour of the name, for charts in which the series are the strategies or strikes.
+    - ``spy``: what SPY did, as one number (a dashed line across the panel) or one per name (a short
+      line at each). ``spy_name`` replaces the word SPY on it. It follows the series' own switch.
+
+    ``colours`` maps a name to its colour. ``switch`` heads a legend section in which each name can be
+    switched off, and ``closed`` names start that way. ``faded`` names are drawn like the blind roll.
+    """
+    colours, spots = colours or {}, list(range(len(names)))
+    sizes = [p.get("px", panel_px) for p in panels]
+    fig = make_subplots(rows=len(panels), cols=1, shared_xaxes=True, vertical_spacing=34 / sum(sizes),
+                        row_heights=sizes, specs=[[{"secondary_y": bool(p.get("right"))}] for p in panels],
+                        subplot_titles=[p["title"] for p in panels])
+    listed, off = set(), {f"{s.get('group')}|{s['name']}" for p in panels for s in p["series"] if s.get("off")}
+
+    def look(trace, hatch):
+        # The page script fills these markers with hatching. Without it they stay rings.
+        if hatch:
+            trace.meta = {**trace.meta, "texture": "hatch"}
+        return trace
+
+    def entry(name, key, group, hatch=False, **marker):
+        if key in listed:
+            return
+        listed.add(key)
+        fig.add_trace(look(tag(go.Scatter(
+            x=[None], y=[None], mode="markers", name=name, hoverinfo="skip", legendgroup=group,
+            legendgrouptitle_text=group, visible="legendonly" if name in closed or key in off else True,
+            opacity=BLIND_OPACITY if name in faded else 1.0, marker=marker), key=key), hatch), row=1, col=1)
+
+    def circle(colour, hollow, size=11, symbol="circle"):
+        # Size carries no meaning here, so a ring is drawn a little larger than a filled circle. Where
+        # the two readings are equal it then shows around the circle and is not hidden beneath it.
+        return dict(size=size + (3 if hollow else 0), color=colour, symbol=f"{symbol}-open" if hollow else symbol,
+                    line=dict(width=2.0 if hollow else 0.8, color=colour if hollow else theme.GRID))
+
+    if switch:
+        for name in names:
+            entry(name, name, switch, **circle(colours[name], False))
+    for row, panel in enumerate(panels, start=1):
+        at, many = dict(row=row, col=1), panel["series"]
+        labelled, dodge = set(), panel.get("dodge", 0)
+        for i, s in enumerate(many):
+            group, hollow, own = s.get("group"), s.get("hollow", False), s.get("colour")
+            key = f"{group}|{s['name']}" if group else None
+            keys = [key] if key else []
+            hatch, bar, shape = s.get("hatch", False), panel.get("bar") or s.get("bar"), s.get("symbol", "circle")
+            hollow = hollow or hatch
+            shown = "legendonly" if key in off else True
+            if panel.get("right"):
+                at["secondary_y"] = bool(s.get("right"))
+            if key:
+                entry(s["name"], key, group, hatch, **circle(own or theme.INK, hollow, symbol="square" if bar else shape))
+            shift = (i - (len(many) - 1) / 2) * dodge
+            spy = s.get("spy")
+            if spy is not None and not np.iterable(spy) and round(spy, 6) not in labelled:
+                # Points along the line, so that any part of it answers to the pointer.
+                span, word = np.linspace(-0.5, len(names) - 0.5 + 0.09 * len(names), 40), s.get("spy_name", "SPY")
+                labelled.add(round(spy, 6))
+                fig.add_trace(tag(go.Scatter(
+                    x=span, y=np.full(len(span), spy), mode="lines+text", showlegend=False, name=word,
+                    text=[""] * (len(span) - 1) + [word], textposition="top left",
+                    textfont=dict(size=10, color=theme.INK),
+                    line=dict(color=s.get("spy_colour", theme.INK), width=1.0, dash=SPY_DASHES[i % len(SPY_DASHES)]),
+                    hovertemplate=f"<b>{word}</b>{'<br>' + s['name'] if s['name'] and not own else ''}"
+                                  f"<br>{panel['title']}: {s.get('spy_text', '%{y}')}<extra></extra>"), *keys), **at)
+            elif np.iterable(spy) and "SPY" not in labelled:
+                labelled.add("SPY")
+                entry("SPY", "Reference|SPY", "Reference", size=12, color=theme.CATEGORICAL[0], symbol="line-ew",
+                      line=dict(color=theme.CATEGORICAL[0], width=2.4))
+                fig.add_trace(tag(go.Scatter(
+                    x=spots, y=list(spy), mode="markers", showlegend=False, name="SPY",
+                    marker=dict(symbol="line-ew", size=44, line=dict(color=theme.CATEGORICAL[0], width=2.0)),
+                    text=[f"<b>{n}</b><br>SPY {t}" for n, t in zip(names, s["spy_text"])],
+                    hovertemplate="%{text}<extra></extra>"), "Reference|SPY"), **at)
+            words = s.get("text") or [None] * len(names)
+            label = f"<br>{s['name']}" if s["name"] else ""
+            if lines or bar:
+                y = [np.nan if v is None else v for v in s["values"]]
+                common = dict(x=[x + shift for x in spots], y=y, showlegend=False, name=s["name"], visible=shown,
+                              text=[f"<b>{n}</b>{label}<br>{panel['title']}: {w}" for n, w in zip(names, words)],
+                              hovertemplate="%{text}<extra></extra>")
+                colour = own or theme.INK
+                mark = go.Bar(**common, textposition="none", width=0.55, marker=dict(
+                    color=[colours.get(n, colour) for n in names])) if bar else go.Scatter(
+                    **common, mode="lines+markers", line=dict(color=colour, width=1.6, dash=s.get("dash", "solid")),
+                    marker=circle(colour, hollow, 9, shape))
+                fig.add_trace(look(tag(mark, *keys), hatch), **at)
+                continue
+            # One trace per name, so that a name can be switched off in every panel at once.
+            for x, name, value, word in zip(spots, names, s["values"], words):
+                points = value if isinstance(value, list) else [] if value is None else [(value, word)]
+                if not points:
+                    continue
+                fig.add_trace(tag(go.Scatter(
+                    x=[x + shift] * len(points), y=[p[0] for p in points], mode="markers", showlegend=False,
+                    name=name, opacity=BLIND_OPACITY if name in faded else 1.0,
+                    visible="legendonly" if name in closed else shown,
+                    marker=circle(own or colours.get(name, theme.INK), hollow, symbol=shape),
+                    text=[f"<b>{name}</b>{label}<br>{panel['title']}: {p[1]}" for p in points],
+                    hovertemplate="%{text}<extra></extra>"), *([name] if switch else []), *keys), **at)
+        fig.update_yaxes(title_text=panel.get("axis", panel["title"]), tickformat=panel.get("tick"),
+                         zeroline=False, autorange="reversed" if panel.get("down") else None,
+                         **{**at, **({"secondary_y": False} if panel.get("right") else {})})
+        if panel.get("right"):
+            # Its own gridlines would cross the first axis's, so it has none.
+            fig.update_yaxes(title_text=panel["right"], showgrid=False, zeroline=False, rangemode="tozero",
+                             # Whole numbers of its own, not values lined up with the first axis's grid.
+                             tickmode="auto", nticks=4, tickformat=panel.get("tick"),
+                             **{**at, "secondary_y": True})
+    room = 0.09 * len(names) if any(np.isscalar(s.get("spy")) for p in panels for s in p["series"]) else 0
+    width = 11 if len(names) > 5 else 18
+    fig.update_xaxes(type="linear", range=[-0.5, len(names) - 0.5 + room], tickvals=spots, tickangle=0, zeroline=False,
+                     ticktext=["<br>".join(textwrap.wrap(n, width, break_long_words=False)) for n in names])
+    if axis_title:
+        fig.update_xaxes(title_text=axis_title, row=len(panels), col=1)
+    _set_title(fig, title, sub, sub_width=105)
+    fig.update_layout(height=sum(sizes) + 230, hovermode="closest", margin_b=110,
+                      # The names are in the legend, so a phone can leave them off the axis.
+                      meta=dict(pointComparison=True, dropNames=bool(switch), names=len(names)))
+    theme.apply_side_legend(fig)
+    fig.update_layout(legend=dict(groupclick="toggleitem", itemdoubleclick=False, tracegroupgap=14))
+    if not listed:
+        fig.update_layout(showlegend=False, margin_r=40)
+    for ann in fig.layout.annotations:
+        ann.font.size, ann.font.color = 12, theme.INK
+    return _inline_theme(fig)
+
+
 def fig_snap_slice(fit, opt, snap, bounds, title="", trial_count=None, window_half=0.03,
-                   n_mesh=400):
+                   n_mesh=400, what="the window-demeaned pooled fit",
+                   axis="Fitted (deviation from window mean)"):
     """The pooled fit SLICED at the optimum's trigger depth, with the continuous optimum and the
     nearest listed strike marked — the 2-D replacement for the 3-D figure at this heading.
 
@@ -1588,11 +1976,11 @@ def fig_snap_slice(fit, opt, snap, bounds, title="", trial_count=None, window_ha
     trials = f" — {trial_count} trials" if trial_count is not None else ""
     cost = f"{snap.cost:.5f}" if np.isfinite(snap.cost) else "n/a"
     _set_title(fig, title or "Snapping the pooled optimum to a tradeable strike",
-               f"IN-SAMPLE{trials}. Slice through the window-demeaned pooled fit at the "
+               f"IN-SAMPLE{trials}. Slice through {what} at the "
                f"optimum's trigger depth. Snapping cost {cost} in score units. {MARK_CAVEAT}.")
     fig.update_layout(height=560, hovermode="closest")
     fig.update_xaxes(title_text=X_LABEL)
-    fig.update_yaxes(title_text="Fitted (deviation from window mean)", row=1, col=1)
+    fig.update_yaxes(title_text=axis, row=1, col=1)
     apply_bottom_legend(fig, gap=0.2, margin_b=150)
     for ann in fig.layout.annotations:
         ann.font.size = 11

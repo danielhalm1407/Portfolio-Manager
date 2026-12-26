@@ -27,10 +27,12 @@ from pathlib import Path
 import pandas as pd
 
 from portutils.ingestion.history import fetch_ibkr_long_history
-from portutils.ingestion.ibkr_requests import IBApp, connect_ib, disconnect_ib
+from portutils.ingestion.ibkr_requests import (IBApp, connect_ib, contract, disconnect_ib,
+                                               get_historical_bars)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 PRICES = PROJECT_ROOT / "data" / "processed" / "prices_long_history.parquet"
+RAW = PROJECT_ROOT / "data" / "raw" / "market"
 IV = PROJECT_ROOT / "data" / "processed" / "iv_long_history.parquet"
 
 # Research pulls connect as 141, distinct from the live pipeline (151) and the debug harness (161).
@@ -108,6 +110,25 @@ def extend(cache_path, app, symbols, what_to_show):
     return out
 
 
+def save_adjusted(app, symbol):
+    # ============================================================================
+    # A HELD FUND'S CLOSES, ADJUSTED FOR DIVIDENDS (XLE, 2026-12-26). Saved as a new dated raw file and
+    # never merged into the caches above, whose prices carry no dividends. The study joins it to its
+    # own series by return (``option_grid_extension.load_energy``).
+    # ============================================================================
+    bars = get_historical_bars(app, contract(symbol), "2 Y", "1 day", what_to_show="ADJUSTED_LAST",
+                               use_rth=1, end="", timeout=60)
+    df = pd.DataFrame(bars)
+    if df.empty:
+        print(f"  {symbol}: IBKR returned no adjusted closes, nothing saved")
+        return
+    df["Date"] = pd.to_datetime(df["datetime"].astype(str).str[:8])
+    df = df.drop(columns="datetime").set_index("Date").sort_index()
+    out = RAW / f"ibkr_{symbol}_adjusted_{pd.Timestamp.today():%Y%m%d}.csv"
+    df.to_csv(out)
+    print(f"  {symbol}: {len(df)} adjusted closes to {df.index[-1].date()} -> {out.name}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--symbols", nargs="*", default=list(DEFAULT_SYMBOLS))
@@ -121,6 +142,7 @@ def main():
     try:
         extend(PRICES, app, args.symbols, "TRADES")
         extend(IV, app, args.symbols, "OPTION_IMPLIED_VOLATILITY")
+        save_adjusted(app, "XLE")
     finally:
         disconnect_ib(app)
 

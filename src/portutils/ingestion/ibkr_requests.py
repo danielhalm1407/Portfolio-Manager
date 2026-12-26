@@ -1861,6 +1861,10 @@ def get_historical_bars(
 
     # Default endDateTime to "now" (UTC) when not supplied.
     end_time = end or time.strftime('%Y%m%d-%H:%M:%S', time.gmtime())
+    # IBKR's dividend-adjusted closes always run to the latest bar, and a request that names an end
+    # date is refused (error 321), so for them the field stays empty (2026-12-26).
+    if what_to_show == 'ADJUSTED_LAST':
+        end_time = ''
     try:
         # Fire the async request. historicalData() collects bars into
         # app.historical_data[req_id]; historicalDataEnd() sets our event.

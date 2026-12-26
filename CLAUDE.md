@@ -5,7 +5,7 @@ A thematic-fundamental research engine that converts qualitative market narrativ
 
 ## Key conventions
 - When creating or editing any Markdown file, read and apply the shared [markdown-formatting skill](.claude/skills/markdown-formatting/SKILL.md). It defines source layout independently of language or published-writing style and applies to internal docs, plans, handoffs, skills and READMEs too.
-- When simulating, comparing or attributing a strategy, apply the [strategy-simulation skill](.claude/skills/strategy-simulation/SKILL.md). When making or changing any chart, apply the [figure-conventions skill](.claude/skills/figure-conventions/SKILL.md). Both list the shared parts to reuse before writing new ones.
+- When simulating, comparing or attributing a strategy, apply the [strategy-simulation skill](.claude/skills/strategy-simulation/SKILL.md). For anything about the SPY put hedge, questions about its results included, apply the [put-hedge-strategy skill](.claude/skills/put-hedge-strategy/SKILL.md) first. When making or changing any chart, apply the [figure-conventions skill](.claude/skills/figure-conventions/SKILL.md). The simulation and figure skills list the shared parts to reuse before writing new ones.
 - Library code (importable, no side effects) lives in `src/portutils/`
 - Runnable workflow scripts live in `src/pipelines/`
 - Secrets go in `.env` (never committed), non-secret config in `config/`
