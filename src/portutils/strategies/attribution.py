@@ -43,7 +43,7 @@ import pandas as pd
 from ..analysis.performance import ReturnAttribution
 from .blotter import positions, realised_gains
 from .instruments.pricing import black_scholes_put
-from .instruments.vol import synthetic_iv_surface
+from .instruments.vol import damp_spike, synthetic_iv_surface
 
 # The four inputs, in the order the output columns use. Names are the column names.
 FACTORS = ("spot", "skew_slide", "vol_level", "time")
@@ -52,12 +52,18 @@ FACTORS = ("spot", "skew_slide", "vol_level", "time")
 BARS_PER_YEAR = 252.0
 
 
-def put_value(spot, strike, tau, base, spot_ref, rate=0.02, div_yield=0.0, **vol_kwargs):
+def put_value(spot, strike, tau, base, spot_ref, rate=0.02, div_yield=0.0, spike_speed=None,
+              **vol_kwargs):
     """The v2 put price: implied vol read off the synthetic surface at this strike, then priced.
 
     The same two calls the rule makes in ``_vol_for`` and ``OptionLeg.price``, so an attribution
     of a run's leg reproduces that run's own marks rather than a near copy of them.
+
+    ``spike_speed`` applies the run's limit on volatility spikes (``vol.damp_spike``), which the runs
+    behind the published pages have used since 13-08. Off by default, as in the rule.
     """
+    if spike_speed is not None:
+        base = damp_spike(base, tau, speed=spike_speed)
     iv = float(synthetic_iv_surface(strike, tau, spot_ref, base=base, **vol_kwargs))
     return float(black_scholes_put(spot, strike, tau, iv, rate=rate, div_yield=div_yield)), iv
 

@@ -21,6 +21,7 @@ The aim is that two strategies built months apart can be put side by side, and t
 | Decide trades | A subclass of `src/portutils/portfolio/rules.py::RebalanceRule`. Option hedges subclass `src/portutils/strategies/rules/options.py::OptionOverlayRule` |
 | Pay for options by selling the underlying, or reinvest proceeds | `src/portutils/strategies/rules/options.py::SellToFundRule` |
 | Run one SPY put hedge | `src/pipelines/option_grid_sweep.py::run_config` |
+| Run it as published: self-financed, 2% a side, 75% size, proceeds into SPY | `src/pipelines/option_grid_sweep.py::run_funded` |
 | Long history with many option legs | `src/portutils/portfolio/narrow_ledger.py::NarrowLedger`, or the run takes minutes instead of seconds |
 | Per-day results, with state, drawdown, multiple and implied volatility | `src/pipelines/option_monetisation_batch.py::build_series_frame` |
 | Name each trade day: OPEN, ROLL, STEP or MONETISE | `src/portutils/strategies/scoring.py::classify_option_events` |

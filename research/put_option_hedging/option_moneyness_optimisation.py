@@ -66,7 +66,7 @@ import pipelines.option_grid_sweep as sweep
 import pipelines.option_grid_figures as gridfig
 from pipelines.option_grid_sweep import (LADDER_MONETISE_DRAWDOWN, LADDER_REENTRY_IV,
                                          MONEYNESS_GRID, MONEYNESS_LADDER, config_label,
-                                         load_full, run_config, slice_result)
+                                         load_full, run_funded, slice_result)
 from pipelines.option_probe_figures import UNDERLYING
 
 pd.set_option("display.width", 220, "display.max_columns", 60)
@@ -83,7 +83,7 @@ importlib.reload(sweep)
 importlib.reload(gridfig)
 from portutils.strategies.scoring import (CALM, DRAWDOWN, INDICATIVE_WINDOWS,  # noqa: E402
                                           rank_configs, score_grid, spy_reference_rows)
-from pipelines.option_grid_sweep import config_label, run_config, slice_result  # noqa: E402
+from pipelines.option_grid_sweep import config_label, run_funded, slice_result  # noqa: E402
 
 # %% 2. Load the window
 
@@ -139,7 +139,7 @@ print(f"indicative windows       : {len(INDICATIVE_WINDOWS)} "
 
 step1 = {}
 for floor in MONEYNESS_LADDER:
-    step1[config_label(floor, None)] = run_config(floor=floor, monetise_drawdown=None,
+    step1[config_label(floor, None)] = run_funded(floor=floor, monetise_drawdown=None,
                                                   window=GFC)
 
 step1_scores = score_grid({k: v["series"] for k, v in step1.items()}, SPOT_FULL,
@@ -180,7 +180,7 @@ gridfig.fig_moneyness_stack(
 
 step2 = {}
 for floor in MONEYNESS_LADDER:
-    step2[config_label(floor, LADDER_MONETISE_DRAWDOWN)] = run_config(
+    step2[config_label(floor, LADDER_MONETISE_DRAWDOWN)] = run_funded(
         floor=floor, monetise_drawdown=LADDER_MONETISE_DRAWDOWN, window=GFC)
 
 step2_scores = score_grid({k: v["series"] for k, v in step2.items()}, SPOT_FULL,
@@ -269,12 +269,12 @@ print(pd.DataFrame(cmp_rows).round(4).to_string(index=False))
 #
 # Each run is seconds over 5,201 bars (13-01.1's narrow ledger). If any single
 # run takes MINUTES, `ledger=NarrowLedger()` has come unwired and nothing below
-# should be trusted — see run_config.
+# should be trusted — see run_funded.
 # ============================================================================
 
 step3 = {}
 for floor in MONEYNESS_GRID:
-    step3[config_label(floor, LADDER_MONETISE_DRAWDOWN)] = run_config(
+    step3[config_label(floor, LADDER_MONETISE_DRAWDOWN)] = run_funded(
         floor=floor, monetise_drawdown=LADDER_MONETISE_DRAWDOWN, window=None)
 
 # The state-leak assertion Task 2a requires. `PortfolioSimulator.run()` resets rules but NOT the
@@ -311,7 +311,7 @@ grid_scores = pd.concat([step3_scores, spy_reference_rows(step3_scores)], ignore
 # ============================================================================
 
 # SINCE 13-02.1 `score` is the RELATIVE score (relative wealth over relative drawdown, SPY = 1.0)
-# and every run is sized to the 0.95x put's premium (run_config's default rule). 13-02's floored
+# and every run is sized to the 0.95x put's premium (run_funded's default rule). 13-02's floored
 # Calmar is still on every row as `calmar_floored`.
 gridfig.fig_score_grid(
     grid_scores, value_col="score",
@@ -481,19 +481,7 @@ for window_name, (start, end, kind) in INDICATIVE_WINDOWS.items():
 # where it rotates normally.
 # ============================================================================
 
-from portutils.strategies import surface  # noqa: E402
-
-pub_results, pub_scores = sweep.load_sweep()
-pub_trials = int(pub_scores["config"].nunique())
-pub_fits, pub_optima, pub_bounds, _ = sweep.fit_surfaces(pub_scores)
-pub_opt = pub_optima["POOLED_DEMEANED"]
-pub_snap = surface.snap_to_strike(pub_opt.point[0], float(SPOT_FULL.iloc[-1]), increment=1.0,
-                                  predict=pub_fits["POOLED_DEMEANED"].predict,
-                                  other=pub_opt.point[1])
-pub_figs = sweep.build_publication_figures(
-    pub_scores, pub_fits, pub_optima, pub_bounds, pub_snap, pub_trials, pub_results, SPOT_FULL,
-    reference=sweep.load_reference(),
-    reference_scores=pd.read_csv(sweep.OUT_DIR / "reference" / "reference_scores.csv"))
+pub_figs = sweep.build_publication_figures(SPOT_FULL)
 for name, fig in pub_figs.items():
     print(name)
     fig.show()

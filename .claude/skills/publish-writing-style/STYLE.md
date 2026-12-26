@@ -152,6 +152,7 @@ Words and phrases Daniel reaches for. Prefer these to plainer or more casual equ
 - **Recap of earlier studies**: impersonal subject, links the earlier page on its descriptive name
   ("A preceding analysis in [pricing the hedge](...) demonstrated that ..."), gives one concrete
   number as an example ("For instance, ...").
+- **Results table**: say before it what a row is, and define each column that is a share or a score in a numbered note beneath it, with the number as a superscript in the header. Headers name the quantity in full ("Percentage of Such Windows with a Smaller Drawdown"). Link the definition of any score the first time a table uses it. Direct instruction, 2026-12-25.
 - **Figure lead-in**: one sentence of context before every figure, "Below, we compare ..." or
   "In the figure below, ...", saying what is held fixed and what varies.
 
@@ -195,3 +196,4 @@ Words and phrases Daniel reaches for. Prefer these to plainer or more casual equ
 | 2026-12-05 | Hand edit, README.md (1c4ed90) | "I seek to find structural hedges (e.g. put options) that can ballast a portfolio"; rationale hedged with "To the extent that ... may be insufficient"; "themes that complement each other"; "individual and portfolio-level risk" |
 | 2026-12-05 | Direct instruction, README.md | Meta sentence ("the distinction between them is the first thing to understand") rejected as "AI slop"; concise yet insightful over detail that adds nothing; Title Case table headers and row labels; "Where to start"; style applies to the README |
 | 2026-12-22 | Direct instruction, put_hedging_report.md | Labelled "Question / Answer / The hedge" opening rejected as "AI slop"; a normal abstract that asks the question, answers it with "I find that", and states the sample |
+| 2026-12-25 | Direct instruction, put_hedging_report.md | "It needs to be clearer exactly what this table is showing": explain the rows, number the columns, define them beneath |

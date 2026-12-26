@@ -288,3 +288,33 @@ def test_daily_charts_cut_only_the_days_with_no_trading():
         assert tuple(weekend.bounds) == ("sat", "mon")
         # A trading day cut from the axis would vanish without an error.
         assert not set(closed["values"] or ()) & set(days.strftime("%Y-%m-%d"))
+
+
+def test_the_lines_and_areas_that_open_can_be_named_one_by_one():
+    runs, colours = _both()
+    chosen = {"V1": ("total", "underlying|unrealised")}
+    fig = gridfig.fig_equity_and_attribution(runs, colours, shaded=chosen)
+    parts = ("total", "realised total", *gridfig._PARTS)
+    for label, want in (("V1", chosen["V1"]), ("Step", ("total", "realised total"))):
+        for part in parts:
+            key = f"{label}|{part}"
+            # The legend row and everything it switches must open in the same state.
+            drawn = [t for t in fig.data if t.meta and (t.meta.get("key") == key or key in t.meta["keys"])]
+            assert drawn and all((t.visible in (None, True)) == (part in want) for t in drawn), key
+
+
+def test_each_period_of_an_attribution_counts_from_its_own_first_day():
+    from pipelines.option_grid_sweep import slice_result
+    runs, colours = _both()
+    index = runs["V1"]["series"].index
+    day = index[len(index) // 2]
+    decline = {k: slice_result(r, None, day) for k, r in runs.items()}
+    whole, first, second = (gridfig.fig_equity_and_attribution(r, colours, start=s)
+                            for r, s in ((runs, None), (decline, None), (runs, day)))
+    line = lambda fig, name: next(t for t in fig.data if t.meta and t.meta.get("key") == name)  # noqa: E731
+    for name in runs:
+        a, b, c = (np.asarray(line(f, name).y, dtype=float) for f in (whole, first, second))
+        assert a[0] == b[0] == c[0] == 1.0
+        # The two parts compound to the whole, so no view restarts or loses anything.
+        assert b[-1] * c[-1] == pytest.approx(a[-1])
+        assert np.allclose(a[:len(b)], b)

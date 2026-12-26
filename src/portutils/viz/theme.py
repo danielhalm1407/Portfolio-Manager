@@ -124,6 +124,21 @@ CATEGORICAL = [
     "#e66767",  # 8 red
 ]
 
+# Presentation order for funded put hedges. The short simulation identifiers
+# remain stable so changing a caption never changes a saved run or its inputs.
+# The blind roll shares the cash rule's orange at reduced opacity, preserving marker shapes.
+PUT_HEDGES = {
+    "blind roll": ("Blind roll", CATEGORICAL[1]),
+    "V1, cash": ("Sell all at 8%, into cash", CATEGORICAL[1]),
+    "all at 5%, SPY": ("Sell all at 5%, into SPY", "#e64c40"),
+    "all at 8%, SPY": ("Sell all at 8%, into SPY", "#f39335"),
+    "thirds, SPY": ("Sell in thirds, into SPY", "#e7c445"),
+    "step down, SPY": ("Step down at 5%, into SPY", CATEGORICAL[2]),
+    "step 8%, SPY": ("Step down at 8%, into SPY", "#83d34b"),
+}
+QUANT_GUILD_COLOURS = (CATEGORICAL[6], "#ec72ae")
+
+
 
 # ============================================================================
 # PUT-STRIKE RAMP — one sequential orange-to-yellow scale for every put strike.

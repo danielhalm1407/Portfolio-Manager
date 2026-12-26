@@ -64,6 +64,37 @@ This follows from put-call parity and is the reason the implementation applies *
 
 That is as far as the engineering goes on this page. The rest is what the model says.
 
+### What changes the price of a put after it is bought
+
+Once a put is bought, its strike is fixed and four inputs to its price keep moving. [Appendix C](../../docs/optimisation/index.html#the-deep-puts-lost-their-value-because-the-trough-came-with-little-time-left-on-the-leg) uses them to explain what happened to the puts bought in January 2026.
+
+- **SPY price.** How far SPY stands from the strike. In the pricing formula this is S, both in d₁ and in the term S e<sup>−qτ</sup> Φ(−d₁). A put gains when SPY falls and loses when SPY rises.
+- **Implied volatility level.** How large a move the market expects at the money, whatever the strike. This is σ₀, the first term of the surface. A put gains when it rises.
+- **Skew slide.** The change in the volatility of one strike as SPY moves towards it or away from it. This is S<sub>ref</sub> in the skew and smile terms, c<sub>skew</sub>·ln(K/S<sub>ref</sub>) + c<sub>smile</sub>·ln²(K/S<sub>ref</sub>). A put loses a little of its value through this term when SPY falls.
+- **Time decay.** Less time for SPY to reach the strike. This is τ, in σ√τ, in the discount factors and in the surface term c<sub>term</sub>·√τ. A put loses value as it shrinks.
+
+**SPY price and skew slide are two effects of the same move.** When SPY falls, the strike is closer, so the put is more likely to finish in the money and its price rises. The put is then also less far out of the money, and a strike closer to the market carries a lower implied volatility on the smirk. That gives back a small part of the gain. I separate the two because they pull in opposite directions.
+
+**The effects depend on one another.** Volatility and time enter mainly through their product, σ√τ, which is the size of move the option allows for before expiry. A rise in volatility is therefore worth a great deal with two months left and almost nothing with two days left. No input has one fixed effect, and the price is not a sum of four separate pieces.
+
+#### Splitting one price change between the four inputs
+
+This raises the question of how to divide a change in price. Below, I take a put with a strike of 90. SPY falls from 100 to 92, the volatility level rises from 16% to 25%, and the time left falls from 0.25 to 0.10 years. The put rises from $0.85 to $2.18, a gain of $1.33. The first column changes one input and holds the other three at their starting values. The second is the method used in Appendix C.
+
+| Input | Changed Alone | Average over Every Order |
+|---|---|---|
+| SPY price | +2.01 | +1.85 |
+| Implied volatility level | +1.18 | +1.04 |
+| Skew slide | −0.25 | −0.26 |
+| Time decay | −0.71 | −1.30 |
+| Sum | +2.23 | +1.33 |
+
+**Holding everything else constant is simple to read, but the four effects do not add up.** They total $2.23, although the put gained only $1.33. The missing part is the interaction. The passing of time alone costs $0.71, yet once SPY has fallen and volatility has risen there is more value to lose, and the same passing of time costs $1.86.
+
+**I therefore average over every order.** I move the four inputs from their starting to their final values one at a time, and record what each adds when its turn comes. There are 24 possible orders, and the contribution of each input is its average over all of them. This is known as a Shapley value. The four contributions always add up exactly to the change in price, and the result does not depend on an arbitrary choice of order.
+
+The cost is in the interpretation. Each contribution includes a share of the interactions, so "time decay" here is larger than the decay of an option on a quiet day. It includes the gains from the fall and from volatility that time no longer allows.
+
 ## The surface reproduces the smirk, the term structure and the wings
 
 Fixing spot and sweeping the strike separates the three terms visually. All three are present and correctly signed: implied volatility falls as the strike rises, longer tenors sit above shorter ones, and the wings curve upward instead of running off in a straight line.

@@ -8,7 +8,8 @@ out-of-sample test, so V1 stays the strategy of the main report. It is built by 
 ``build_report`` as every other page, so it carries the same layout and theme.
 
 PUBLISHED AS APPENDIX D (2026-12-24, user). The main report shows one figure and a paragraph from
-here (``excerpt``) under its next steps, and links to this page for the rest. The per-rule panels
+here (``excerpt``) under its next steps, and links to this page for the rest. Since 13-08 it also
+opens on three charts drawn here (``motivation``), which Appendix C repeats. The per-rule panels
 and trade tables are Appendix D.1.
 
 NOTHING IS TESTED HERE
@@ -20,25 +21,28 @@ again, with the same settings, because the CSV holds one row per run and no path
 Run as a script:  ``python -m pipelines.put_hedging_v2_report``  (about a minute on four cores)
 """
 
+import functools
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
+from plotly.subplots import make_subplots
 
+from portutils.strategies import scoring
 from portutils.strategies.attribution import hedge_attribution
-from portutils.strategies.blotter import cost_basis, positions, trade_log
+from portutils.strategies.blotter import cost_basis, positions, trade_log, put_trade_details
 from portutils.strategies.instruments.vol import SPIKE_SPEED
 from portutils.strategies.ratchet import ratchet_put
 from portutils.utils.config import PROJECT_ROOT
 from portutils.viz import theme
-from portutils.viz.legend_filters import FILTER_SCRIPT
+from portutils.viz.legend_filters import FILTER_SCRIPT, ORDINAL_DATES, as_tab, tag
 
 import pipelines.option_grid_extension as ext
 import pipelines.option_grid_figures as gridfig
 import pipelines.option_grid_sweep as sweep
 import pipelines.put_hedging_report as report
-from pipelines.build_report import build_report
+from pipelines.build_report import build_report, NARROW_TITLES
 from pipelines.site_paths import RESEARCH_WRITEUPS
 from research.put_option_hedging.size_and_steps_comparison import CASES, SIZES
 
@@ -48,7 +52,7 @@ OUT_PATH = PROJECT_ROOT / "docs" / "put-hedging-v2" / "index.html"
 APPENDIX_WRITE_UP = RESEARCH_WRITEUPS / "put_hedging_v2_appendix.md"
 APPENDIX_PATH = PROJECT_ROOT / "docs" / "put-hedging-v2-appendix" / "index.html"
 OUT_DIR = PROJECT_ROOT / "data" / "outputs" / "put_hedge_v2"
-WINDOWS_CSV = OUT_DIR / "size_and_steps.csv"
+WINDOWS_CSV = OUT_DIR / "size_and_steps_13_07.csv"
 # One readable trade log per rule and period, saved beside the page that shows them.
 BLOTTER_DIR = OUT_DIR / "blotter"
 
@@ -57,14 +61,12 @@ SIZE = 0.75
 # The limits the user agreed on 2026-12-23, in points of return a year.
 COST_LIMIT, NO_SALE_LIMIT = 2.0, 5.0
 # Reader-facing names, and one fixed colour each, in the validated slot order after SPY's blue.
-NAMES = {"V1, cash": "V1, proceeds in cash", "step down, SPY": "Step down, into SPY",
-         "thirds, SPY": "Sell in thirds, into SPY", "all at 8%, SPY": "Sell all at 8%, into SPY",
-         "all at 5%, SPY": "Sell all at 5%, into SPY"}
-COLOUR = dict(zip(NAMES, theme.CATEGORICAL[1:6]))
+NAMES = {rule: label for rule, (label, _) in theme.PUT_HEDGES.items()}
+COLOUR = {rule: colour for rule, (_, colour) in theme.PUT_HEDGES.items()}
 # The lecture's rule, as taught and at modelled prices (strategies/ratchet.py). Kept apart from NAMES
 # because it is a comparison, not a candidate: it is in no table of one-year periods.
 GUILD, GUILD_PRICED = "Quant Guild rule", "Quant Guild rule, puts at modelled prices"
-GUILD_COLOUR = {GUILD: theme.CATEGORICAL[6], GUILD_PRICED: theme.CATEGORICAL[7]}
+GUILD_COLOUR = dict(zip((GUILD, GUILD_PRICED), theme.QUANT_GUILD_COLOURS))
 # Shown when a path chart opens. The other two are one click away in the legend, so the chart opens
 # on the comparison that matters instead of on six overlapping lines.
 OPEN = ("V1, cash", "step down, SPY", "all at 8%, SPY")
@@ -78,8 +80,23 @@ PERIODS = {"crisis": report.PERIODS["crisis"][1:],
            # The Quant Guild chart's own dates: bought on the peak before the 2022 fall.
            "y2022": ("2022-01-03", None), "full": (None, None)}
 
-FIGURE_AT = {"three quarters of the size": "size",
-             "protects best against the worst falls": "windows",
+# Exact 252-session observations from the monthly grid. The two calm starts
+# are as far apart as the sample permits and still overlap.
+EXAMPLES = {
+    "drawdown-2018": ("2018-01-02", "2019-01-02", "Drawdown, January 2018"),
+    "drawdown-2020": ("2020-01-02", "2020-12-30", "Drawdown, January 2020"),
+    "calm-2016": ("2016-07-01", "2017-06-30", "Calm, July 2016"),
+    "calm-2017": ("2017-02-01", "2018-01-31", "Calm, February 2017"),
+    "mixed-2014": ("2014-01-02", "2015-01-02", "Mixed, January 2014"),
+    "mixed-2021": ("2021-01-04", "2021-12-31", "Mixed, January 2021"),
+}
+PERIODS.update({key: (a, b) for key, (a, b, _) in EXAMPLES.items()})
+
+FIGURE_AT = {**{title: key for key, (_, _, title) in EXAMPLES.items()},
+             "ending equity and drawdown": "outcomes",
+             "on score, drawdown and equity separately": "measures",
+             "size of the hedge": "size",
+             "reduces drawdown in the worst periods": "windows",
              "through the 2007 to 2009 crisis": "crisis",
              "Value and return attribution of each rule": "attribution",
              "Effective cost basis of each rule, October 2007": "basis",
@@ -87,7 +104,7 @@ FIGURE_AT = {"three quarters of the size": "size",
              "Effective cost basis from the low": "basis-low",
              "Value and return attribution from January 2022": "attribution-2022",
              "Effective cost basis from January 2022": "basis-2022",
-             "ends behind SPY over twenty years": "relative",
+             "over twenty years": "relative",
              "In 2026": "latest"}
 APPENDIX_FIGURE_AT = {"Return attribution rule by rule": "attribution-by-rule"}
 
@@ -98,20 +115,29 @@ APPENDIX_FIGURE_AT = {"Return attribution rule by rule": "attribution-by-rule"}
 def path(args):
     """One rule over one period: its daily path, its early sales, and where the premium went."""
     rule, period = args
+    # The condensed page used its original methodology here until its restatement in 13-08.
+    policy = CASES[(rule, SIZE)]
     start, end = PERIODS[period]
     spot, iv = report._spy_window()
     res = sweep.run_config(floor=report.STRIKE, spot=spot.loc[start:end], iv=iv.loc[start:end],
                            quiet=True, fund_premium=True, spike_speed=SPIKE_SPEED,
-                           half_spread=0.02, **CASES[(rule, SIZE)])
+                           half_spread=0.02, **policy)
     s, blot, events = res["series"], res["blotter"], res["rule"].events_frame()
+    # Prepare the full trade record once. Recovery figures can start after
+    # the original purchase without losing its cost, date or trigger reference.
+    details = put_trade_details(s, blot, "SPY", policy["monetise_drawdown"], rule == "thirds, SPY")
+    s["trade_detail"] = details["detail"]
     puts = blot[blot["symbol"] != "SPY"]
     early = events[(events["action"] == "close") & events["reason"].isin(["monetise", "step"])]
+    # A trigger on the settlement date can start the wait, but the cash is
+    # intrinsic value. Count only closes strictly before expiry as early sales.
+    early = early[early["bar"] < early["symbol"].str.extract(r"@b(\d+)")[0].astype(int)]
     # A step down swaps one put for a cheaper one, so its purchase is netted off what it raised.
     swaps = events[(events["action"] == "open") & (events["reason"] == "step")]["symbol"]
     paid = puts[(puts["side"] > 0) & ~puts["symbol"].isin(swaps)]["notional"].sum()
     got = -puts[(puts["side"] < 0) | puts["symbol"].isin(swaps)]["notional"].sum()
     # ``series`` and ``blotter`` are the shape every shared figure and read-out takes.
-    return {"rule": rule, "period": period, "series": s, "blotter": blot,
+    return {"trades": details.reset_index(), "rule": rule, "period": period, "series": s, "blotter": blot,
             "sales": early.groupby("ts")["multiple"].first(), "won_back": got / paid,
             **report._stats(s)}
 
@@ -128,12 +154,17 @@ def guild(period, priced=False):
     start, end = PERIODS[period]
     res = ratchet_put(spot.loc[start:end], iv.loc[start:end], sweep.UNDERLYING, priced=priced,
                       rate=sweep.RATE, div_yield=sweep.DIV_YIELD)
-    return {**res, **report._stats(res["series"])}
+    # Carry the same per-trade explanation into every figure and the published table.
+    s = res["series"]
+    details = put_trade_details(s, res["blotter"], sweep.UNDERLYING, None, guild_priced=priced)
+    details.loc[details.event == "MONETISE", "event"] = "EXPIRY"
+    s["trade_detail"] = details.detail
+    return {**res, "trades": details.reset_index(), **report._stats(s)}
 
 
-def window_table():
+def window_table(source=WINDOWS_CSV):
     """The saved one-year windows, with cost and drawdown saved in points."""
-    d = pd.read_csv(WINDOWS_CSV, low_memory=False)
+    d = pd.read_csv(source, low_memory=False)
     d = d[d["period"] == "window"].copy()
     # Parsed after the filter: the named periods in the same file give months, not days.
     d["start"] = pd.to_datetime(d["start"])
@@ -179,6 +210,11 @@ _BLOTTER_CSS = """
 _SIZE_SCRIPT = """
 <script>
 window.addEventListener("load", function () {
+  // Eight strategy names cannot sit side by side on a phone. Their colours are in the legend below.
+  var levels = document.getElementById("fig-measures");
+  if (levels && levels.on && window.innerWidth < 700) {
+    Plotly.relayout(levels, {"xaxis3.showticklabels": false});
+  }
   var gd = document.getElementById("fig-size");
   if (!gd || !gd.on) return;
   // On a phone the size row wraps onto a second line, so the rules below it start lower.
@@ -208,6 +244,22 @@ window.addEventListener("load", function () {
 </script>"""
 
 
+def style_blind_roll(fig):
+    """Distinguish the expiry control without changing trade shapes or attribution dashes."""
+    label = NAMES["blind roll"]
+    for tr in fig.data:
+        # A trade, ribbon or attribution component follows its rule's legend switch.
+        # Standalone comparison figures identify the series directly by its name.
+        meta = tr.meta if isinstance(tr.meta, dict) else {}
+        if not (tr.name == label or tr.legendgroup == label or label in meta.get("keys", [])
+                or meta.get("section") == label):
+            continue
+        if tr.opacity == 0:
+            continue
+        tr.opacity = gridfig.BLIND_OPACITY
+    return fig
+
+
 def fig_size(table, spy_bad):
     """Cost against protection: one line per rule, one point per size."""
     fig = go.Figure()
@@ -219,6 +271,8 @@ def fig_size(table, spy_bad):
                              marker=dict(color=theme.CATEGORICAL[0], size=13),
                              hovertemplate="SPY only<br>bad drawdown %{y:.1f}%<extra></extra>"))
     for rule, name in NAMES.items():
+        if rule not in table.index.get_level_values("rule"):
+            continue
         t = table.loc[rule].loc[list(SIZES)]
         fig.add_trace(go.Scatter(
             x=t["cost"].tolist(), y=t["bad"].tolist(), name=name,
@@ -236,12 +290,12 @@ def fig_size(table, spy_bad):
         fig.add_trace(go.Scatter(x=[None], y=[None], mode="markers", name=f"{s:.0%}", meta="size",
                                  legend="legend2", hoverinfo="skip",
                                  marker=dict(size=MARKER[s], color="#9aa4b0")))
-    fig.update_xaxes(title_text="Median Cost (Points of Return a Year)", range=[-0.1, 2.8])
+    fig.update_xaxes(title_text="Median Cost (Points of Return a Year)", range=[-0.1, max(2.8, table.cost.max() + .4)])
     # Fixed, so the chart does not jump when a rule or a size is switched off.
     fig.update_yaxes(title_text="Bad Drawdown (%), Exceeded in One Period in Ten",
-                     range=[18, 33.2])
+                     range=[min(18, table.bad.min() - 1), max(33.2, table.bad.max() + 1)])
     _finish(fig, "Cost and Protection by Rule and Size",
-            "Marker size is the hedge size, as a share of V1's budget. Lower and further left is "
+            "Marker size is the hedge size, as a share of the original budget. Lower and further left is "
             "better.", 640, bottom=True)
     # Two rows under the chart: sizes first, then the rules. Click an entry in either to hide it.
     fig.update_layout(
@@ -249,6 +303,303 @@ def fig_size(table, spy_bad):
                      title=dict(text="Hedge Size  ", side="left"), font=dict(color=theme.INK),
                      bgcolor="rgba(0,0,0,0)", itemdoubleclick=False),
         legend=dict(y=-0.25), margin=dict(b=170))
+    return fig
+
+
+# The endpoints are actual windows, ranked by the main report's score.
+# Component medians can come from different years, so they carry no trade date.
+OUTCOMES = {"Worst": 26, "Median": 18, "Best": 11}
+ENVIRONMENTS = ("All", "Drawdown", "Calm")
+# What the comparison of equity with drawdown opens on (2026-12-26, user). The rest wait in the legend.
+OUTCOMES_OPEN = {"All", "Drawdown", "Median"}
+# And the three-panel comparison, where each type of window has its own choice of outcomes. Calm
+# windows wait in the legend, and show their median once they are switched on.
+LEVELS_OPEN = {"All": ("Worst", "Median"), "Drawdown": ("Median",), "Calm": ("Median",)}
+LEVELS_MARKETS_OPEN = ("All", "Drawdown")
+
+
+def outcome_marker(outcome, market, colour):
+    """One circle of the outcome's size. Every type of window has the SAME outer diameter, so that
+    size means the outcome and nothing else (2026-12-26, user).
+
+    Plotly draws half of a marker's outline outside its nominal size. A ring's outline is thicker
+    than a filled circle's, so its nominal size is smaller by the difference."""
+    ring, edge, thick = market == "Drawdown", 1.2, 2.4
+    return dict(size=OUTCOMES[outcome] - (thick - edge if ring else 0), color=colour,
+                symbol="circle-open" if ring else "circle",
+                opacity=.45 if market == "Calm" else .92,
+                line=dict(width=thick if ring else edge, color=colour if ring else theme.GRID))
+
+
+def labelled_windows(windows, spot):
+    """The published size's one-year windows, with each one's type and its value per $100."""
+    sample = windows[windows["size"] == SIZE].copy()
+    # Label SPY once per start. Mixed markets contribute to the full sample only.
+    dates = sample[["start", "end"]].drop_duplicates()
+    kinds = {a: scoring.window_kind(spot.loc[a:b]) for a, b in dates.itertuples(index=False)}
+    sample["market"] = sample.start.map(kinds)
+    sample["equity"] = 100 * (1 + sample.ret)
+    sample["benchmark"] = 100 * (1 + sample.spy_ret)
+    sample["wealth_ratio"] = sample.equity / sample.benchmark
+    sample["risk_ratio"] = (sample.dd.clip(lower=scoring.DRAWDOWN_FLOOR)
+                            / sample.spy_dd.clip(lower=scoring.DRAWDOWN_FLOOR))
+    if not np.allclose(sample.wealth_ratio / sample.risk_ratio, sample.score):
+        raise ValueError("Saved scores and comparison coordinates disagree")
+    return sample
+
+
+def equity_drawdown_points(windows, spot):
+    """Three summaries per rule and environment, retaining both sides of each comparison."""
+    sample = labelled_windows(windows, spot)
+    rows = []
+    for market in ENVIRONMENTS:
+        group = sample if market == "All" else sample[sample.market == market.lower()]
+        if group.empty:
+            continue
+        # SPY scores one against itself every year. Its median is meaningful,
+        # whereas choosing a best or worst observation would break an arbitrary tie.
+        spy = group.drop_duplicates("start").copy()
+        spy["equity"], spy["dd"] = spy.benchmark, spy.spy_dd
+        spy[["wealth_ratio", "risk_ratio", "score"]] = 1.
+        for rule in ["SPY", *NAMES]:
+            part = spy if rule == "SPY" else group[group.rule == rule].sort_values("start")
+            for outcome in (["Median"] if rule == "SPY" else OUTCOMES):
+                if outcome == "Median":
+                    row = part.median(numeric_only=True)
+                    period = f"Separate medians · {len(part)} windows"
+                else:
+                    idx = part.score.idxmin() if outcome == "Worst" else part.score.idxmax()
+                    row = part.loc[idx]
+                    period = f"{row.start:%d %b %Y} to {pd.Timestamp(row.end):%d %b %Y}"
+                rows.append(dict(rule=rule, market=market, outcome=outcome, period=period,
+                                 count=len(part), equity=row.equity, dd=row.dd,
+                                 spy_equity=row.benchmark, spy_dd=row.spy_dd, score=row.score,
+                                 wealth_ratio=row.wealth_ratio, risk_ratio=row.risk_ratio))
+    return pd.DataFrame(rows)
+
+
+def fig_equity_drawdown(points):
+    """The two axes can be read in portfolio units or relative to the same year's SPY."""
+    fig = go.Figure()
+    colours = {"SPY": theme.CATEGORICAL[0], **COLOUR}
+    labels = {"SPY": "SPY only", **NAMES}
+    markets = {m: f"{m} ({points.loc[points.market == m, 'count'].iloc[0]})"
+               for m in ENVIRONMENTS if m in points.market.values}
+
+    # Legend-only keys let a reader remove, for example, every best case while
+    # retaining the selected strategies. The shared filter script combines all keys.
+    def switch(label, key, colour, section, diameter=12, hollow=False):
+        fig.add_trace(tag(go.Scatter(
+            x=[None], y=[None], name=label, mode="markers", hoverinfo="skip",
+            visible=True if section == "Strategy" or key in OUTCOMES_OPEN else "legendonly",
+            legendgroup=section, legendgrouptitle_text=section,
+            marker=dict(size=diameter, color=colour, symbol="circle-open" if hollow else "circle",
+                        line=dict(width=2, color=colour))), key=key))
+
+    for rule, name in labels.items():
+        switch(name, name, colours[rule], "Strategy")
+    for market, label in markets.items():
+        switch(label, market, theme.INK, "Windows", hollow=market == "Drawdown")
+    for outcome, diameter in OUTCOMES.items():
+        # Plotly caps legend glyphs at 16 px, so scale all three together.
+        switch(outcome, outcome, theme.INK, "Score", round(diameter * 16 / max(OUTCOMES.values())))
+
+    # Keep the same trace indices when changing units so legend choices survive.
+    raw_x, raw_y, rel_x, rel_y = [], [], [], []
+    first = len(fig.data)
+    for p in points.itertuples():
+        label = labels[p.rule]
+        colour = colours[p.rule]
+        raw_x.append([p.dd])
+        raw_y.append([p.equity])
+        rel_x.append([p.risk_ratio])
+        rel_y.append([p.wealth_ratio])
+        median = p.outcome == "Median"
+        same = points[(points.market == p.market) & (points.outcome == p.outcome)
+                      & (points.dd == p.dd) & (points.equity == p.equity)]
+        shared = [labels[r] for r in same.rule if r != p.rule]
+        note = ("<br>Same result for all seven hedges" if len(shared) == 6
+                else "".join("<br>Also " + name for name in shared))
+        text = (f"<b>{label}</b><br>{p.market} · {p.outcome}<br>{p.period}"
+                f"<br>Ending equity ${p.equity:.2f} · SPY ${p.spy_equity:.2f}"
+                f"<br>Maximum drawdown {p.dd:.2%} · SPY {p.spy_dd:.2%}"
+                f"<br>Relative equity {p.wealth_ratio:.3f}× · drawdown {p.risk_ratio:.3f}×"
+                f"<br>{'Median score' if median else 'Score'} {p.score:.3f}{note}")
+        trace = tag(go.Scatter(
+            x=raw_x[-1], y=raw_y[-1], name=label, mode="markers", showlegend=False,
+            visible=True if {p.market, p.outcome} <= OUTCOMES_OPEN else "legendonly",
+            marker=outcome_marker(p.outcome, p.market, colour),
+            hovertemplate=text + "<extra></extra>"), label, p.market, p.outcome)
+        if p.market == "Calm" and len(shared) == len(NAMES) - 1:
+            trace.meta = {**trace.meta, "sharedCalm": True}
+        fig.add_trace(trace)
+
+    def units(relative):
+        # The ratios use paired observations before taking either median.
+        x, y = (rel_x, rel_y) if relative else (raw_x, raw_y)
+        axes = {"xaxis.title.text": "Maximum Drawdown Relative to SPY" if relative else "Maximum Drawdown",
+                "yaxis.title.text": "Ending Equity Relative to SPY" if relative else "Ending Equity per $100",
+                "xaxis.tickformat": ".2f" if relative else ".0%",
+                "yaxis.tickprefix": "" if relative else "$",
+                "yaxis.tickformat": ".2f" if relative else ".0f",
+                "xaxis.autorange": True, "yaxis.autorange": True,
+                "shapes": [dict(type="line", xref="x", yref="paper", x0=1, x1=1, y0=0, y1=1,
+                                line=dict(color=theme.MUTED, dash="dash", width=1), layer="below"),
+                           dict(type="line", xref="paper", yref="y", x0=0, x1=1, y0=1, y1=1,
+                                line=dict(color=theme.MUTED, dash="dash", width=1), layer="below")]
+                         if relative else []}
+        return dict(label="Relative to SPY" if relative else "Portfolio", method="update",
+                    args=[dict(x=x, y=y), axes, list(range(first, len(fig.data)))])
+
+    fig.update_xaxes(title_text="Maximum Drawdown", tickformat=".0%")
+    fig.update_yaxes(title_text="Ending Equity per $100", tickprefix="$", tickformat=".0f")
+    _finish(fig, "Ending Equity and Maximum Drawdown by Market Environment",
+            "75% budget. Colour identifies the strategy. Filled circles show all windows, rings drawdowns "
+            "and hatching calm markets. From largest to smallest, the circles show the worst, median and best outcomes.", 830)
+    fig.update_layout(meta=dict(pointComparison=True), legend=dict(groupclick="toggleitem",
+                      itemdoubleclick=False, tracegroupgap=14), margin_t=190,
+                      updatemenus=[dict(type="buttons", direction="right", x=0, y=1,
+                                        xanchor="left", yanchor="bottom", pad=dict(b=14, l=offset),
+                                        showactive=False, bgcolor="white", borderwidth=1,
+                                        bordercolor="#cccccc", font=dict(color="black", size=14),
+                                        buttons=[units(relative)])
+                                   for relative, offset in ((False, 0), (True, 88))])
+    return fig
+
+
+# The three measures, in order of importance: the balance, then its two sides. ``high`` says whether
+# a higher value is the better one.
+LEVELS = {"score": dict(title="Score", axis="Score (SPY = 1)", high=True, form="{:.2f}"),
+          "dd": dict(title="Maximum drawdown", axis="Maximum Drawdown", high=False, form="{:.1%}"),
+          "equity": dict(title="Ending equity", axis="Ending Equity per $100", high=True, form="${:.2f}")}
+
+
+def measure_outcomes(windows, spot):
+    """The worst, median and best of EACH measure on its own, by rule and type of window.
+
+    The year with the worst drawdown need not be the year with the worst score, so every measure
+    picks its own (2026-12-26, user). ``equity_drawdown_points`` instead keeps both sides of one year."""
+    sample = labelled_windows(windows, spot)
+    rows = []
+    for market in ENVIRONMENTS:
+        group = sample if market == "All" else sample[sample.market == market.lower()]
+        if group.empty:
+            continue
+        spy = group.drop_duplicates("start").assign(
+            equity=lambda x: x.benchmark, dd=lambda x: x.spy_dd, score=1.0)
+        for rule in ["SPY", *NAMES]:
+            part = (spy if rule == "SPY" else group[group.rule == rule]).sort_values("start")
+            for measure, how in LEVELS.items():
+                versus = {"score": pd.Series(1.0, index=part.index), "dd": part.spy_dd,
+                          "equity": part.benchmark}[measure]
+                for outcome in OUTCOMES:
+                    if outcome == "Median":
+                        value, other = part[measure].median(), versus.median()
+                        period = f"Median of {len(part)} windows"
+                    # SPY scores one against itself in every year, so it has no worst or best score.
+                    elif rule == "SPY" and measure == "score":
+                        continue
+                    else:
+                        low = (outcome == "Worst") == how["high"]
+                        at = part[measure].idxmin() if low else part[measure].idxmax()
+                        value, other, row = part.at[at, measure], versus[at], part.loc[at]
+                        period = f"{row.start:%d %b %Y} to {pd.Timestamp(row.end):%d %b %Y}"
+                    rows.append(dict(rule=rule, market=market, measure=measure, outcome=outcome,
+                                     value=value, spy=other, period=period, count=len(part)))
+    return pd.DataFrame(rows)
+
+
+def measure_values(levels):
+    """The numbers quoted beside ``fig_measures``, over all windows."""
+    at = levels[levels.market == "All"].set_index(["rule", "measure", "outcome"])["value"]
+    names = {"SPY": "spy", "blind roll": "blind", "V1, cash": "v1", "all at 8%, SPY": "all8",
+             "step down, SPY": "down", "step 8%, SPY": "down8"}
+    v = {f"lv_{k}_{m}_{o.lower()}": LEVELS[m]["form"].format(at[rule, m, o])
+         for rule, k in names.items() for m in LEVELS for o in OUTCOMES if (rule, m, o) in at.index}
+    hedges = at.drop("SPY", level="rule")
+    spread = lambda m, o, s: [LEVELS[m]["form"].format(f(s.xs((m, o), level=(1, 2)))) for f in (min, max)]  # noqa: E731
+    v["lv_dd_lo"], v["lv_dd_hi"] = spread("dd", "Median", hedges)
+    v["lv_eq_lo"], v["lv_eq_hi"] = spread("equity", "Median", hedges)
+    # The three that keep a put throughout against the four that sell without a full replacement.
+    keep = ["blind roll", "step down, SPY", "step 8%, SPY"]
+    held, sold = hedges.loc[keep], hedges.drop(keep, level="rule")
+    v["lv_keep_dd_lo"], v["lv_keep_dd_hi"] = spread("dd", "Worst", held)
+    v["lv_sell_dd_lo"], v["lv_sell_dd_hi"] = spread("dd", "Worst", sold)
+    v["lv_keep_eq_lo"], v["lv_keep_eq_hi"] = spread("equity", "Worst", held)
+    v["lv_sell_eq_lo"], v["lv_sell_eq_hi"] = spread("equity", "Worst", sold)
+    # The write-up says that the first group did better in the worst year on both, and that the 8%
+    # step has the highest median score. Neither may change unnoticed.
+    worst = {m: (held.xs((m, "Worst"), level=(1, 2)), sold.xs((m, "Worst"), level=(1, 2))) for m in ("dd", "equity")}
+    if (worst["dd"][0].max() >= worst["dd"][1].min() or worst["equity"][0].min() <= worst["equity"][1].max()
+            or hedges.xs(("score", "Median"), level=(1, 2)).idxmax() != "step 8%, SPY"):
+        raise ValueError("the order of the rules has changed: reread the text beside fig_measures")
+    return v
+
+
+def fig_measures(levels):
+    """Every rule side by side on the score, the drawdown and the ending equity.
+
+    Two layers of switches: a type of window, and under it the outcomes drawn for that type. Both
+    apply to every rule and every panel. Calm windows are hatched by the shared page script."""
+    labels, colours = {"SPY": "SPY only", **NAMES}, {"SPY": theme.CATEGORICAL[0], **COLOUR}
+    fig = make_subplots(rows=len(LEVELS), cols=1, shared_xaxes=True, vertical_spacing=0.05,
+                        subplot_titles=[how["title"] for how in LEVELS.values()])
+    scale = 16 / max(OUTCOMES.values())   # Plotly caps a legend's markers at 16 pixels.
+
+    def switch(name, key, section, marker, on=True, listed=True, under=None):
+        fig.add_trace(tag(go.Scatter(
+            x=[None], y=[None], name=name, mode="markers", hoverinfo="skip", showlegend=listed,
+            visible=True if on else "legendonly", legendgroup=section,
+            legendgrouptitle_text=section, marker=marker), key=key, section=under), row=1, col=1)
+
+    def key_marker(market, outcome="Median", colour=theme.INK):
+        m = outcome_marker(outcome, market, colour)
+        return {**m, "size": max(m["size"] * scale, 5)}
+
+    for rule, name in labels.items():
+        switch(name, name, "Strategy", key_marker("All", colour=colours[rule]))
+    counts = levels.drop_duplicates("market").set_index("market")["count"]
+    for market, n in counts.items():
+        switch(f"{market} ({n})", market, "Windows", key_marker(market), market in LEVELS_MARKETS_OPEN)
+    for market in counts.index:
+        for outcome in OUTCOMES:
+            switch(outcome, f"{market}|{outcome}", f"{market} windows", key_marker(market, outcome),
+                   outcome in LEVELS_OPEN[market], market in LEVELS_MARKETS_OPEN, under=market)
+
+    # Largest first, so that a small circle is never hidden behind a large one.
+    for outcome in OUTCOMES:
+        for p in levels[levels.outcome == outcome].itertuples():
+            how, name = LEVELS[p.measure], labels[p.rule]
+            shown = p.market in LEVELS_MARKETS_OPEN and outcome in LEVELS_OPEN[p.market]
+            against = "" if p.rule == "SPY" else f"<br>SPY {how['form'].format(p.spy)}"
+            fig.add_trace(tag(go.Scatter(
+                x=[name], y=[p.value], name=name, mode="markers", showlegend=False,
+                visible=True if shown else "legendonly", marker=outcome_marker(outcome, p.market, colours[p.rule]),
+                hovertemplate=(f"<b>{name}</b><br>{p.market} windows · {outcome} {how['title'].lower()}"
+                               f"<br>{how['form'].format(p.value)}{against}<br>{p.period}<extra></extra>")),
+                name, p.market, f"{p.market}|{outcome}"), row=list(LEVELS).index(p.measure) + 1, col=1)
+
+    fig.add_hline(y=1.0, row=1, col=1, line=dict(color=theme.INK, width=1.0, dash="dash"))
+    for i, how in enumerate(LEVELS.values(), start=1):
+        fig.update_yaxes(title_text=how["axis"], row=i, col=1)
+    # Drawn downwards, as a drawdown usually is, so that higher is better in all three panels.
+    fig.update_yaxes(autorange="reversed", tickformat=".0%", row=2, col=1)
+    fig.update_yaxes(tickprefix="$", tickformat=".0f", row=3, col=1)
+    # A fixed order, whichever strategies are switched off, and names short enough to sit side by side.
+    names = list(labels.values())
+    # The type is stated, because the empty legend entries make Plotly guess a numeric axis in the first
+    # panel and leave its circles out.
+    fig.update_xaxes(type="category", categoryorder="array", categoryarray=names, range=[-0.5, len(names) - 0.5],
+                     tickvals=names, ticktext=[n.replace(", into ", ",<br>into ").replace(" at ", "<br>at ")
+                                               for n in names], tickangle=0)
+    _finish(fig, "Score, Maximum Drawdown and Ending Equity by Strategy",
+            f"{SIZE:.0%} budget. In-sample. Filled circles show all windows, rings drawdowns and hatching "
+            "calm markets. From largest to smallest: worst, median and best, chosen separately for each "
+            "measure. Higher is better in every panel.", theme.STACKED_FIGURE_HEIGHT[4])
+    fig.update_layout(meta=dict(pointComparison=True), legend=dict(
+        groupclick="toggleitem", itemdoubleclick=False, tracegroupgap=14))
+    for ann in fig.layout.annotations:
+        ann.font.size, ann.font.color = 12, theme.INK
     return fig
 
 
@@ -278,14 +629,44 @@ def by_name(runs, period, rules=NAMES):
     return {NAMES[r]: runs[(r, period)] for r in rules}
 
 
-def fig_paths(runs, period, title):
-    """The site's own stacked figure, with the holdings panel this rule set needs."""
+def strategy_trade_controls(fig):
+    """Give each visible programme its own trade switches, including the hover targets."""
+    individual = "yaxis4" in fig.layout
+    symbols = {**gridfig.EVENT_SYMBOL, **gridfig.STEP_SYMBOL}
+    groups = {}
+    for tr in fig.data:
+        meta = tr.meta if isinstance(tr.meta, dict) else {}
+        keys = meta.get("keys", [])
+        if tr.mode != "markers" or len(keys) != 2 or keys[1] not in symbols:
+            continue
+        label, kind = keys
+        groups.setdefault(label, (tr.marker.color, tr.visible != "legendonly", set()))[2].add(kind)
+        # Global trade-type keys stay available. Only the four-panel stack
+        # repeats those switches inside each strategy section.
+        tag(tr, label, kind, f"{label}|markers", *([f"{label}|{kind}"] if individual else []))
+    for label, (colour, listed, kinds) in groups.items():
+        group = dict(legendgroup=f"parts {label}", legendgrouptitle_text=label,
+                     x=[None], y=[None], showlegend=listed, hoverinfo="skip", mode="markers")
+        for key, symbol in {"markers": "circle", **symbols}.items():
+            if key != "markers" and (not individual or key not in kinds):
+                continue
+            name = "Trade markers" if key == "markers" else key.capitalize()
+            fig.add_trace(tag(go.Scatter(name=name, marker=dict(symbol=symbol, color=colour, size=9),
+                                         **group), key=f"{label}|{key}", section=label))
+
+
+def fig_paths(runs, period, title, visible=None):
+    """The site's own stacked figure, with the holdings panel this rule set needs.
+
+    ``visible`` names the rules shown when the chart opens. The rest wait in the legend."""
     res = by_name(runs, period)
     styles = {NAMES[r]: dict(colour=COLOUR[r], opacity=1.0, dash="solid") for r in NAMES}
     spot = next(iter(res.values()))["series"]["spot"]
     fig = gridfig.fig_moneyness_stack(res, spot, title=title, styles=styles, positions=True,
                                       reentry_iv=sweep.LADDER_REENTRY_IV)
-    opened = {NAMES[r] for r in OPEN}
+    if visible is None:
+        visible = ("step down, SPY", "step 8%, SPY", "blind roll") if period == "crisis" else OPEN
+    opened = {NAMES[r] for r in visible}
     for tr in fig.data:
         if tr.legendgroup in res:
             # Three rules open and two a click away, so the chart does not start with 80 markers.
@@ -294,9 +675,9 @@ def fig_paths(runs, period, title):
             if tr.legendgroup == NAMES["V1, cash"] and tr.mode != "markers" and tr.line.width < 4:
                 tr.line.width = 3.4
     # The stack's own sub-line says fills carry no bid/ask, which is not true of these runs.
-    gridfig._set_title(fig, title, f"{SIZE:.0%} size. IN-SAMPLE. Rebased to the first day. Colour = "
-                       "selling rule, shape = trade. Modelled put prices with a 2% spread. In the "
-                       "hovers, a point is 1% of the starting value.")
+    gridfig._set_title(fig, title, f"{SIZE:.0%} size. In-sample. Rebased to the first day. Colour = "
+                       "selling rule, shape = trade. Modelled puts, 2% each side. "
+                       "Turn off Trade markers under a rule to keep its lines. One point is 1% of initial capital.")
     return fig
 
 
@@ -309,6 +690,7 @@ def fig_relative(runs):
         f = runs[(rule, "full")]["series"].astype({"equity": float, "spot": float})
         rel = (f["equity"] / f["equity"].iloc[0]) / (f["spot"] / f["spot"].iloc[0])
         fig.add_trace(go.Scatter(x=rel.index, y=rel, name=name,
+                                 visible=True if rule in OPEN else "legendonly",
                                  line=dict(color=COLOUR[rule], width=1.8),
                                  hovertemplate="%{x|%d %b %Y}<br>" + name
                                                + " %{y:.2f} times SPY<extra></extra>"))
@@ -321,8 +703,36 @@ def fig_relative(runs):
 # ============================================================================
 # VALUES
 # ============================================================================
+def run_log(run):
+    # Classroom replicates have their own pricing conventions and no drawdown gate.
+    if run.get("trades") is not None:
+        return run["trades"]
+    return trade_log(run["series"], run["blotter"], sweep.UNDERLYING)
+
+
 def blotter_table(log):
     """``trade_log`` as a published table: the trigger, the trade, and what is held after it."""
+    if "cash_held" in log:
+        # Small purchases would often round to zero at the usual three decimals.
+        return ext._md_table(
+            ["Date", "Reason", "SPY", "Sold or Settled", "Bought", "Realised P&L",
+             "Net Put Cash", "Cash Held", "Reinvested", "Puts Held", "SPY Bought", "SPY Held"],
+            [[f"{x.date:%d %b %Y}", x.reason, f"{x.underlying_price:.2f}",
+              x.options_sold.replace(" x ", " × ") or "–", x.options_bought.replace(" x ", " × ") or "–",
+              f"{x.realised:+.2f}" if x.options_sold else "–", f"{x.option_cash:+.2f}",
+              f"{x.cash_held:.2f}", f"{x.reinvested:.2f}", f"{x.contracts_held:.3f}",
+              f"{x.units_traded:.6f}", f"{x.units_held:.6f}"] for x in log.itertuples()])
+    if "detail" in log:
+        return ext._md_table(
+            ["Date", "Trade", "SPY Fall", "From Peak", "IV", "Sold", "Bought", "Realised P&L",
+             "Net Put Cash", "Puts Held", "SPY Traded", "SPY Held"],
+            [[f"{x.date:%d %b %Y}", x.event.capitalize(),
+              f"{x.trigger_fall:.1%}" if x.event in ("STEP", "MONETISE") else "–",
+              f"{1-x.underlying_price/x.market_peak:.1%}", f"{x.iv:.1%}",
+              x.options_sold.replace(" x ", " × "), x.options_bought.replace(" x ", " × "),
+              f"{x.realised:+.2f}" if x.options_sold else "–", f"{x.option_cash:+.2f}",
+              f"{x.contracts_held:.2f}", f"{x.units_traded:+.3f}", f"{x.units_held:.3f}"]
+             for x in log.itertuples()])
     number = lambda x, f: "" if pd.isna(x) else format(x, f)  # noqa: E731
     return ext._md_table(
         ["Date", "Trade", "SPY Drawdown", "Put Value over Cost", "Implied Volatility",
@@ -345,7 +755,7 @@ def basis_table(cases, low):
             f"{c.basis[day]:.0f}", f"{c.units[day]:.2f}",
             report._pct(equity[day] / equity.iloc[0] - 1, True))] + [report._pct(r["dd"])])
     spy = next(iter(cases.values()))["series"]["spot"].astype(float)
-    rows.append(["SPY only"] + [x for day in (low, spy.index[-1]) for x in (
+    rows.insert(0, ["SPY only"] + [x for day in (low, spy.index[-1]) for x in (
         f"{spy.iloc[0]:.0f}", "1.00", report._pct(spy[day] / spy.iloc[0] - 1, True))]
         + [report._pct(next(iter(cases.values()))["spy_dd"])])
     day = lambda x: f"{x.day} {x:%b %Y}"  # noqa: E731
@@ -359,7 +769,7 @@ def recovery_table(cases, low):
     rows, out = [], {}
     spot = next(iter(cases.values()))["series"]["spot"].astype(float)
     spy = pd.DataFrame({"equity": spot, "spot": spot})
-    for name, r in {**cases, "SPY only": None}.items():
+    for name, r in {"SPY only": None, **cases}.items():
         equity = (spy if r is None else r["series"])["equity"].astype(float)
         # Half of the loss since the start, measured at the low, had been won back.
         half = (equity.iloc[0] + equity[low]) / 2
@@ -386,14 +796,42 @@ def points_text(x):
     return f"{x:+.1f}".replace("-", "−")
 
 
+def crisis_sales(runs):
+    """Count changes from the August close without discarding the hedge held that day."""
+    rows = []
+    for rule, label in NAMES.items():
+        run = runs[rule, "recovery"]
+        s = run["series"]
+        a = hedge_attribution(s, run["blotter"], sweep.UNDERLYING)
+        # Profit booked on exit includes any gain already present at the August close.
+        # The change in the marked position reconciles that amount to the period return.
+        first = a.loc["2008-08-29"]
+        nov = a.loc["2008-11-20"] - first
+        jan = a.loc["2009-01-02"] - first
+        daily = s.equity.loc["2008-08-29":"2008-11-20"].pct_change().std()
+        trades = run["trades"].set_index("date").loc["2008-09":"2008-11-20"]
+        count = trades.event.isin(["STEP", "MONETISE"]).sum()
+        rows.append([label, str(count), f"{daily:.2%}", f"{nov.options_realised:+.2f}",
+                     f"{jan.options_realised:+.2f}", f"{jan.options:+.2f}", f"{jan.total:+.2f}"])
+    return ext._md_table(["Rule", "Early Sales to 20 Nov", "Daily Volatility to 20 Nov",
+                          "Realised on Puts to 20 Nov", "Realised on Puts to 2 Jan",
+                          "Total on Puts to 2 Jan", "Portfolio to 2 Jan"], rows)
+
+
 def values(runs, d, table):
     pct = report._pct
-    v = {"last_day": report._last_day(), "spy_bad": f"{d['spy_dd'].quantile(.9) * 100:.1f}%"}
+    v = {"last_day": report._last_day(), "spy_bad": f"{d.drop_duplicates('start')['spy_dd'].quantile(.9) * 100:.1f}%"}
+    v["crisis_sales"] = crisis_sales(runs)
     t = table.xs(SIZE, level="size")
     key = {"V1, cash": "v1", "step down, SPY": "down", "thirds, SPY": "thirds",
-           "all at 8%, SPY": "all8", "all at 5%, SPY": "all5"}
+           "all at 8%, SPY": "all8", "all at 5%, SPY": "all5", "step 8%, SPY": "down8", "blind roll": "blind"}
+    # All comparative tables follow the same order as the figures.
+    key = {rule: key[rule] for rule in NAMES}
     for rule, k in key.items():
         v.update({f"{k}_{c}": f"{t.loc[rule, c]:.1f}" for c in t.columns})
+        # At two points the second decimal determines whether V1 meets the limit.
+        for col in ("cost", "no_sale"):
+            v[f"{k}_{col}"] = f"{t.loc[rule, col]:.2f}"
         v[f"{k}_n_no_sale"] = f"{t.loc[rule, 'n_no_sale']:.0f}"
         for p in PERIODS:
             r = runs[(rule, p)]
@@ -410,30 +848,29 @@ def values(runs, d, table):
                 v[f"{k}_{tag}_{c}"] = f"{row[c]:+.1f}".replace("-", "−")
             # The first day's SPY, the same under every rule, quoted in the text as a loss.
             v[f"held_{tag}"] = f"{-row['start_units']:.1f}"
-        v[f"{k}_blotter"] = blotter_table(trade_log(long["series"], long["blotter"],
-                                                    sweep.UNDERLYING))
+        v[f"{k}_blotter"] = blotter_table(run_log(long))
         crisis = runs[(rule, "crisis")]
         v[f"{k}_units"] = f"{positions(crisis['blotter'], sweep.UNDERLYING)['units'].iloc[-1]:.2f}"
     rows = []
     for size in SIZES:
         r = table.loc[("V1, cash", size)]
-        rows.append([f"{size:.0%}", f"{r['cost']:.1f}", f"{r['no_sale']:.1f}",
+        rows.append([f"{size:.0%}", f"{r['cost']:.2f}", f"{r['no_sale']:.2f}",
                      f"{r['saved']:.1f}", f"{r['bad']:.1f}%"])
     r = table.loc[("V1, 5% yearly cap", 1.0)]
-    rows.append(["5% yearly cap", f"{r['cost']:.1f}", f"{r['no_sale']:.1f}", f"{r['saved']:.1f}",
+    rows.append(["5% yearly cap", f"{r['cost']:.2f}", f"{r['no_sale']:.2f}", f"{r['saved']:.1f}",
                  f"{r['bad']:.1f}%"])
     v["size_table"] = ext._md_table(["Size", "Median Cost", "Median Cost with No Sale",
                                      "Median Drawdown Saved", "Bad Drawdown"], rows)
     v["rule_table"] = ext._md_table(
         ["Rule", "Median Cost", "Median Cost with No Sale", "Bad Drawdown", "2007 to 2009 Drawdown",
          "2006 to 2026 Return"],
-        [[NAMES[r], v[f"{k}_cost"], v[f"{k}_no_sale"], v[f"{k}_bad"] + "%", v[f"{k}_crisis_dd"],
-          v[f"{k}_full_ret"]] for r, k in key.items()]
-        + [["SPY only", "", "", v["spy_bad"], v["spy_crisis_dd"], v["spy_full_ret"]]])
+        [["SPY only", "", "", v["spy_bad"], v["spy_crisis_dd"], v["spy_full_ret"]]]
+        + [[NAMES[r], v[f"{k}_cost"], v[f"{k}_no_sale"], v[f"{k}_bad"] + "%", v[f"{k}_crisis_dd"],
+            v[f"{k}_full_ret"]] for r, k in key.items()])
     v["why_table"] = ext._md_table(
         ["Rule", "Early Sales", "Median Value at Sale, as a Multiple of Cost",
          "Share of Premium Won Back"],
-        [[NAMES[r], v[f"{k}_sales"], v[f"{k}_mult"] + "×", v[f"{k}_back"]] for r, k in key.items()])
+        [[NAMES[r], v[f"{k}_sales"], v[f"{k}_mult"] + "×" if r != "blind roll" else "–", v[f"{k}_back"]] for r, k in key.items()])
     split = ("traded_units", "options", "total")
     v["attribution_table"] = ext._md_table(
         ["Rule", "SPY Bought and Sold, to March 2009", "Puts", "Total Return",
@@ -468,7 +905,7 @@ def values(runs, d, table):
         for tag, rows in (("in22", puts[~after]), ("since", puts[after])):
             v[f"{k}_putcash_{tag}"] = (f"{-rows['notional'].sum() / spot22.iloc[0] * 100:+.1f}"
                                        .replace("-", "−"))
-        v[f"{k}_blotter22"] = blotter_table(trade_log(r["series"], r["blotter"], sweep.UNDERLYING))
+        v[f"{k}_blotter22"] = blotter_table(run_log(r))
     # The lecture's own total, which leaves the withheld cash out.
     taught = runs[(GUILD, "y2022")]
     c = cost_basis(taught["series"], taught["blotter"], sweep.UNDERLYING)
@@ -505,14 +942,18 @@ def build(show_values=False):
         runs[(name, period)] = guild(period, priced)
     table = d.groupby(["rule", "size"]).apply(measures, include_groups=False)
     v = values(runs, d, table)
+    levels = measure_outcomes(d, runs[("blind roll", "full")]["series"]["spot"])
+    v.update(measure_values(levels))
     if show_values:
         for k, x in v.items():
             print(k, "=", x)
         return None
     BLOTTER_DIR.mkdir(parents=True, exist_ok=True)
+    # Existing CSV names are stable identifiers used by earlier analyses.
+    stem = {"V1, cash": "V1, proceeds in cash", "step down, SPY": "Step down, into SPY"}
     for (rule, period), run in runs.items():
-        name = NAMES.get(rule, rule).lower().replace("%", "pct").replace(",", "").replace(" ", "_")
-        trade_log(run["series"], run["blotter"], sweep.UNDERLYING).to_csv(
+        name = stem.get(rule, NAMES.get(rule, rule)).lower().replace("%", "pct").replace(",", "").replace(" ", "_")
+        run_log(run).to_csv(
             BLOTTER_DIR / f"{period}_{name}.csv", index=False)
     colours = {NAMES[r]: COLOUR[r] for r in NAMES}
     sub = (f"{SIZE:.0%} size. IN-SAMPLE. Colour = selling rule. Areas: stronger = SPY, lighter = "
@@ -570,20 +1011,35 @@ def build(show_values=False):
     for fig in (split, by_rule, basis):
         fig.add_vline(x=pd.Timestamp(v["low_day"]), row="all", col=1,
                       line=dict(color=theme.INK, width=1.2, dash="dash"))
-    figures = {"size": fig_size(table, d["spy_dd"].quantile(.9) * 100), "windows": fig_windows(d),
+    points = equity_drawdown_points(d, runs[("blind roll", "full")]["series"]["spot"])
+    figures = {"outcomes": fig_equity_drawdown(points), "measures": fig_measures(levels), "size": fig_size(table, d.drop_duplicates("start")["spy_dd"].quantile(.9) * 100), "windows": fig_windows(d),
                "crisis": fig_paths(runs, "crisis", "Selling Rules, October 2007 to March 2009"),
                "attribution": split, "basis": basis, "attribution-low": from_low,
                "basis-low": basis_low, "attribution-2022": split22,
                "basis-2022": basis22,
                "relative": fig_relative(runs),
                "latest": fig_paths(runs, "latest", "Selling Rules, January to December 2026")}
+    for key, (a, b, title) in EXAMPLES.items():
+        sample = d[(d["size"] == SIZE) & (d.start == pd.Timestamp(a))].set_index("rule")
+        for rule in NAMES:
+            series = runs[rule, key]["series"]
+            eq = series.equity.astype(float)
+            if (len(eq) != 252 or scoring.window_kind(series.spot) != key.split("-")[0]
+                    or pd.Timestamp(sample.loc[rule, "end"]) != pd.Timestamp(b)
+                    or not np.allclose([eq.iloc[-1]/eq.iloc[0]-1, (1-eq/eq.cummax()).max()],
+                                       sample.loc[rule, ["ret", "dd"]].to_numpy(float))):
+                raise ValueError(f"{rule} in {key} disagrees with the window comparison")
+        figures[key] = fig_paths(runs, key, f"{title} start, 252 trading sessions")
+    for fig in [*figures.values(), by_rule]:
+        strategy_trade_controls(fig)
+        style_blind_roll(fig)
     shared = dict(
         values=v, plotly_src="../assets/plotly.min.js", section_levels=(2, 3),
         header_note=("Figures are fully interactive. Generated from "
                      "{source_link} by <code>python -m pipelines.put_hedging_v2_report</code> on "
                      "{built}."),
         footer_note=("Portfolio Manager. Put prices are modelled from historic implied volatility, "
-                     "with an assumed 2% spread on puts and no cost on SPY trades. All results are "
+                     "with a 2% cost on each purchase and early sale and no cost on SPY trades. All results are "
                      "in-sample."))
     out = build_report(
         figures=figures, write_up=WRITE_UP, out_path=OUT_PATH, figure_at=FIGURE_AT,
@@ -597,25 +1053,122 @@ def build(show_values=False):
         **shared)
     # The clickable size row belongs to this page's chart alone, so it is added here rather than to
     # the builder every page shares.
-    _append(out, _SIZE_SCRIPT + FILTER_SCRIPT)
-    _append(extra, _BLOTTER_CSS + FILTER_SCRIPT)
+    _append(out, _SIZE_SCRIPT + FILTER_SCRIPT + ORDINAL_DATES + NARROW_TITLES)
+    _append(extra, _BLOTTER_CSS + FILTER_SCRIPT + ORDINAL_DATES + NARROW_TITLES)
     return out
+
+
+# ============================================================================
+# SHARED WITH THE MAIN REPORT AND APPENDIX C (13-08, 2026-12-25). The case for selling a put early
+# and buying SPY with the proceeds: what each rule traded in the crisis, what each unit of SPY then
+# cost, and how each portfolio did from the low. Drawn once here, from the runs this page uses, so
+# that three pages cannot show three versions. The Quant Guild rule stays on this page only.
+# ============================================================================
+# What the charts open on. The blind roll beside the 8% sale kept in cash isolates selling early. The
+# cost basis adds the same sale reinvested, which is the strategy itself.
+MOTIVATION_OPEN = ("blind roll", "V1, cash")
+BASIS_OPEN = ("V1, cash", "all at 8%, SPY")
+# The attribution opens on all three (2026-12-26, user). The strategy itself is drawn in full. Beside
+# it stands the unrealised gain on SPY of the same sale kept in cash, which is smaller because no SPY
+# was bought. The blind roll shows its total alone.
+RETURN_OPEN = {"blind roll": ("total",), "V1, cash": ("total", "underlying|unrealised"),
+               "all at 8%, SPY": ("total", "realised total", "underlying|realised",
+                                  "underlying|unrealised", "options|realised", "options|unrealised")}
+
+
+@functools.lru_cache(maxsize=1)
+def motivation():
+    """``(figures, values)``: ``rules``, ``basis``, the attribution over ``recovery``, ``decline`` and
+    ``whole``, and the numbers quoted with them."""
+    # Fourteen short runs, quicker one after another than starting worker processes.
+    runs = {(r, p): path((r, p)) for r in NAMES for p in ("crisis", "recovery")}
+    colours = {NAMES[r]: COLOUR[r] for r in NAMES}
+    named = by_name(runs, "recovery")
+    low = named[NAMES["blind roll"]]["series"]["spot"].astype(float).idxmin()
+    size = f"{SIZE:.0%} size. In-sample. "
+    figs = {"rules": fig_paths(runs, "crisis", "Selling Rules, October 2007 to March 2009",
+                               visible=MOTIVATION_OPEN),
+            "basis": gridfig.fig_cost_basis(
+                named, colours, sweep.UNDERLYING, opened=[NAMES[r] for r in BASIS_OPEN],
+                title="Effective Cost Basis of SPY, October 2007 to December 2010",
+                sub=(size + "Effective cost basis = (starting capital less cash in hand) / SPY units "
+                     "held, with open puts counted as nothing. Dashed upright: the low of SPY, "
+                     f"{low.day} {low:%B %Y}."))}
+    # ONE ATTRIBUTION OVER THREE PERIODS (2026-12-26, user), each its own figure behind a button.
+    # Every one counts from its own first day, so all portfolios start at 1.0 and at no return. The
+    # decline is the start of the whole period. The recovery cannot be cut from it, as each part has
+    # to be restated in points of the value held at the low.
+    day = f"{low.day} {low:%B %Y}"
+    to_low = {n: sweep.slice_result(r, None, low) for n, r in named.items()}
+    begun = "Counted from October 2007, when every portfolio held one unit of SPY{}. A point is 1% of that value."
+    for key, button, cases, start, span, counted in (
+            ("recovery", "Recovery, 2009 to 2010", named, low, "March 2009 to December 2010",
+             "Counted from the low of SPY, with each rule holding what it held by then. A point is "
+             "1% of each portfolio's value that day."),
+            ("decline", "Decline, 2007 to 2009", to_low, None, "October 2007 to March 2009",
+             begun.format(f", to the low on {day}")),
+            ("whole", "Whole Period, 2007 to 2010", named, None, "October 2007 to December 2010",
+             begun.format("") + f" Dashed upright: the low, {day}.")):
+        figs[key] = as_tab(gridfig.fig_equity_and_attribution(
+            cases, colours, sweep.UNDERLYING, opened=[NAMES[r] for r in RETURN_OPEN], start=start,
+            shaded={NAMES[r]: parts for r, parts in RETURN_OPEN.items()},
+            title=f"Value and Return Attribution, {span}",
+            sub=(size + "Colour = selling rule. Areas: stronger = SPY, lighter = puts, solid = "
+                 "realised, hatched = unrealised. " + counted)), "attribution", button)
+    for key in ("basis", "whole"):
+        figs[key].add_vline(x=low, row="all", col=1,
+                            line=dict(color=theme.INK, width=1.2, dash="dash"))
+    for fig in figs.values():
+        strategy_trade_controls(fig)
+        style_blind_roll(fig)
+
+    v = {"m_low_day": f"{low.day} {low:%B %Y}"}
+    v["m_recovery_table"], back = recovery_table(named, low)
+    v["m_basis_table"] = basis_table(named, low)
+    keys = {"blind roll": "blind", "V1, cash": "cash", "all at 8%, SPY": "spy8",
+            "all at 5%, SPY": "spy5", "step down, SPY": "down"}
+    for rule, k in keys.items():
+        crisis, long = runs[(rule, "crisis")], runs[(rule, "recovery")]
+        c = cost_basis(long["series"], long["blotter"], sweep.UNDERLYING)
+        v.update({f"m_{k}_crisis_ret": report._pct(crisis["ret"], True),
+                  f"m_{k}_crisis_loss": report._pct(-crisis["ret"]),
+                  f"m_{k}_crisis_dd": report._pct(crisis["dd"]),
+                  f"m_{k}_units_max": f"{c.units.max():.2f}", f"m_{k}_units_low": f"{c.units[low]:.2f}",
+                  f"m_{k}_units_end": f"{c.units.iloc[-1]:.2f}",
+                  f"m_{k}_basis_low": f"{c.basis[low]:.0f}", f"m_{k}_basis_min": f"{c.basis.min():.0f}",
+                  f"m_{k}_basis_end": f"{c.basis.iloc[-1]:.0f}",
+                  f"m_{k}_long_ret": report._pct(long["ret"], True),
+                  # Quoted after "gained" and "cost", so without their signs.
+                  f"m_{k}_low_gain": report._pct(back[NAMES[rule]]["gain"])})
+        puts = hedge_attribution(long["series"], long["blotter"], sweep.UNDERLYING, low).iloc[-1]
+        v[f"m_{k}_low_puts"] = f"{-puts['options']:.1f}"
+    any_run = runs[("blind roll", "recovery")]
+    v.update({"m_spy_crisis_loss": report._pct(-runs[("blind roll", "crisis")]["spy_ret"]),
+              "m_spy_crisis_dd": report._pct(runs[("blind roll", "crisis")]["spy_dd"]),
+              "m_spy_long_ret": report._pct(any_run["spy_ret"], True),
+              "m_spy_start": f"{any_run['series']['spot'].iloc[0]:.0f}",
+              "m_spy_low_gain": report._pct(back["SPY only"]["gain"])})
+    return figs, v
 
 
 def excerpt():
     """The one figure and the few numbers the main report quotes from this page."""
     d = window_table()
     table = d.groupby(["rule", "size"]).apply(measures, include_groups=False)
-    key = {"V1, cash": "v1", "step down, SPY": "down", "all at 8%, SPY": "all8"}
+    key = {"V1, cash": "v1", "step down, SPY": "down", "all at 8%, SPY": "all8",
+           "step 8%, SPY": "down8", "blind roll": "blind"}
     jobs = [(r, p) for r in key for p in ("crisis", "full")]
-    with ProcessPoolExecutor(4) as pool:
-        runs = list(pool.map(path, jobs))
-    v = {"d_n": str(d["start"].nunique())}
+    runs = list(map(path, jobs))
+    spy_bad = d.drop_duplicates("start")["spy_dd"].quantile(.9) * 100
+    v = {"d_n": str(d["start"].nunique()), "d_spy_bad": f"{spy_bad:.1f}%"}
+    for rule, k in key.items():
+        v[f"d_{k}_bad"] = f"{table.loc[(rule, SIZE), 'bad']:.1f}%"
+        v[f"d_{k}_cost"] = f"{table.loc[(rule, SIZE), 'cost']:.1f}"
     for o in runs:
         k, p = key[o["rule"]], o["period"]
         v[f"d_{k}_{p}_ret"], v[f"d_{k}_{p}_dd"] = report._pct(o["ret"], True), report._pct(o["dd"])
         v[f"d_spy_{p}_ret"] = report._pct(o["spy_ret"], True)
-    return fig_size(table, d["spy_dd"].quantile(.9) * 100), v
+    return style_blind_roll(fig_size(table, spy_bad)), v
 
 
 def _append(page, html):

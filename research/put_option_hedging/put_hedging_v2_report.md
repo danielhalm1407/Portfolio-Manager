@@ -2,55 +2,93 @@
 
 ## Abstract
 
-Can the put hedge on SPY be made cheap enough to hold, without losing the protection it is bought for? I find that a hedge at three quarters of the original size stays within both cost limits, and that how it is sold decides what protection remains. Stepping down to cheaper puts as SPY falls gives the smallest drawdowns in the worst periods, yet it ends behind SPY over twenty years. Selling only after an 8% fall and buying SPY with the proceeds gives the highest long-run return, yet a deeper fall in a long crisis.
+Can the proceeds of a put hedge be reinvested in SPY without giving up much of the protection against a further fall? I find that selling the put after a 5% decline and buying another at a lower strike reduced the drawdown exceeded in one period in ten from {{spy_bad}} to {{down_bad}}%. At three quarters of the original premium budget, the median cost was {{down_cost}} percentage points of return a year.
 
-The results cover 237 one-year periods between 2006 and 2026, one starting each month, alongside the 2007 to 2009 crisis, 2026 to date and the full history. They extend the [main report](../../docs/put-hedging/index.html), whose strategy is referred to here as V1.
+The results cover 237 one-year periods between 2006 and 2026, one starting each month, alongside the 2007 to 2009 crisis, 2026 to date and the full history. They extend the [main report](../../docs/put-hedging/index.html), which sells all the puts after an 8% fall and reinvests the proceeds in SPY.
 
 <div class="callout">
 
-**In-sample.** Put prices are modelled, with a 2% spread on every purchase and early sale, and SPY is sold whenever cash cannot cover a premium. These costs make V1 look worse here than in the main report. No result has been tested out of sample.
+**In-sample.** The puts are bought at 2% above their modelled value and sold before expiry at 2% below it. At expiry they settle at their intrinsic value. Cash is used first to pay for the hedge, with any shortfall met by selling SPY. SPY trades carry no cost, dividends are excluded and cash earns no interest.
 
 </div>
 
-## A hedge at three quarters of the size stays within both cost limits
+## The size of the hedge determines how much protection can be afforded
 
-V1 spends the price of one 0.95× put at each purchase, with no yearly limit. I set two limits on what the hedge may cost: 2 percentage points of return a year in the median period, and 5 points in a period where no put is sold early. The table below changes only the size of V1. Bad drawdown is the level exceeded in one period in ten, against {{spy_bad}} for SPY.
+The original hedge allocates the premium of one 0.95× put per unit of SPY at each purchase. A 0.90× put costs less, so the same budget buys more puts. I compare the median shortfall in return relative to SPY with two limits, 2 percentage points across all one-year periods and 5 points across those without an early sale. Bad drawdown is the maximum drawdown exceeded in one period in ten.
 
 {{size_table}}
 
-At three quarters of the size the hedge meets both limits. A cap of 5% of the portfolio a year costs a similar amount in the median period, yet exceeds the limit when no put is sold, as it always spends its allowance.
+At half the original size, the cash rule met both limits. At three quarters of the size its median cost rose to 2.04 percentage points. A yearly allowance of 5% of portfolio value limited expenditure, yet the median shortfall in periods without an early sale exceeded 5 points.
 
-The size also interacts with how the hedge is sold, so I compare five selling rules:
+The cost also depends on when the put is sold and how the proceeds are used. Below, I compare six selling rules with a hedge held to expiry.
 
-- **V1, proceeds in cash.** Sell every put once SPY closes 8% below its peak, and keep the money in cash.
-- **Sell all at 8%, into SPY.** The same sale, with all proceeds buying SPY that day.
-- **Sell all at 5%, into SPY.** The same, after a 5% fall.
+- **Blind roll.** Hold each put to expiry and replace it every 63 trading days, retaining any surplus in cash.
+- **Sell all at 8%, into cash.** Sell the puts once SPY closes 8% below its price when the puts were purchased. Keep the proceeds in cash.
+- **Sell all at 5%, into SPY.** Sell the puts after a 5% fall and reinvest the proceeds in SPY.
+- **Sell all at 8%, into SPY.** Reinvest the proceeds of the 8% sale in SPY on the day of the sale.
 - **Sell in thirds, into SPY.** Sell a third of the puts at each further 5% fall.
-- **Step down, into SPY.** At each further 5% fall, sell the puts and buy the same number at a lower strike with the same expiry. The new puts are always cheaper, and the difference buys SPY. For instance, with SPY at 100 the hedge holds puts with a strike of 90. Once SPY closes at 95, it sells them and buys puts with a strike of 85.5, so the portfolio stays hedged at a lower level and holds more SPY.
+- **Step down at 5%, into SPY.** Sell all the puts and buy the same number at 90% of the new SPY price, retaining the expiry. For instance, a fall in SPY from 100 to 95 reduces the strike from 90 to 85.5. The difference between the sale proceeds and the replacement premium buys SPY.
+- **Step down at 8%, into SPY.** Make the same exchange after an 8% fall.
 
-Every rule is checked on each trading day, and sells only if the put is worth at least what it cost.
+Each new purchase fixes the SPY price from which the next fall is measured. When a third is sold, the next third requires a further 5% fall from the price on that sale. An early sale requires the proceeds to cover the original purchase cost after trading costs. A step down must also release cash.
+
+Once all puts have been sold without replacement, the portfolio remains unhedged until implied volatility falls to 18% or 126 trading days have elapsed. Where puts remain, they are replaced at expiry irrespective of implied volatility. The main report and [Appendix C](../../docs/optimisation/index.html) use the same funding, pricing and size, so their results for selling all the puts at 8% match those below.
 
 Below, each rule is shown at three sizes, and a larger marker is a larger hedge.
 
-## Stepping down to cheaper puts protects best against the worst falls
+## Retaining cover at a lower strike reduces drawdown in the worst periods
 
-The remaining sections hold the size at three quarters and compare the five selling rules.
+The remaining comparisons hold the premium budget at three quarters of its original size. Of particular interest is whether buying SPY as it falls leaves the portfolio more exposed to a further decline.
 
 {{rule_table}}
 
-Stepping down has the lowest bad drawdown because it still holds puts as a fall continues, where the other rules have sold some or all of theirs. The advantage is concentrated, however. Against V1, it reduced the drawdown by more than one point in {{down_better}} of the 237 periods and increased it by more than one point in {{down_worse}}. The periods where it saved more than five points began in {{down_big_years}}, with the number of periods in brackets, so they contain chiefly the crashes of 2008 and 2020.
+Holding each put to expiry gave the lowest bad drawdown, at {{blind_bad}}%, yet cost {{blind_cost}} points in the median period. Stepping down after an 8% fall reduced that cost to {{down8_cost}} points, still above the limit of 2 points. Stepping down at 5% met both limits. Relative to the cash rule it reduced maximum drawdown by more than one point in {{down_better}} of the 237 periods and increased it by more than one point in {{down_worse}}.
 
 In the figure below, each point is one hedge held for a year, placed at the month it began.
 
+### The balance between ending equity and drawdown depends on the market environment
+
+Below, I compare the value of $100 invested at the beginning of each one-year period with the maximum drawdown over that period. A point further to the left indicates a smaller loss from peak to trough. A higher point indicates greater wealth at the end of the year. The figure opens on the medians for all windows and for drawdown windows. The worst and best years and the calm windows can be added from the legend.
+
+The intermediate circles give the median of each measure separately. The largest and smallest circles show the worst and best years respectively, ranked by final wealth relative to SPY divided by maximum drawdown relative to SPY. Both coordinates of each extreme therefore refer to the same year. In the relative view, a point above 1 and to the left of 1 indicates that the hedge finished ahead of SPY with a smaller drawdown.
+
+I start a fresh portfolio on the first trading day of each month and value it at the close of the 252nd trading session. A drawdown period includes a fall of at least 10% from a previous closing high within that year. The 90th percentile used for a bad drawdown elsewhere on this page plays no part in this classification.
+
+SPY finished above its starting value in 93 of the 142 drawdown periods. Its median ending value was $106.09. The year from 2 January to 31 December 2008 was much worse. SPY finished at $62.29 and the seven hedges finished between $65.88 and $72.69 per $100 invested.
+
+In the eight calm periods SPY ended higher and fell less than 5% from its peak. All seven hedges bought the same puts on the same dates and held them to expiry, so the cost of time decay was common to all seven. Their median ending value was $115.19 against $118.13 for SPY. The remaining 87 periods are mixed and enter the comparison across all 237 windows.
+
+### Each strategy compared on score, drawdown and equity separately
+
+The aim is a balance between a smaller drawdown and a higher ending value, which the score combines in one number. Below, I place the strategies side by side and show the score first, then maximum drawdown, then ending equity.
+
+The worst, median and best are chosen separately in each panel. The worst drawdown and the lowest ending equity of a strategy can therefore come from different years, and hovering over a circle gives its dates. Each type of window has its own choice of worst, median and best in the legend, which applies to every strategy.
+
+- **In the median period the strategies are close.** Their median drawdowns lie between {{lv_dd_lo}} and {{lv_dd_hi}}, against {{lv_spy_dd_median}} for SPY, and their median ending values between {{lv_eq_lo}} and {{lv_eq_hi}}, against {{lv_spy_equity_median}}. Stepping down at 8% has the highest median score, at {{lv_down8_score_median}}.
+- **In the worst period they separate.** The three strategies that keep a put throughout, namely the blind roll and the two that step down, had a worst drawdown of {{lv_keep_dd_lo}} to {{lv_keep_dd_hi}}. For the four that sell puts without fully replacing them it was {{lv_sell_dd_lo}} to {{lv_sell_dd_hi}}, close to the {{lv_spy_dd_worst}} of SPY.
+- **The lowest ending equity follows the same order.** It was {{lv_keep_eq_lo}} to {{lv_keep_eq_hi}} per $100 for the first group, {{lv_sell_eq_lo}} to {{lv_sell_eq_hi}} for the second and {{lv_spy_equity_worst}} for SPY.
+
+The worst periods all include the 2007 to 2009 crisis, so this difference rests on a single event.
+
 ## Buying SPY on the way down gave back protection through the 2007 to 2009 crisis
 
-Below, I follow three of the rules through the crisis, and the other two can be added from the legend. The panels show the value of each portfolio, the value of its puts relative to their cost, implied volatility, and the units of SPY held. Every trade is marked in each panel, with the fall in SPY that triggered it and the position left afterwards.
+Below, I compare the two step sizes with holding the put to expiry. A lower strike leaves a greater part of the next fall in SPY unprotected. Furthermore, reinvesting the difference in premiums increases the number of units exposed to that fall.
 
-Selling at 8% and buying SPY ended the crisis with {{all8_units}} units of SPY for each one held at the start, against {{v1_units}} for V1. As SPY continued to fall, so did the units it had just bought, and the maximum drawdown reached {{all8_crisis_dd}} against {{v1_crisis_dd}} for V1. Stepping down bought most of its additional SPY from October 2008, nearer the low, and its drawdown was {{down_crisis_dd}}. SPY itself fell {{spy_crisis_dd}}.
+The portfolio that sold all its puts at 8% and reinvested the proceeds fell {{all8_crisis_dd}}, against {{v1_crisis_dd}} where the proceeds remained in cash. Stepping down at 5% and 8% limited the drawdowns to {{down_crisis_dd}} and {{down8_crisis_dd}} respectively. SPY fell {{spy_crisis_dd}}.
 
-## SPY bought near the low closed the gap with V1 by the end of 2010
+The blind roll uses the same orange as the cash rule at lower opacity. Each marker gives the fall since the trade that set the current reference and the fall from the highest SPY close since the start of the period. The multiple compares the amount obtainable on sale with the premium paid. A point is 1% of the initial portfolio value.
 
-### Stepping down trailed V1 to March 2009 and drew level by December 2010
+## Holding the put to expiry reduced daily fluctuations yet gave back much of the gain as SPY recovered
+
+Between the end of August and 20 November 2008, the standard deviation of daily portfolio returns was 1.36% for the blind roll, against 3.19% for the 5% step. Each step in this interval realised a gain, yet also lowered the strike at which the put would offset further losses.
+
+{{crisis_sales}}
+
+The table follows the positions held at the close on 29 August. Returns are in points of the October 2007 portfolio value. Total return on the puts includes the change in unrealised gains over the period.
+
+For instance, on 20 November the 5% rule bought a replacement put at a strike of $67.91 when implied volatility was 76%. The put expired worthless on 2 January 2009. The premium absorbed 2.88 of the 8.95 points realised since August, leaving 6.08 points after rounding. Selling all the puts at 8% and reinvesting the proceeds realised 4.93 points over the same period.
+
+### SPY bought during the decline contributed to the recovery through December 2010
 
 A comparison that stops in March 2009 records the cost of buying SPY in a falling market and none of the benefit. I therefore follow the same hedges to the end of 2010, and split each return into the part earned by SPY and the part earned by the puts, after premiums and trading costs.
 
@@ -58,13 +96,13 @@ A comparison that stops in March 2009 records the cost of buying SPY in a fallin
 
 The table is in points of starting value. The SPY held from the first day is left out, as it is the same for every rule: a loss of {{held_attr}} points to March 2009 and of {{held_rec}} to December 2010.
 
-To March 2009, stepping down trailed V1 because its puts earned less, at {{down_attr_options}} points against {{v1_attr_options}}. By December 2010 the two had finished level, at {{down_rec_total}} and {{v1_rec_total}}. The puts of both rules had lost value as the market recovered, yet the SPY that stepping down had bought near the low had added {{down_rec_traded_units}} points, against {{v1_rec_traded_units}} for V1. Selling in thirds followed the same path.
+To March 2009 the puts contributed {{down_attr_options}} points under the 5% step and {{v1_attr_options}} under the cash rule. By December 2010 the SPY bought and sold under the 5% step had contributed {{down_rec_traded_units}} points, against {{v1_rec_traded_units}} under the cash rule.
 
-Selling everything at 8% and buying SPY did not benefit in the same way. It bought most of its SPY by September 2008, before the steepest part of the fall, and those purchases were still {{all8_rec_traded_units}} points at the end of 2010. In this crisis, the timing of the purchases therefore mattered more than their size.
+The timing of the purchases also mattered. Selling everything at 8% and buying SPY increased exposure ahead of the steepest part of the decline. By the end of 2010 those trades had contributed {{all8_rec_traded_units}} points.
 
 ### Value and return attribution of each rule, October 2007 to December 2010
 
-Below, I compare V1 with stepping down, and the other three rules can be added from the legend. The upper panel shows the value of each portfolio, and the lower panel where its return came from. Each rule keeps one colour. The stronger shade is the return from SPY, and the lighter shade the return from the puts. Solid areas have been realised by a sale or an expiry, whereas hatched areas remain unrealised on positions still held. The solid line is the realised total, and the dashed line adds the unrealised part. Stepping down is shown with its areas, and V1 with its two lines, as overlapping areas are difficult to compare.
+Below, I compare the cash rule with stepping down at 5%, and the other rules can be added from the legend. The upper panel shows the value of each portfolio, and the lower panel where its return came from. Each rule keeps one colour. The stronger shade is the return from SPY, and the lighter shade the return from the puts. Solid areas have been realised by a sale or an expiry, whereas hatched areas remain unrealised on positions still held. The solid line is the realised total, and the dashed line adds the unrealised part. Stepping down is shown with its areas, and the cash rule with its two lines, as overlapping areas are difficult to compare.
 
 Each rule shown has its own section in the legend, where any of these parts can be switched on or off. [Appendix D.1](../../docs/put-hedging-v2-appendix/index.html) shows each rule in its own panel, with every trade it made.
 
@@ -72,29 +110,29 @@ Each rule shown has its own section in the legend, where any of these parts can 
 
 Selling the puts should also lower what each unit of SPY has effectively cost. I define the effective cost basis as the starting capital, less any cash in hand, divided by the units of SPY held. It is the price at which SPY returns the portfolio to its starting value, with any open puts counted as worthless. Premiums raise it, and the proceeds of the puts lower it, whether they buy SPY or stay in cash.
 
-The two rules lower it in different ways. V1 holds {{v1_units07}} units of SPY throughout, so it never buys at a lower price. Each sale of its puts instead returns cash, which leaves less of the starting capital at risk in the same number of units. Its realised profits therefore reduce the effective cost of SPY, although the average price paid for the units does not change. Stepping down keeps no cash, and lowers its basis by spreading the same capital over more units.
+The cash rule uses cash received on earlier sales to fund subsequent purchases. Stepping down reinvests the proceeds immediately. A renewal which costs more than the expiring puts pay therefore requires a sale of SPY.
 
 {{basis_table}}
 
-Stepping down lowered its effective cost basis from {{v1_basis07_start}} to {{down_basis07_min}} at its lowest, by holding up to {{down_units07_max}} units of SPY. V1 reached a similar level by keeping the cash. Both had risen again by December 2010, as each new put was paid for by selling SPY or from that cash.
+Stepping down at 5% lowered the effective cost basis from {{v1_basis07_start}} to {{down_basis07_min}} as the number of SPY units rose to {{down_units07_max}}. During the recovery, the cost of renewing the puts exceeded the proceeds of subsequent sales. The number of units consequently fell and the effective cost basis rose.
 
-Below, V1 is compared with stepping down, and the other rules can be added from the legend. The Quant Guild rule is explained [below](#in-2022-a-classroom-version-of-the-hedge-did-better-because-its-puts-were-almost-free).
+Below, the cash rule is compared with stepping down at 5%, and the other rules can be added from the legend. The Quant Guild rule is explained [below](#in-2022-a-classroom-version-of-the-hedge-did-better-because-its-puts-were-almost-free).
 
-## From the low, every rule gained less than SPY, and buying SPY recovered faster than holding cash
+## The cost of renewing protection reduced the return from the March 2009 low
 
 The period above mixes the fall with the recovery. Here, I follow the same hedges from the low of SPY on {{low_day}}, without restarting them, and count every return from that day. The last two columns measure the loss since October 2007.
 
 {{recovery_table}}
 
-SPY gained {{spy_low_gain}} from its low to the end of 2010, more than any of the five rules, as each kept paying for new puts that a rising market made worthless. The rules had fallen less, however, so by mid-September 2009 four of the five had recovered half of their loss, two months before SPY.
+SPY gained {{spy_low_gain}} from its low to the end of 2010. The cash rule gained {{v1_low_gain}} as the cash received on earlier sales earned no interest.
 
-V1 gained the least, at {{v1_low_gain}}, as its cash earned nothing while SPY rose. Stepping down gained {{down_low_gain}}. It held the most SPY of the five at the low, yet it was also the only one still holding puts, and lost most on them in the recovery. Selling in thirds gained the most, at {{thirds_low_gain}}, after a deeper fall. These differences largely offset the size of each loss, which is why V1, stepping down and selling in thirds finished level.
+Stepping down at 5% gained {{down_low_gain}} over the same period. The additional units participated in the recovery, yet the portfolio sold some of them to pay for the next quarter’s protection.
 
-The Quant Guild rule holds the most SPY and never pays for another put, so from the low it follows SPY closely, less a small amount of cash.
+The Quant Guild rule never pays for another put, so from the low it follows SPY closely, less a small amount of cash.
 
 ### Value and return attribution from the low, March 2009 to December 2010
 
-Below, V1 is compared with stepping down from the low onwards, with the shading and lines used above.
+Below, the cash rule is compared with stepping down at 5% from the low onwards, with the shading and lines used above.
 
 ### Effective cost basis from the low, March 2009 to December 2010
 
@@ -102,56 +140,88 @@ The figure below follows the effective cost basis, the units of SPY and the valu
 
 ## In 2022, a classroom version of the hedge did better because its puts were almost free
 
-A lecture from [Quant Guild](https://youtu.be/sgbEkAYAdwk) buys one put on SPY in January 2022, at the peak before a fall of {{spy_fall_2022}}. Each time the put reaches a new high, the increase is taken as cash and buys more SPY. I reproduce its trades exactly and start V1 and the stepped rule on the same day.
+A lecture from [Quant Guild](https://youtu.be/sgbEkAYAdwk) buys one put on SPY in January 2022, at the peak before a fall of {{spy_fall_2022}}. Each time SPY closes below its lowest close since purchase, the classroom formula releases the difference between the previous low and the new close for each put held. I record this as a sale of all the puts at their intrinsic value and an immediate purchase of the same number at a strike equal to the new close. The replacement is assumed to cost nothing and has no expiry. The original SPY holding remains in the portfolio.
+
+For instance, on 4 January 2022 SPY fell from $477.71 to $477.55. Even this fall of $0.16 triggered a step. The next sale required a close below $477.55. A rebound followed by a fall to the same price would release nothing. The number of puts remains fixed as further units of SPY are bought.
 
 The loss on the put is limited to its premium of 2.5%, however far SPY rises, whereas its gains are not capped. The first 2.5% of gains repays the premium, and only the gains beyond it buy SPY. The lecture leaves that first 2.5% out of the value of its portfolio, although the premium had already been paid. I keep it as cash, which raises the return from {{guild_own_ret}} to {{guild_y2022_ret}} and lowers the effective cost basis from {{guild_own_basis}} to {{guild_basis22_end}}. The units of SPY are the same.
 
 {{basis_table_2022}}
 
-The classroom rule returned {{guild_y2022_ret}} to {{last_day}}, against {{v1_y2022_ret}} for V1, {{down_y2022_ret}} for stepping down and {{spy_y2022_ret}} for SPY. Its cost basis fell to {{guild_basis22_low}} by {{low_day_2022}} and stayed there. Three differences explain the gap:
+The classroom rule returned {{guild_y2022_ret}} to {{last_day}}, against {{v1_y2022_ret}} for the cash rule, {{down_y2022_ret}} for the 5% step and {{spy_y2022_ret}} for SPY. Its cost basis fell to {{guild_basis22_low}} by {{low_day_2022}} and stayed there. Three differences explain the gap:
 
 - **The put is too cheap.** The lecture pays 2.5% of the capital to protect every unit of SPY at the current price, with no expiry. At the prices used here, one year of the same protection costs {{guild_put_price}}.
 - **The protection renews itself for nothing.** Taking each gain as cash while keeping the protection amounts to swapping the put for one at a lower strike, free of charge. Stepping down makes the same swap, yet pays for the lower strike.
-- **It never buys another put.** The lecture's rule stops after 2022, whereas the other rules keep paying to stay hedged. From 2023, the puts cost stepping down a net {{down_putcash_since_abs}} points of starting value, and earned V1 {{v1_putcash_since_abs}}.
+- **There is no quarterly renewal.** The last fresh closing low in this sample occurred in 2022. The formula retains protection below that strike without a further premium. From 2023, the puts cost the 5% step a net {{down_putcash_since_abs}} points of starting value, and earned the cash rule {{v1_putcash_since_abs}}.
 
 With the same rule at modelled prices, using a put of one year, the return falls to {{guildp_y2022_ret}} and the cost basis only to {{guildp_basis22_low}}. Most of its advantage therefore comes from the price of the put rather than from the selling rule.
 
-Stepping down was the weakest rule in this period. Its cost basis fell to {{down_basis22_min}} during 2022, yet had risen to {{down_basis22_end}} by {{last_day}}, above the price first paid. It sold more SPY to fund new puts than the proceeds of the puts bought back, and ended with {{down_units22_end}} units. A steady decline in the cost basis therefore requires puts that earn more than they cost, and not only regular sales.
+Under the 5% step the effective cost basis fell to {{down_basis22_min}} during 2022, yet had risen to {{down_basis22_end}} by {{last_day}}, above the price first paid. It sold more SPY to fund new puts than the proceeds of the puts bought back, and ended with {{down_units22_end}} units. A steady decline in the cost basis therefore requires puts that earn more than they cost, and not only regular sales.
 
-Selling everything at 8% and buying SPY came closest to the classroom rule, at {{all8_y2022_ret}}, with the full cost of its puts included. It finished with {{all8_units22_end}} units at a cost basis of {{all8_basis22_end}}. V1 reached {{v1_basis22_end}} without adding a unit, as its gains stayed in cash and left less capital at risk.
+Selling everything at 8% and buying SPY came closest to the classroom rule, at {{all8_y2022_ret}}, with the full cost of its puts included. It finished with {{all8_units22_end}} units at a cost basis of {{all8_basis22_end}}. The cash rule reached {{v1_basis22_end}} without adding a unit, as its gains stayed in cash and left less capital at risk.
 
 ### Value and return attribution from January 2022
 
-The realised return on the classroom put starts at a loss of 2.5 points, because the put is valued as if it were exercised that day and its premium is therefore lost at once. Each new low in SPY then adds to it, and it turned positive on 13 January 2022, when the premium had been repaid. At modelled prices the realised return is positive from the first swap. That put can be sold for more than its cost, as it still has time left and implied volatility had risen, although the put bought in its place is also expensive.
+The first sale on 4 January realised a loss because the proceeds were less than the premium paid. Further sales brought the cumulative realised return on the classroom puts above zero on 13 January 2022. At modelled prices the realised return is positive from the first swap. That put can be sold for more than its cost, as it still has time left and implied volatility had risen, although the put bought in its place is also expensive.
 
-The modelled version trades on the same signal. When SPY closes at a new low, it sells its put and buys the same number at that day's price, with the same expiry in January 2023. The new put has a lower strike and costs less, and the difference buys SPY. A swap is skipped where a 2% spread on each side would cost more than it releases. The signal is therefore a new low in SPY and not a new high in the price of the put. For this reason a swap can release cash and still realise a small loss, as on 13 January 2022, when the put had gained about 3% in value and the two spreads took more than that.
+At modelled prices, a close below the current strike prompts a comparison of the bid for the existing put with the ask for a put struck at the new close. The strike changes only if the bid exceeds the ask. A skipped low therefore leaves the previous strike in place. All the cash released buys SPY immediately. The classroom formula stepped down 34 times, compared with 19 at modelled prices.
 
-Below, V1 and stepping down are compared with the classroom rule. The lower panel shows how much of each return came from SPY and from the puts, with the shading used above.
+On 13 January the modelled put sold for $34.66 per put against a purchase price of $34.97. The replacement cost $34.46. The exchange therefore released cash despite realising a loss. Each replacement retained the original expiry of 4 January 2023, when the last put expired worthless and the portfolio was left unhedged.
+
+Below, the cash rule and the 5% step are compared with the classroom rule. The lower panel shows how much of each return came from SPY and from the puts, with the shading used above.
 
 ### Effective cost basis from January 2022
 
 Below, I show the effective cost basis of the same three rules against the price of SPY, followed by the units held and the value of each portfolio. The classroom rule at modelled prices, and the other selling rules, can be added from the legend. Every trade is listed in [Appendix D.1](../../docs/put-hedging-v2-appendix/index.html).
 
-## Selling on a 5% fall ends behind SPY over twenty years
+## Stepping down at 5% finished ahead of SPY over twenty years
 
-The figure below divides the value of each hedged portfolio by that of SPY. A rising line gains on SPY, and a falling line is the cost of premiums in a calm market.
+Below, I divide the value of each hedged portfolio by the value of SPY. A falling line indicates that the portfolio earned less than SPY over that interval.
 
-The gap between the rules comes largely from how much of the premium each sale wins back. The table covers the full history, and includes puts settled at expiry.
+The table below compares the proceeds from early sales and settlements with the premiums paid. Where a put is exchanged for one at a lower strike, only the difference in premiums is available to reinvest.
 
 {{why_table}}
 
-Waiting for 8% allows a put to reach a median of {{all8_mult}} times its cost before it is sold. The rules that sell after a 5% fall do so at a median of {{down_mult}} to {{thirds_mult}} times cost, and recover less than they spend. The 8% rules recover more than they spend, and reinvesting that gain in SPY raises the return from {{v1_full_ret}} to {{all8_full_ret}}, against {{spy_full_ret}} for SPY.
+Stepping down at 5% returned {{down_full_ret}} between January 2006 and {{last_day}}, against {{down8_full_ret}} at 8% and {{spy_full_ret}} for SPY. Over the same period, selling all the puts at 8% returned {{all8_full_ret}} when the proceeds bought SPY and {{v1_full_ret}} when they remained in cash.
 
 This is one path with a small number of large sales, so the ranking could change with a different start date.
 
 ## In 2026, selling everything at once did better than selling in steps
 
-Below, the same three rules are followed through 2026 to {{last_day}}. SPY returned {{spy_latest_ret}}. Selling at 8% and buying SPY returned {{all8_latest_ret}}, and V1 {{v1_latest_ret}}, whereas stepping down returned {{down_latest_ret}}. All three had a smaller drawdown than SPY, at between {{all8_latest_dd}} and {{down_latest_dd}} against {{spy_latest_dd}}.
+Below, the same three rules are followed through 2026 to {{last_day}}. SPY returned {{spy_latest_ret}}. Selling at 8% and buying SPY returned {{all8_latest_ret}}, and the cash rule {{v1_latest_ret}}, whereas the 5% step returned {{down_latest_ret}}. All three had a smaller drawdown than SPY, at between {{all8_latest_dd}} and {{down_latest_dd}} against {{spy_latest_dd}}.
 
-## The comparison rests on few crises and leaves two questions open
+## Six one-year periods show when the selling rules diverge
+
+Each figure starts with a new hedge at 75% of the budget. To compare the value of the puts as a multiple of the premium paid, select the rules in the legend and switch off Trade markers beneath each name. The individual trades can also be selected separately for each rule.
+
+### Drawdown, January 2018 to January 2019
+
+SPY fell 20.18% from its high and finished the year down 6.92%. The seven hedges finished between $96.69 and $101.98 per $100 invested.
+
+### Drawdown, January 2020 to December 2020
+
+SPY fell 34.10% from its high but ended the year up 14.50%. The last panel shows how many units each rule held during the recovery.
+
+### Calm, July 2016 to June 2017
+
+The largest fall in SPY was 4.81%. The seven hedges followed the same path and finished at $111.56 against $115.19 for SPY.
+
+### Calm, February 2017 to January 2018
+
+Even the earliest and latest calm periods overlap by five months. SPY fell at most 3.03% in this second period. The hedges finished at $121.61 against $123.85 for SPY.
+
+### Mixed, January 2014 to January 2015
+
+SPY fell 7.70% from its high. The seven rules produced four distinct portfolio paths. A fall from the market high can be larger than the fall since the put was bought.
+
+### Mixed, January 2021 to December 2021
+
+SPY fell 5.42% from its high. No rule sold early and the hedges again followed the same path, ending at $122.69 against $128.79 for SPY.
+
+## The one-year periods overlap and include few independent crises
 
 - **Few independent periods.** The one-year periods overlap, and the worst drawdowns come from two or three crashes.
-- **The no-sale cost covers different periods.** The 8% rules went a full year without a sale in {{v1_n_no_sale}} periods, and the 5% rules in {{down_n_no_sale}}, so those two costs are not directly comparable.
-- **Two changes are mixed together.** The step rules buy a full hedge again at each quarterly replacement, whatever its price, whereas V1 waits after a sale for volatility to fall. Part of the difference could come from that, rather than from selling in steps.
+- **The no-sale cost covers different periods.** The cash rule went a full year without a sale in {{v1_n_no_sale}} periods, and the 5% step in {{down_n_no_sale}}, so those two costs are not directly comparable.
+- **The timing of renewal differs.** A step down retains the existing expiry. Selling the final third starts the same wait as selling all the puts at once.
 - **The 2022 comparison starts at a peak.** The lecture's start date favours any hedge, and the result covers one fall and one recovery.
-- **The trigger and the method of selling are not separated.** The step rules were only tested at 5%. Whether stepping down from an 8% fall could keep the protection and win back more premium remains to be tested, as does holding a cash reserve of 3% before buying SPY.
+- **The comparison is in-sample.** The 75% size and the 8% step were introduced after earlier results had been examined. Whether retaining 3% in cash before reinvesting would reduce the need to sell SPY at renewal remains open.

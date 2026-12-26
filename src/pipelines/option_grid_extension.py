@@ -27,6 +27,7 @@ The published page reads what this persists:  ``python -m pipelines.option_grid_
 import functools
 import json
 import re
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -35,6 +36,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 from portutils.strategies import attribution, scoring, surface
+from portutils.strategies.blotter import cost_basis, positions
 from portutils.viz import theme
 
 import pipelines.option_grid_figures as gridfig
@@ -120,11 +122,14 @@ ENERGY_RAW = PROJECT_ROOT / "data" / "raw" / "market" / "yfinance_XLE_daily.csv"
 ENERGY_PATH = PROJECT_ROOT / "data" / "processed" / "prices_energy.parquet"
 
 # Where this plan's runs land. Its OWN directory, so 13-02.1's guarded sweep stays byte-identical.
-EXT_DIR = PROJECT_ROOT / "data" / "outputs" / "option_grid_extended"
+# 13-08 (2026-12-25): the self-financed rerun has its own directory. The runs that borrowed at no
+# charge stay in data/outputs/option_grid_extended/ for comparison.
+EXT_DIR = PROJECT_ROOT / "data" / "outputs" / "option_grid_extended_funded"
 # Dated events drawn on the 2026 figures (2026-11-13): reference data with a source per row.
 EVENTS_PATH = PROJECT_ROOT / "data" / "reference" / "events_2026_iran_war.csv"
 # The two triggers compared over 2026. 8% is the trigger the six-window analysis carries
-# forward; 10% is the page's long-standing illustration, kept as the comparison.
+# forward, and since 2026-12-26 the one every other chart uses; 10% was the page's long-standing
+# illustration, kept as the comparison.
 TRIGGERS_2026 = (0.08, 0.10)
 # The trigger the robustness analysis concludes on: the best median score over the random windows
 # (0.85x / 8%, median 1.22) and the trigger the six-window analysis carries forward.
@@ -174,10 +179,21 @@ def cache_energy(start="2005-12-01", end="2026-09-19"):
 
 
 def load_energy():
-    """The cached XLE series, downloading it once if it is not there yet."""
-    if not ENERGY_PATH.exists():
-        return cache_energy()
-    return pd.read_parquet(ENERGY_PATH)[DIVERSIFIER]
+    """The cached XLE series, downloading it once if it is not there yet, brought up to the last day
+    of a dividend-adjusted pull from IBKR (2026-12-26).
+
+    The cached file ends on 18 September 2026, and until then the page held that price flat through
+    the autumn. ``pipelines.extend_long_history`` saves IBKR's ``ADJUSTED_LAST`` closes, which count
+    dividends as the cached series does. Its daily returns carry the cached series forward, so no
+    earlier value moves. Over the 488 days both cover, they never differ by more than 0.02% a day.
+    """
+    old = (pd.read_parquet(ENERGY_PATH)[DIVERSIFIER] if ENERGY_PATH.exists() else cache_energy())
+    pulls = sorted(ENERGY_RAW.parent.glob(f"ibkr_{DIVERSIFIER}_adjusted_*.csv"))
+    if not pulls:
+        return old
+    close = pd.read_csv(pulls[-1], index_col=0, parse_dates=True)["close"].loc[old.index[-1]:]
+    growth = close.iloc[1:] / close.iloc[0]
+    return pd.concat([old, (old.iloc[-1] * growth).rename(DIVERSIFIER)])
 
 
 # ============================================================================
@@ -191,8 +207,9 @@ def sweep_new_strikes(persist=True):
     results = {}
     for d in ("series", "blotter", "rule_history"):
         (EXT_DIR / d).mkdir(parents=True, exist_ok=True)
-    for floor, dd in combos:
-        res = sweep.run_config(floor=floor, monetise_drawdown=dd, quiet=False)
+    with ProcessPoolExecutor(sweep.WORKERS) as pool:
+        runs = list(pool.map(sweep._sweep_job, [(f, d, sweep.LAST_SCORED) for f, d in combos]))
+    for (floor, dd), res in zip(combos, runs):
         label = sweep.config_label(floor, dd)
         results[label] = res
         if persist:
@@ -291,8 +308,28 @@ def _run_2026(symbol, floor, trigger):
     # The re-entry gate is per underlying (REENTRY_BY_UNDERLYING): SMH reopens on its own-vol
     # percentile, SPY and QQQ on the absolute 0.18 the published runs always used.
     gate = REENTRY_BY_UNDERLYING.get(symbol, {})
-    return sweep.run_config(floor=floor, monetise_drawdown=trigger, spot=spot, iv=iv,
-                            underlying=symbol, quiet=True, **gate)
+    if gate:
+        # The percentile looks back 252 bars from the day it is tested, so it needs the volatility
+        # from BEFORE the window. Until 2026-12-26 it saw only 2026, which set SMH's gate too high
+        # (48% in place of 41% on 6 August). No bar after the tested day is read either way.
+        iv = load_window(symbol)[1]
+    res = sweep.run_funded(floor, trigger, spot=spot, iv=iv,
+                           underlying=symbol, quiet=True, **gate)
+    if sweep.lowest_cash(res) < -1e-9:
+        raise RuntimeError(f"{symbol} {floor} / {trigger} borrowed")
+    level = reentry_level(symbol)
+    return sweep.explain(res, gate="IV ≤ 18%" if not gate else level.map(
+        lambda x: f"IV ≤ {x:.1%}, its 70th percentile over a year"))
+
+
+def reentry_level(symbol):
+    """The implied volatility at or below which ``symbol``'s hedge may reopen: a fixed level, or for
+    SMH its own trailing percentile day by day, computed as the rule computes it."""
+    gate = REENTRY_BY_UNDERLYING.get(symbol)
+    if not gate:
+        return sweep.LADDER_REENTRY_IV
+    level = load_window(symbol)[1].rolling(252).quantile(gate["reentry_iv_pctile"] / 100)
+    return level.loc[WINDOW_2026_START:]
 
 
 def illustrative_runs(symbol, trigger=sweep.LADDER_MONETISE_DRAWDOWN, strikes=None):
@@ -332,7 +369,9 @@ def first_leg_attribution(symbol, floor, trigger=sweep.LADDER_MONETISE_DRAWDOWN)
     strike = float(re.search(r" P ([\d.]+)", leg["symbol"]).group(1))
     expiry_bar = int(re.search(r"@b(\d+)", leg["symbol"]).group(1))
     out = attribution.attribute_leg(spot, iv, strike, pd.Timestamp(leg["ts"]), expiry_bar,
-                                    rate=sweep.RATE, div_yield=sweep.DIV_YIELD)
+                                    rate=sweep.RATE, div_yield=sweep.DIV_YIELD,
+                                    # As the run itself was priced, so the lines match its marks.
+                                    spike_speed=sweep.SPIKE_SPEED)
     out.attrs.update(strike=strike, expiry=spot.index[min(expiry_bar, len(spot) - 1)],
                      opened=pd.Timestamp(leg["ts"]))
     return out
@@ -347,17 +386,18 @@ def premium_spend(res, symbol):
 
 
 def diversifier_equity(spot, energy, spend):
-    """The underlying held one-for-one, plus XLE bought with each premium payment on its date.
+    """The underlying, less what is sold on each date to buy XLE worth the put premium of that date.
 
     Funded exactly as the put programme is: the same cash leaves on the same bars. The XLE bought
     is then held to the end of the window, because a diversifier is a position, not a policy with
     an exit. Returns the equity series in the underlying's price units, comparable to a put run's.
+    Since 13-08 the underlying is sold to pay for it, where a free loan used to.
     """
     xle = energy.reindex(spot.index).ffill()
     spend = spend.reindex(spot.index).fillna(0.0)
     units = (spend / xle).cumsum()
-    cash = -spend.cumsum()
-    return spot + units * xle + cash
+    held = 1.0 - (spend / spot).cumsum()
+    return held * spot + units * xle
 
 
 def diversifier_blotter(spot, energy, spend, symbol):
@@ -591,8 +631,8 @@ def fig_mix_windows(stats, title=""):
 # Factor colours for the attribution figure. Spot keeps the underlying's blue; the other three
 # take categorical slots no put line uses now that strikes sit on the orange ramp.
 FACTOR_STYLE = {
-    "spot": ("Spot falling", theme.CATEGORICAL[0]),
-    "vol_level": ("Implied vol level", theme.CATEGORICAL[6]),
+    "spot": ("SPY price", theme.CATEGORICAL[0]),
+    "vol_level": ("Implied volatility level", theme.CATEGORICAL[6]),
     "skew_slide": ("Skew slide", theme.CATEGORICAL[4]),
     "time": ("Time decay", theme.CATEGORICAL[7]),
 }
@@ -618,14 +658,20 @@ def fig_attribution(symbol="SPY", strikes=ILLUSTRATIVE_STRIKES, events=None, tit
             fig.add_trace(go.Scatter(
                 x=a.index, y=a[factor].to_numpy(), name=name, legendgroup=factor,
                 showlegend=(row == 1), line=dict(color=fcol, width=1.4),
-                hovertemplate="%{x|%Y-%m-%d}<br>" + name + " %{y:+.2f}x<extra></extra>"),
+                customdata=(np.column_stack([a["spot_px"], a["spot_px"] / a["spot_px"].iloc[0] - 1])
+                            if factor == "spot" else None),
+                hovertemplate="%{x|%Y-%m-%d}<br>" + name + " %{y:+.2f}x premium"
+                # The sign follows where SPY stands against its price at purchase, so say where.
+                + ("<br>" + symbol + " at %{customdata[0]:.2f}, %{customdata[1]:+.1%} since purchase"
+                   if factor == "spot" else "") + "<extra></extra>"),
                 row=row, col=1)
         fig.add_trace(go.Scatter(
-            x=a.index, y=a["multiple"].to_numpy(), name="Value multiple", legendgroup="mult",
+            x=a.index, y=a["multiple"].to_numpy(), name="Put value / premium paid", legendgroup="mult",
             showlegend=(row == 1), line=dict(color=colour, width=2.6),
             customdata=a[["bars_left", "base_iv", "strike_iv"]].to_numpy(),
-            hovertemplate=("%{x|%Y-%m-%d}<br>value %{y:.2f}x premium<br>%{customdata[0]} bars "
-                           "left<br>ATM iv %{customdata[1]:.3f}, strike iv %{customdata[2]:.3f}"
+            hovertemplate=("%{x|%Y-%m-%d}<br>put worth %{y:.2f}x its premium<br>%{customdata[0]} "
+                           "trading days left<br>implied volatility %{customdata[1]:.1%} at the "
+                           "money, %{customdata[2]:.1%} at this strike"
                            "<extra>" + f"{f:.2f}x" + "</extra>")), row=row, col=1)
         fig.add_trace(go.Scatter(
             x=a.index, y=a["multiple_full_tenor"].to_numpy(),
@@ -640,8 +686,7 @@ def fig_attribution(symbol="SPY", strikes=ILLUSTRATIVE_STRIKES, events=None, tit
     gridfig._set_title(
         fig, title or f"What Moved the Value of the January Put, {symbol}, 2026",
         f"Each leg opened {first.attrs['opened']:%d %b} and expired {first.attrs['expiry']:%d %b}. "
-        f"Driver lines are Shapley contributions in multiples of the entry price; value = 1 + "
-        f"their sum. IN-SAMPLE, model marks.")
+        f"Thick line: put value / premium paid = 1 + the four contributions. IN-SAMPLE, model marks.")
     fig.update_layout(height=260 * len(strikes) + 200, hovermode="closest")
     gridfig.apply_bottom_legend(fig, gap=0.06, margin_b=150)
     return gridfig._inline_theme(fig)
@@ -651,42 +696,80 @@ def fig_attribution(symbol="SPY", strikes=ILLUSTRATIVE_STRIKES, events=None, tit
 # THE CROSS-HEDGE — one SPY book, puts on SPY, QQQ or SMH (13-04, 2026-12-06)
 # ============================================================================
 
+def replay_on_book(res, symbol, book, scale):
+    """One put programme's trades, replayed as the hedge of ``book`` instead of its own underlying.
+
+    The simulator holds what it hedges, so the QQQ run's equity is a QQQ portfolio, and since 13-08
+    it also buys and sells QQQ as puts are paid for and sold. Here each option trade is resized to
+    the book's own value on the day, and the money goes into or out of the BOOK. Returns the book's
+    daily value and the premium spent, in the book's price units. Replaying SPY's own programme at a
+    scale of 1 gives that run's equity back, which ``cross_hedge_lines`` checks.
+    """
+    series, blot, spot = res["series"], res["blotter"], res["spot"]
+    held = positions(blot, symbol, index=spot.index)
+    own_cash = cost_basis(series, blot, symbol)["cash"]
+    # What one put is worth each day, read from the run's own accounts.
+    mark = ((series["equity"].astype(float) - held["units"] * spot - own_cash)
+            / held["contracts"].where(held["contracts"] > 0)).fillna(0.0)
+    fills = blot[blot["symbol"].apply(scoring.is_option_symbol, underlying=symbol)]
+    by_day = dict(list(fills.assign(ts=pd.to_datetime(fills["ts"])).groupby("ts")))
+    units, puts, cash, spent, out = 1.0, {}, 0.0, 0.0, []
+    for ts in spot.index:
+        if ts in by_day:
+            before = held["units"].at[ts] - held["units_traded"].at[ts]
+            # Units of the hedged underlying that the book's holding is worth today.
+            size = scale * units * book.at[ts] / spot.at[ts]
+            for f in by_day[ts].itertuples():
+                if f.side > 0:
+                    qty = f.qty / before * size
+                    puts[f.symbol] = puts.get(f.symbol, 0.0) + qty
+                    spent += qty * f.price
+                else:
+                    # The rule always sells the whole holding of a put.
+                    qty = puts.pop(f.symbol)
+                cash -= f.side * qty * f.price
+            # A shortfall sells the book, and a surplus buys it: no cash is left either way.
+            units, cash = units + cash / book.at[ts], 0.0
+        out.append(units * book.at[ts] + sum(puts.values()) * mark.at[ts])
+    return pd.Series(out, index=spot.index), spent
+
+
 def cross_hedge_lines(trigger=sweep.LADDER_MONETISE_DRAWDOWN, strike=CROSS_STRIKE):
     # ============================================================================
     # THE SPY BOOK UNDER EACH HEDGE UNDERLYING, AT AN EQUAL PREMIUM BUDGET.
     # Called by the figure and the page values, so both read the same numbers.
     #
-    # The simulator holds the underlying it hedges, so a QQQ-put run is a QQQ book. Its hedge
-    # OVERLAY is the run's equity less the QQQ it holds: the put programme's whole gain or loss,
-    # premium included. Divided by the underlying's first close, that is the overlay per unit of
-    # notional, and applied to the SPY book's starting value it becomes "SPY hedged with QQQ puts".
+    # The simulator holds the underlying it hedges, so a QQQ-put run is a QQQ book. Its option trades
+    # are therefore replayed on the SPY book (replay_on_book), which pays for every put by selling
+    # SPY and buys SPY with every surplus. Until 13-08 this was the run's equity less the QQQ it held,
+    # which only works while the holding never changes.
     #
     # EQUAL BUDGET. Each programme is sized to its own underlying's put price, so over 2026 at
     # 0.90x SPY's spends 8.8% of starting value on premium, QQQ's 4.4% and SMH's 63.1% (measured
-    # 2026-12-06). Compared raw, the SMH line would mostly show seven times the spending. Each
-    # overlay is therefore scaled so that its TOTAL premium over the window equals the SPY
-    # programme's: a fixed hedge budget spent on different puts, which is the question asked.
-    # Returns {underlying: dict(equity, overlay, scale, run, spend_pct)} in SPY price units.
+    # 2026-12-06, before the 75% size). Compared raw, the SMH line would mostly show seven times the
+    # spending. Each programme is therefore scaled so that its TOTAL premium over the window equals
+    # the SPY programme's: a fixed hedge budget spent on different puts, which is the question asked.
+    # Returns {underlying: dict(res, equity, scale, spend_pct)} in SPY price units.
     # ============================================================================
     book = window_2026(CROSS_BOOK)[0]
     out = {}
     ref_spend = None
+    # The book's own programme comes first: it is the reference, so its scale is exactly 1.
     for sym in UNDERLYINGS_2026:
         res = _run_2026(sym, strike, trigger)
-        spot = res["spot"]
-        # Premium paid over the window as a share of the underlying's first close.
-        spend_pct = float(premium_spend(res, sym).sum() / spot.iloc[0])
+        prices = book.reindex(res["spot"].index).ffill()
+        scale = 1.0
+        equity, spent = replay_on_book(res, sym, prices, scale)
         if sym == CROSS_BOOK:
-            ref_spend = spend_pct
-        out[sym] = dict(res=res, spend_pct=spend_pct, spot=spot)
-    for sym, d in out.items():
-        # The book's own programme is the reference, so its scale is exactly 1.
-        scale = 1.0 if sym == CROSS_BOOK else ref_spend / d["spend_pct"]
-        eq = d["res"]["series"]["equity"]
-        # Overlay per unit notional, aligned to the SPY book's dates (all three share the calendar).
-        overlay = ((eq - d["spot"]) / d["spot"].iloc[0]).reindex(book.index).ffill().fillna(0.0)
-        d.update(scale=scale, overlay=overlay,
-                 equity=book + scale * overlay * float(book.iloc[0]))
+            ref_spend = spent
+            if not np.allclose(equity, res["series"]["equity"].astype(float), rtol=1e-6):
+                raise ValueError("the replayed SPY programme differs from its own run")
+        # The scale changes how much of the book is left to hedge, so it is found by repetition.
+        while abs(spent / ref_spend - 1) > 1e-6:
+            scale *= ref_spend / spent
+            equity, spent = replay_on_book(res, sym, prices, scale)
+        out[sym] = dict(res=res, spend_pct=spent / float(book.iloc[0]), spot=res["spot"],
+                        scale=scale, equity=equity)
     return book, out
 
 
@@ -747,11 +830,12 @@ def fig_cross_hedge(trigger=sweep.LADDER_MONETISE_DRAWDOWN, events=None, title="
 # Heading phrase -> figure stem(s), merged into option_grid_sweep.FIGURE_AT. Each phrase must be
 # unique to one h2 of the write-up, or the build fails (build_report._split_sections).
 FIGURE_AT = {
-    # Order set 2026-11-14: mean grid, median grid, the strike scatter, then the pooled surface.
-    "twenty random windows": ["ext_random_heatmap", "ext_random_median", "ext_random_fit",
-                              "ext_random_contour"],
-    # The restarted grid behind the main report's surface (2026-12-22).
-    "Restarted in every window": "ext_fresh_median",
+    # The restarted grid behind the main report's surface (2026-12-22), and since 2026-12-26 the only
+    # grid of strikes and triggers on the page: the twenty random windows are gone (user).
+    "median score of every strike and trigger": "ext_fresh_median",
+    # The same grid for each type of window, one below the other on one colour scale (2026-12-26).
+    "fitted optimum differs between types of window": [
+        "ext_fresh_all", "ext_fresh_drawdown", "ext_fresh_mixed", "ext_fresh_calm"],
     # Not "Iran war": since 2026-11-14 that phrase is also in the parent section's heading.
     # Heading phrase updated 2026-12-06 with the section's rewrite for the AI sell-off (13-04);
     # SMH added as the third figure of each 2026 set.
@@ -761,7 +845,7 @@ FIGURE_AT = {
     # heading each, so the main report can link to the one it means.
     "Altering the strike of the SPY hedge": "y2026_spy",
     "Summary comparison": "y2026_cross",
-    "SPY hedged with SPY puts": "y2026_spy_alone",
+    # SPY's own 0.90x chart is gone since 2026-12-26 (user): it repeated the four-strike chart above.
     "QQQ hedged with QQQ puts": "y2026_qqq",
     "SMH hedged with SMH puts": "y2026_smh",
     "energy diversifier funded by": ["y2026_energy_spy", "y2026_energy_qqq", "y2026_energy_smh"],
@@ -782,40 +866,34 @@ def _median_contour_args(scores):
 
 def build_extension_figures(trigger=sweep.LADDER_MONETISE_DRAWDOWN):
     """Every figure this plan adds to the page, from persisted runs plus six short fresh ones."""
-    scores = pd.read_csv(EXT_DIR / "scores_random.csv")
-    trials = int(scores["config"].nunique())
-    fit, opt, bounds, _points, _layers = fit_random(scores, trigger)
-    # The strike scatter is drawn at the ROBUST trigger (8%), the depth the section concludes on,
-    # rather than the 10% illustration trigger (2026-11-14).
-    points, layers = sweep.fit_strike_layers(scores, ROBUST_TRIGGER)
-    n = scores["window"].nunique()
-    figs = {
-        "ext_random_heatmap": gridfig.fig_grid_heatmap(
-            scores, trial_count=trials,
-            title=f"Mean Relative Score over {n} Random Windows, by Strike and Trigger"),
-        "ext_random_median": gridfig.fig_grid_heatmap(
-            scores, trial_count=trials, aggfunc="median",
-            title=f"Median Relative Score over {n} Random Windows, by Strike and Trigger"),
-        "ext_random_fit": gridfig.fig_strike_fit_layers(
-            points, layers, active=[list(layers)[2]], trial_count=trials,
-            colour_by="kind", show_median=True,
-            subtitle=(f"Trigger fixed at {ROBUST_TRIGGER:.0%}; {n} random windows, overlap "
-                      f"allowed. Crosses mark the median across windows."),
-            title="Relative Score against Moneyness over Random Windows, with the P-spline"),
-        "ext_random_contour": gridfig.fig_pooled_contour(
-            *_median_contour_args(scores), trial_count=trials,
-            colourbar_title="Fitted<br>median score",
-            title="Pooled Fitted Surface of the Median Score over Random Windows",
-            subtitle=("Height is the fitted median relative score across the random windows "
-                      "(SPY = 1.0).")),
-    }
+    figs = {}
     # Deferred: that module imports this one. It owns the restarted grid because it owns the choice.
-    from pipelines.put_hedging_report import fresh_grid
+    from pipelines.put_hedging_report import fresh_grid, median_surface
     fresh = fresh_grid()
     figs["ext_fresh_median"] = gridfig.fig_grid_heatmap(
-        fresh, trial_count=int(fresh["config"].nunique()), aggfunc="median",
-        title=f"Median Relative Score of {fresh['window'].nunique()} One-Year Hedges, Each "
-              "Started Afresh")
+        fresh, trial_count=int(fresh["config"].nunique()), aggfunc="median", calibrate=True,
+        note="Colours run from the lowest median to the highest.",
+        title=f"Median Relative Score of {fresh['window'].nunique()} One-Year Hedges, by Strike and Trigger")
+    # THE MAIN REPORT'S SURFACE, SPLIT BY TYPE OF WINDOW (2026-12-26, user). One scale serves all
+    # four, so a colour means the same score on each. It runs from the lowest median tested in any of
+    # them to the highest, so that the full range of colour is used, and a dashed line marks SPY's
+    # score. The tested medians are printed on
+    # top, because the smooth surface alone suggested a best trigger that no single cell supports.
+    split = {"all": fresh, **{k: fresh[fresh["kind"] == k] for k in
+                              (scoring.DRAWDOWN, scoring.MIXED, scoring.CALM)}}
+    tested = [part[~part["blind_roll"]].groupby(["floor", "monetise_drawdown"])["score"].median()
+              for part in split.values()]
+    span = (np.floor(min(m.min() for m in tested) * 50) / 50, np.ceil(max(m.max() for m in tested) * 50) / 50)
+    for kind, part in split.items():
+        fit, med, opt, bounds = median_surface(part)
+        name = "All" if kind == "all" else kind.capitalize()
+        figs[f"ext_fresh_{kind}"] = gridfig.fig_pooled_contour(
+            fit, med, opt, bounds,
+            trial_count=int(fresh["config"].nunique()), limits=span, values=True,
+            colourbar_title="Fitted<br>median score",
+            title=f"Median Score by Strike and Trigger, {name} Windows ({part['window'].nunique()})",
+            subtitle="One-year hedges, each started afresh. One colour scale for all four charts, "
+                     "from their lowest median to their highest. Dashed line = SPY's score of 1.0.")
     energy = load_energy()
     events = load_events()
     budget_label = sweep.config_label(sweep.BUDGET_MONEYNESS, trigger)
@@ -830,18 +908,10 @@ def build_extension_figures(trigger=sweep.LADDER_MONETISE_DRAWDOWN):
         strikes_txt = ("Four Strikes" if symbol == CROSS_BOOK else
                        f"the {CROSS_STRIKE:.2f}x Strike")
         figs[f"y2026_{key}"] = gridfig.fig_moneyness_stack(
-            stack_runs, spot, reentry_iv=sweep.LADDER_REENTRY_IV, underlying=symbol,
-            events=events,
-            title=(f"{symbol}, 2026 to Date: Monetise at a {trigger:.0%} Drawdown, {strikes_txt} "
-                   f"Sized to the {sweep.BUDGET_MONEYNESS:.2f}x Premium"))
-        if symbol == CROSS_BOOK:
-            # SPY at the cross-hedge strike alone, to sit beside QQQ and SMH (2026-12-22).
-            figs[f"y2026_{key}_alone"] = gridfig.fig_moneyness_stack(
-                illustrative_runs(symbol, trigger, strikes=(CROSS_STRIKE,)), spot,
-                reentry_iv=sweep.LADDER_REENTRY_IV, underlying=symbol, events=events,
-                title=(f"{symbol}, 2026 to Date: Monetise at a {trigger:.0%} Drawdown, the "
-                       f"{CROSS_STRIKE:.2f}x Strike Sized to the {sweep.BUDGET_MONEYNESS:.2f}x "
-                       "Premium"))
+            stack_runs, spot, reentry_iv=reentry_level(symbol), underlying=symbol,
+            events=events, positions=True,
+            title=(f"{symbol}, 2026 to Date: Monetise at the {trigger:.0%} Trigger, {strikes_txt} "
+                   f"Sized to {sweep.HEDGE_SIZE:.0%} of the {sweep.BUDGET_MONEYNESS:.2f}x Premium"))
         # The 8% against the 10% trigger on the two nearest strikes. Same strike, same colour;
         # the shallower trigger is dashed (option_grid_figures.moneyness_styles).
         pair = {}
@@ -849,7 +919,8 @@ def build_extension_figures(trigger=sweep.LADDER_MONETISE_DRAWDOWN):
             for trig in sorted(TRIGGERS_2026, reverse=True):
                 pair[sweep.config_label(f, trig)] = _run_2026(symbol, f, trig)
         figs[f"y2026_trigger_{key}"] = gridfig.fig_moneyness_stack(
-            pair, spot, reentry_iv=sweep.LADDER_REENTRY_IV, underlying=symbol, events=events,
+            pair, spot, reentry_iv=reentry_level(symbol), underlying=symbol, events=events,
+            positions=True,
             title=(f"{symbol}, 2026 to Date: an {min(TRIGGERS_2026):.0%} against a "
                    f"{max(TRIGGERS_2026):.0%} Drawdown Trigger"))
         spend = premium_spend(runs[budget_label], symbol)
@@ -1018,8 +1089,13 @@ def page_values(trigger=sweep.LADDER_MONETISE_DRAWDOWN):
             v["att_opened"], v["att_expiry"] = _day(a.attrs["opened"]), _day(a.attrs["expiry"])
             v["att_bars_left"] = str(int(at["bars_left"]))
             v["att_iv_open"] = f"{a['base_iv'].iloc[0]:.2f}"
+            px = a["spot_px"]
+            v["att_open_px"], v["att_feb_px"] = f"{px.iloc[0]:.2f}", f"{px['2026-02-09']:.2f}"
+            v["att_trough_px"] = f"{px[trough]:.2f}"
+            v["att_above"] = f"{int((px.iloc[1:] > px.iloc[0]).sum())} of the {len(px) - 1}"
             v["att_iv_trough"] = f"{at['base_iv']:.2f}"
         v[f"att_{int(round(f * 100)):03d}_mult"] = f"{at['multiple']:.2f}"
+        v[f"att_{int(round(f * 100)):03d}_feb"] = f"{-a.loc['2026-02-09', 'spot']:.1f}"
         v[f"att_{int(round(f * 100)):03d}_full"] = f"{at['multiple_full_tenor']:.1f}"
         v[f"att_{int(round(f * 100)):03d}_spot"] = _sgn(at['spot'], 1)
         v[f"att_{int(round(f * 100)):03d}_vol"] = _sgn(at['vol_level'], 1)
@@ -1049,21 +1125,14 @@ def page_values(trigger=sweep.LADDER_MONETISE_DRAWDOWN):
                 v[f"{key}_fired"] = fired
     v["trigger_table"] = _md_table(["underlying", "strike", "trigger", "return",
                                     "max drawdown", "monetised"], rows)
-    # How often the shallower trigger outscored the deeper one in the persisted grids, per
-    # (window, strike) cell: the six indicative windows and the twenty random ones.
+    # How often the shallower trigger outscored the deeper one over the one-year windows, per
+    # (window, strike) cell. Deferred import, as that module imports this one.
+    from pipelines.put_hedging_report import fresh_grid
     lo, hi = sorted(TRIGGERS_2026)
-    for key, path in (("ind", sweep.OUT_DIR / "scores_tidy.csv"),
-                      ("rnd", EXT_DIR / "scores_random.csv")):
-        if not path.exists():
-            v[f"t_beats_{key}"], v[f"t_cells_{key}"] = "n/a", "n/a"
-            continue
-        sc = pd.read_csv(path)
-        sc = sc[np.isclose(sc["monetise_drawdown"].fillna(-1), lo)
-                | np.isclose(sc["monetise_drawdown"].fillna(-1), hi)]
-        piv = sc.pivot_table(index=["window", "floor"], columns="monetise_drawdown",
-                             values="score").dropna()
-        wins = int((piv.iloc[:, 0] > piv.iloc[:, 1]).sum())
-        v[f"t_beats_{key}"], v[f"t_cells_{key}"] = str(wins), str(len(piv))
+    sc = fresh_grid().pivot_table(index=["window", "floor"], columns="monetise_drawdown", values="score")
+    ahead = (sc[lo] - sc[hi]).round(9)
+    v["t_cells"], v["t_same"] = f"{len(ahead):,}", f"{int((ahead == 0).sum()):,}"
+    v["t_lo"], v["t_hi"] = f"{int((ahead > 0).sum()):,}", f"{int((ahead < 0).sum()):,}"
 
     # ---- the energy diversifier ----
     rows, brows = [], []
@@ -1163,7 +1232,7 @@ def main():
     load_energy()
     sweep_new_strikes(persist=True)
     results = load_extended()
-    spot, _iv = sweep.load_full()
+    spot = sweep.load_full()[0].loc[:sweep.LAST_SCORED]
     windows, scores = score_random(results, spot)
     EXT_DIR.mkdir(parents=True, exist_ok=True)
     scores.to_csv(EXT_DIR / "scores_random.csv", index=False)

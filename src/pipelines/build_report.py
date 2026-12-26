@@ -426,6 +426,36 @@ window.addEventListener("load", function () {
 </script>"""
 
 
+# Opt in for reports with long Plotly subtitles. The same heading can wrap in
+# native HTML on small screens without changing desktop figures or export images.
+NARROW_TITLES = r"""
+<style>
+  .figure .narrow-title { display: none; }
+  @media (max-width: 699px) {
+    .figure .narrow-title { display: block; font-weight: 600; line-height: 1.35; }
+    .figure .narrow-title small { display: block; margin-top: .45rem; font-weight: 400; }
+    .figure .gtitle { visibility: hidden; }
+    header.page, .toc { overflow-wrap: anywhere; }
+  }
+</style>
+<script>
+window.addEventListener("load", function () {
+  document.querySelectorAll(".figure .plotly-graph-div").forEach(function (gd) {
+    const title = gd.layout && gd.layout.title && gd.layout.title.text;
+    if (!title) return;
+    // The title builder wraps the headline and each subtitle line separately.
+    const lines = title.split("<br>");
+    const caption = document.createElement("div"), sub = document.createElement("small");
+    caption.className = "narrow-title";
+    caption.textContent = lines.filter(x => !x.startsWith("<sub>")).join(" ");
+    sub.textContent = lines.filter(x => x.startsWith("<sub>")).map(x => x.slice(5,-6)).join(" ");
+    caption.appendChild(sub);
+    gd.closest(".figure").prepend(caption);
+  });
+});
+</script>"""
+
+
 def _figure_divs(figures):
     # Render each figure ONCE to a bare div. include_plotlyjs=False because the page loads the
     # vendored copy a single time below; inlining it per figure would add ~4 MB five times over.

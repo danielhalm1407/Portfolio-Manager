@@ -64,7 +64,59 @@ window.addEventListener("load", function () {
     gd.data.forEach(function (t) {
       if (t.meta && t.meta.key) on[t.meta.key] = t.visible !== "legendonly";
     });
-    if (!Object.keys(on).length) return;
+    // Points that speak only when the pointer is on them: trades, and dated events, whose markers
+    // also carry a printed label ("markers+text"). Taken for lines, every event on the chart answered
+    // wherever the pointer was (fixed 2026-12-26, user).
+    function isPoint(t) { return /markers/.test(t.mode) && !/lines/.test(t.mode); }
+    // A chart with events and one box per day needs the hover rule even without any switches.
+    var base = gd.layout.hovermode;
+    var dated = base === "x unified" && gd.data.some(function (t) {
+      return isPoint(t) && /^event: /.test(t.legendgroup || "");
+    });
+    if (!Object.keys(on).length && !dated) return;
+
+    // A scatter comparison uses the same switches but has no time axis.
+    // SVG hatching leaves a translucent fallback for renderers without patterns.
+    var comparison = gd.layout.meta && gd.layout.meta.pointComparison;
+    if (comparison) {
+      function hatchCalm() {
+        var ns = "http://www.w3.org/2000/svg";
+        var defs = gd.querySelector("svg.main-svg defs");
+        if (!defs) return;
+        // Identical calm results occupy one position. Interleave the visible
+        // strategy colours there instead of letting the last trace hide the rest.
+        var colours = Array.from(new Set(gd.data.filter(t => t.meta && t.meta.sharedCalm &&
+          t.visible !== "legendonly" && t.visible !== false).map(t => t.marker.color)));
+        gd.querySelectorAll(".scatterlayer .point, .legendpoints .scatterpts").forEach(function (el) {
+          var data = el.__data__, t = data && (data.trace || (data[0] && data[0].trace));
+          if (!t || !t.meta || !(/^Calm(\\||$)/.test(t.meta.key || "") || t.meta.keys.includes("Calm"))) return;
+          var colour = t.marker.color, stripes = t.meta.sharedCalm && colours.length ? colours : [colour];
+          var id = gd.id + "-hatch-" + stripes.map(c => c.replace(/[^a-z0-9]/gi, "")).join("-");
+          var gap = stripes.length > 1 ? 3 : 5;
+          if (!document.getElementById(id)) {
+            var pattern = document.createElementNS(ns, "pattern");
+            pattern.id = id;
+            pattern.setAttribute("width", gap * stripes.length);
+            pattern.setAttribute("height", 5);
+            pattern.setAttribute("patternTransform", "rotate(45)");
+            pattern.setAttribute("patternUnits", "userSpaceOnUse");
+            stripes.forEach(function (c, i) {
+              var path = document.createElementNS(ns, "path");
+              path.setAttribute("d", "M" + (1 + i * gap) + " 0v5");
+              path.setAttribute("stroke", c);
+              path.setAttribute("stroke-width", 2);
+              pattern.appendChild(path);
+            });
+            defs.appendChild(pattern);
+          }
+          el.style.fill = "url(#" + id + ")";
+          el.style.stroke = stripes.length > 1 ? t.marker.line.color : colour;
+          el.style.opacity = 1;
+        });
+      }
+      gd.on("plotly_afterplot", hatchCalm);
+      hatchCalm();
+    }
 
     // Is the pointer on a trade? Markers sit in several panels, so each is placed by its own axes.
     function onTrade(e) {
@@ -74,7 +126,7 @@ window.addEventListener("load", function () {
       var px = (e.clientX - box.left) * k, py = (e.clientY - box.top) * k;
       gd.calcdata.forEach(function (cd) {
         var t = cd[0] && cd[0].trace;
-        if (hit || !t || t.visible !== true || t.mode !== "markers" || t.opacity === 0) return;
+        if (hit || !t || t.visible !== true || !isPoint(t) || t.opacity === 0) return;
         var xa = gd._fullLayout["xaxis" + t.xaxis.slice(1)], ya = gd._fullLayout["yaxis" + t.yaxis.slice(1)];
         hit = cd.some(function (p) {
           return Math.hypot(xa._offset + xa.c2p(p.x) - px, ya._offset + ya.c2p(p.y) - py) < 9;
@@ -85,7 +137,7 @@ window.addEventListener("load", function () {
     // Runs before Plotly's own handler sees the move. It sets Plotly's resolved values directly,
     // because a relayout on every move would redraw the whole chart.
     gd.addEventListener("mousemove", function (e) {
-      if (!gd._fullLayout || !gd.calcdata || e.buttons) return;
+      if (comparison || !gd._fullLayout || !gd.calcdata || e.buttons) return;
       var trade = onTrade(e), mode = trade ? "closest" : "x unified";
       // Plotly clears only the kind of label it is about to draw, so the other kind would stay.
       if (gd._fullLayout.hovermode !== mode) {
@@ -96,7 +148,7 @@ window.addEventListener("load", function () {
         // "skip" set by the figure itself stays: those traces have nothing to say. It is read from the
         // figure's own data, as Plotly carries values over between its resolved copies.
         var own = (gd.data[t.index] || {}).hoverinfo || "all";
-        t.hoverinfo = (t.mode === "markers") === trade ? own : "skip";
+        t.hoverinfo = isPoint(t) === trade ? own : "skip";
       });
     }, true);
 
@@ -124,5 +176,155 @@ window.addEventListener("load", function () {
       return false;
     });
   });
+});
+</script>"""
+
+
+# Fills a marker with dots or hatching, which Plotly offers for areas but not for markers. A trace asks
+# for one with ``meta={"texture": "dots"}`` or ``"hatch"``; without the script it stays a plain ring.
+TEXTURE_SCRIPT = """
+<script>
+window.addEventListener("load", function () {
+  var ns = "http://www.w3.org/2000/svg";
+  document.querySelectorAll(".plotly-graph-div").forEach(function (gd) {
+    if (!gd.on || !gd.data || !gd.data.some(t => t.meta && t.meta.texture)) return;
+    function fill() {
+      var defs = gd.querySelector("svg.main-svg defs");
+      if (!defs) return;
+      gd.querySelectorAll(".scatterlayer .point, .legendpoints .scatterpts").forEach(function (el) {
+        var data = el.__data__, t = data && (data.trace || (data[0] && data[0].trace));
+        // Only the first point of a series carries its trace. The rest read it from their group.
+        var group = el.parentNode.__data__;
+        if (!t && group && group[0]) t = group[0].trace;
+        var texture = t && t.meta && t.meta.texture;
+        if (!texture) return;
+        var id = gd.id + "-" + texture;
+        if (!document.getElementById(id)) {
+          var pattern = document.createElementNS(ns, "pattern"), dots = texture === "dots";
+          pattern.id = id;
+          pattern.setAttribute("width", dots ? 3.6 : 4);
+          pattern.setAttribute("height", dots ? 3.6 : 4);
+          pattern.setAttribute("patternUnits", "userSpaceOnUse");
+          pattern.setAttribute("patternTransform", "rotate(45)");
+          var mark = document.createElementNS(ns, dots ? "circle" : "path");
+          if (dots) { mark.setAttribute("cx", 1.8); mark.setAttribute("cy", 1.8); mark.setAttribute("r", 0.95);
+                      mark.setAttribute("fill", t.marker.color); }
+          else { mark.setAttribute("d", "M1 0v4"); mark.setAttribute("stroke", t.marker.color);
+                 mark.setAttribute("stroke-width", 1.6); }
+          pattern.appendChild(mark);
+          defs.appendChild(pattern);
+        }
+        el.style.fill = "url(#" + id + ")";
+      });
+    }
+    gd.on("plotly_afterplot", fill);
+    fill();
+  });
+});
+</script>"""
+
+
+def as_tab(fig, group, name):
+    """Make ``fig`` one of several figures shown in the same place, chosen by a button.
+
+    Figures with the same ``group`` share one row of buttons, in page order, and the first opens.
+    Each is a whole figure, because a period counted from its own first day needs its own numbers
+    and not a zoom of a longer chart. Without ``TAB_SCRIPT`` they simply follow one another.
+    """
+    fig.update_layout(meta={**(fig.layout.meta or {}), "tabs": group, "tab": name})
+    return fig
+
+
+# Add it AFTER the page's other scripts, which size and caption each figure while it can still be seen.
+TAB_SCRIPT = """
+<style>
+  .tabs { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 .75rem; }
+  .tabs button { font: inherit; font-size: .9rem; color: inherit; background: rgba(255,255,255,.05);
+                 border: 1px solid rgba(255,255,255,.25); border-radius: 4px; padding: .35rem .8rem;
+                 cursor: pointer; }
+  .tabs button[aria-pressed="true"] { background: rgba(255,255,255,.2); border-color: currentColor; }
+</style>
+<script>
+window.addEventListener("load", function () {
+  var groups = {};
+  document.querySelectorAll(".figure .plotly-graph-div").forEach(function (gd) {
+    var meta = gd.layout && gd.layout.meta;
+    if (meta && meta.tabs) (groups[meta.tabs] = groups[meta.tabs] || []).push(gd);
+  });
+  // The state of every legend switch on one chart, by name.
+  function switches(gd) {
+    var out = {};
+    gd.data.forEach(function (t, i) {
+      if (t.meta && t.meta.key) out[t.meta.key] = {on: t.visible !== "legendonly", index: i};
+    });
+    return out;
+  }
+  Object.keys(groups).forEach(function (name) {
+    var figs = groups[name], shown = 0, bar = document.createElement("div");
+    bar.className = "tabs";
+    bar.setAttribute("role", "group");
+    bar.setAttribute("aria-label", "Period shown");
+    function show(next) {
+      // A reader's own choice of lines carries over, so two periods compare the same things.
+      var from = switches(figs[shown]), to = switches(figs[next]), gd = figs[next];
+      figs.forEach(function (g, i) {
+        g.closest(".figure").style.display = i === next ? "" : "none";
+        bar.children[i].setAttribute("aria-pressed", String(i === next));
+      });
+      gd.closest(".figure").prepend(bar);
+      Object.keys(to).forEach(function (key) {
+        if (next !== shown && from[key] && from[key].on !== to[key].on) {
+          gd.emit("plotly_legendclick", {curveNumber: to[key].index});
+        }
+      });
+      shown = next;
+      // The window may have changed size while this chart was hidden.
+      Plotly.Plots.resize(gd);
+    }
+    figs.forEach(function (gd, i) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.textContent = gd.layout.meta.tab;
+      button.addEventListener("click", function () { show(i); button.focus(); });
+      bar.appendChild(button);
+    });
+    show(0);
+  });
+});
+</script>"""
+
+
+# The put study uses ordinal dates in both the unified hover and the trade readout.
+# The page can contain many figures, each with its own Plotly event listener.
+ORDINAL_DATES = r"""
+<script>
+window.addEventListener("load", function () {
+    // Plotly date tokens lack ordinal days. Format only visible text, keeping
+    // the original dates for the trading calendar, zoom and CSV exports.
+    const months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+    function ordinal(day) {
+      const d = Number(day);
+      return d + ((d >= 11 && d <= 13) ? "th" : (["th","st","nd","rd"][d % 10] || "th"));
+    }
+    function formatDates(root) {
+      const nodes = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      while (nodes.nextNode()) {
+        const n = nodes.currentNode;
+        const formatted = n.data.replace(/\b(\d{4})-(\d\d)-(\d\d)\b/g,
+          (_, y, m, d) => ordinal(d) + " " + months[Number(m)-1] + " " + y)
+          .replace(/\b(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/g,
+            (_, d, m) => ordinal(d) + " " + m);
+        if (formatted !== n.data) n.data = formatted;
+      }
+    }
+    document.querySelectorAll(".plotly-graph-div").forEach(function (gd) {
+      // Plotly can replace the hover label after the hover event, including
+      // during a redraw. Observe only that layer. Formatting is idempotent.
+      const layer = gd.querySelector(".hoverlayer");
+      if (layer) new MutationObserver(() => formatDates(layer))
+        .observe(layer, {subtree: true, childList: true, characterData: true});
+    });
+    document.querySelectorAll("td:first-child").forEach(formatDates);
+
 });
 </script>"""

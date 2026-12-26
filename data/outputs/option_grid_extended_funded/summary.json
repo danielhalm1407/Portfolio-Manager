@@ -1,0 +1,21 @@
+{
+ "n_windows": 20,
+ "effective_non_overlapping": 12,
+ "kinds": {
+  "mixed": 11,
+  "drawdown": 5,
+  "calm": 4
+ },
+ "trials": 91,
+ "pooled_demeaned_optimum": {
+  "floor": 0.7,
+  "dd": 0.2
+ },
+ "raw_mean_argmax": {
+  "floor": 0.8,
+  "dd": 0.2,
+  "score": 1.260493305436371
+ },
+ "pspline_r2": 0.010671824845625344,
+ "surface_r2": 0.018970702165332698
+}

@@ -33,7 +33,10 @@ windows it is scored on. That is the deliberate first stage, not a defect to apo
 13-03's CPCV is where it gets tested. Nothing here may be described as a validated result.
 """
 
+import functools
+import os
 import time
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -44,9 +47,12 @@ from portutils.portfolio.narrow_ledger import NarrowLedger
 from portutils.portfolio.rules import BuyAndHoldRule
 from portutils.portfolio.simulator import PortfolioSimulator
 from portutils.strategies import scoring, surface
+from portutils.strategies.blotter import positions, put_trade_details
+from portutils.strategies.instruments.vol import SPIKE_SPEED
 from portutils.strategies.rules.options import (BudgetMatchedPutRule, PortfolioBudgetPutRule,
                                                 ProtectivePutRule, SellToFundRule)
 from portutils.viz import theme
+from portutils.viz.legend_filters import FILTER_SCRIPT, ORDINAL_DATES, TAB_SCRIPT, TEXTURE_SCRIPT
 
 # The figure builders. Imported at module scope and not deferred: there is no cycle —
 # option_grid_figures imports option_probe_figures and this module, never the other way round.
@@ -56,7 +62,7 @@ import pipelines.option_grid_figures as gridfig
 # heading -> figure guard, the link rewriting and the page CSS cannot drift between the three.
 # No cycle: build_report imports option_probe_figures' build_all lazily and only when it is given
 # no figures, which this module never does.
-from pipelines.build_report import build_report
+from pipelines.build_report import NARROW_TITLES, build_report
 
 # The loaders and the shared carry constants live in 13-01's batch runner and the probe figure
 # module. IMPORTED, never re-derived: a second copy of "which bars are the run window" is a
@@ -107,7 +113,9 @@ MONETISE_DRAWDOWN_GRID = (None, 0.06, 0.08, 0.10, 0.12, 0.16, 0.20)
 # The single illustrative depth build-order step 2 arms, so that step introduces ONE new thing.
 # Same value 13-01's batch used, deliberately: step 2's figure is then readable against 13-01's
 # own full-history run rather than against nothing.
-LADDER_MONETISE_DRAWDOWN = 0.10
+# 8% since 2026-12-26 (user), in place of that 10%: the page illustrated one trigger and followed
+# another. Every chart now shows the rule the reports follow, and 10% appears only as a comparison.
+LADDER_MONETISE_DRAWDOWN = 0.08
 
 # The re-entry gate and the unhedged ceiling, held FIXED across every configuration here. They
 # are 13-01 parameters, not 13-02 axes — this plan sweeps moneyness and monetisation drawdown and
@@ -324,6 +332,70 @@ def run_config(floor=0.90, monetise_drawdown=None, window=None, rule_cls=BudgetM
     }
 
 
+# ============================================================================
+# THE SELF-FINANCED POLICY (13-08, 2026-12-25). Every run behind the main report and Appendix C
+# now goes through ``run_funded``. Until this plan both pages paid premium from cash that could go
+# negative at no charge, which is borrowing for nothing. Here the premium comes from cash first and
+# then from selling the underlying, and an early sale buys the underlying back the same day.
+#
+# The other settings are Appendix D's, unchanged, so the three pages describe one strategy: 2% on
+# each side of a put trade, the spike haircut on modelled volatility, the fall measured from the
+# price at purchase, and three quarters of the original premium budget.
+# ``run_config``'s own defaults stay as they were, so the earlier results can still be reproduced.
+# ============================================================================
+HEDGE_SIZE = 0.75
+HALF_SPREAD = 0.02
+FUNDED = dict(fund_premium=True, spike_speed=SPIKE_SPEED, half_spread=HALF_SPREAD,
+              purchase_reference=True, hedge_ratio=HEDGE_SIZE)
+
+
+def run_funded(floor=0.90, monetise_drawdown=None, *, reinvest=None, **kw):
+    """``run_config`` under the self-financed policy. Anything passed explicitly wins.
+
+    ``reinvest`` defaults to True when a trigger is set. The blind roll never sells early, and keeps
+    any surplus from an expiry in cash towards its next premium, as Appendix D's does.
+    """
+    reinvest = monetise_drawdown is not None if reinvest is None else reinvest
+    return run_config(floor=floor, monetise_drawdown=monetise_drawdown, reinvest=reinvest,
+                      **{**FUNDED, **kw})
+
+
+def explain(res, gate="IV ≤ 18%"):
+    """Add ``trade_detail`` to a run's daily frame, so that its trades carry the shared read-out."""
+    p = res["params"]
+    details = put_trade_details(res["series"], res["blotter"], p["underlying"],
+                                p["monetise_drawdown"], gate=gate)
+    res["series"]["trade_detail"] = details["detail"]
+    return res
+
+
+def early_sales(res):
+    """The rule's closes made strictly before expiry. A trigger on the settlement date can start the
+    wait, but what it collects is intrinsic value, so it is not counted as an early sale."""
+    events = res["rule"].events_frame()
+    if not len(events):
+        return events
+    early = events[(events["action"] == "close") & events["reason"].isin(["monetise", "step"])]
+    return early[early["bar"] < early["symbol"].str.extract(r"@b(\d+)")[0].astype(int)]
+
+
+def lowest_cash(res):
+    """The least cash held on any day, as a share of starting capital. Below zero is borrowing."""
+    start = float(res["series"]["equity"].astype(float).iloc[0])
+    return float((start - res["blotter"].groupby("ts")["notional"].sum().cumsum()).min()) / start
+
+
+def _sweep_job(job):
+    # Top level so worker processes can import it. ``rule`` is dropped: only the persisted artefacts
+    # travel back, and the borrowing check has to run while the blotter and series are both here.
+    floor, dd, end = job
+    res = explain(run_funded(floor, dd, window=(None, end), quiet=True))
+    if lowest_cash(res) < -1e-9:
+        raise RuntimeError(f"{config_label(floor, dd)} borrowed")
+    return {k: res[k] for k in ("params", "series", "blotter", "history")} | {
+        "width": len(res["state"].columns)}
+
+
 def slice_result(res, start, end):
     """One run's artefacts cut to a window, for a figure that reads a slice of a full-history run.
 
@@ -379,7 +451,15 @@ UNIT_OUT_DIR = PROJECT_ROOT / "data" / "outputs" / "option_grid"
 # Round 2 (2026-10-19): the guarded rerun lands in its own directory too, leaving the first
 # budget-sized run (no guard, pro-rata 5% reference) in UNGUARDED_OUT_DIR for comparison.
 UNGUARDED_OUT_DIR = PROJECT_ROOT / "data" / "outputs" / "option_grid_budget"
-OUT_DIR = PROJECT_ROOT / "data" / "outputs" / "option_grid_budget_guarded"
+GUARDED_OUT_DIR = PROJECT_ROOT / "data" / "outputs" / "option_grid_budget_guarded"
+# 13-08 (2026-12-25): the self-financed rerun. GUARDED_OUT_DIR keeps the last run that borrowed.
+OUT_DIR = PROJECT_ROOT / "data" / "outputs" / "option_grid_funded"
+# The last bar any configuration is scored on. The price cache now runs past it, so the sweep stops
+# here explicitly; the days after it are shown on the pages but play no part in a score.
+LAST_SCORED = "2026-09-18"
+# Four, however many cores there are: each worker commits over a gigabyte, and eight of them ran a
+# laptop with 6 GB of memory out of space (13-08).
+WORKERS = max(1, min(4, (os.cpu_count() or 2) // 2))
 SERIES_DIR = OUT_DIR / "series"
 BLOTTER_DIR = OUT_DIR / "blotter"
 HISTORY_DIR = OUT_DIR / "rule_history"
@@ -430,10 +510,12 @@ def sweep_grid(combinations=None, persist=True, quiet=True):
 
     results = {}
     t0 = time.perf_counter()
-    for floor, dd in combinations:
+    # Each run is independent, so they are spread over worker processes (13-08).
+    with ProcessPoolExecutor(WORKERS) as pool:
+        runs = list(pool.map(_sweep_job, [(f, d, LAST_SCORED) for f, d in combinations]))
+    for (floor, dd), res in zip(combinations, runs):
         # A FRESH Book and a FRESH NarrowLedger per call — see run_config. This loop is exactly
         # where a reused book would compound, which is why the ledger width is asserted below.
-        res = run_config(floor=floor, monetise_drawdown=dd, window=None, quiet=quiet)
         results[config_label(floor, dd)] = res
         if persist:
             slug = config_slug(floor, dd)
@@ -451,7 +533,7 @@ def sweep_grid(combinations=None, persist=True, quiet=True):
     # legs into the next and the quadratic cost 13-01.1 removed would come back compounded. A
     # constant ledger width across every run is the evidence it did not happen — asserted rather
     # than hoped for, because the symptom is a slow run and not a wrong number.
-    widths = {k: len(v["state"].columns) for k, v in results.items()}
+    widths = {k: v["width"] for k, v in results.items()}
     if len(set(widths.values())) != 1:
         raise RuntimeError(f"ledger width drifted across the sweep — state leaked: {widths}")
     return results, elapsed
@@ -703,9 +785,10 @@ COMPARE_STRIKES = (0.85, 0.95)
 # The interior knots of the layer-(ii) regression spline. Three, at the ladder's own interior
 # strikes, so each cubic piece spans a 0.05 stretch of moneyness. Fixed by hand on purpose: the
 # point that layer makes is that SOMEONE has to choose them, which is what layer (iii) removes.
-REGRESSION_SPLINE_KNOTS = (0.85, 0.90, 0.95)
+REGRESSION_SPLINE_KNOTS = (0.775, 0.85, 0.925)
 
 
+@functools.lru_cache(maxsize=1)
 def mechanism_runs(window=None):
     """Steps 1 and 2 over the GFC: the four ladder strikes, blind and armed, budget-sized.
 
@@ -715,11 +798,10 @@ def mechanism_runs(window=None):
     the standing programme instead, and the write-up says which is which.
     """
     window = GFC_WINDOW if window is None else window
-    blind = {config_label(f, None): run_config(floor=f, monetise_drawdown=None, window=window,
-                                               quiet=True)
+    blind = {config_label(f, None): explain(run_funded(f, None, window=window, quiet=True))
              for f in MONEYNESS_LADDER}
-    armed = {config_label(f, LADDER_MONETISE_DRAWDOWN): run_config(
-                 floor=f, monetise_drawdown=LADDER_MONETISE_DRAWDOWN, window=window, quiet=True)
+    armed = {config_label(f, LADDER_MONETISE_DRAWDOWN): explain(run_funded(
+                 f, LADDER_MONETISE_DRAWDOWN, window=window, quiet=True))
              for f in MONEYNESS_LADDER}
     return blind, armed
 
@@ -733,8 +815,9 @@ def reference_run(persist=True, out_dir=None):
     windows and shown as an extra row beside the grid so the two sizing answers can be read
     side by side.
     """
-    res = run_config(floor=REFERENCE_FLOOR, monetise_drawdown=LADDER_MONETISE_DRAWDOWN,
-                     rule_cls=PortfolioBudgetPutRule, budget_pct=PORTFOLIO_BUDGET_PCT, quiet=True)
+    res = explain(run_funded(REFERENCE_FLOOR, LADDER_MONETISE_DRAWDOWN, window=(None, LAST_SCORED),
+                             rule_cls=PortfolioBudgetPutRule, budget_pct=PORTFOLIO_BUDGET_PCT,
+                             quiet=True))
     if persist:
         out_dir = OUT_DIR if out_dir is None else Path(out_dir)
         ref_dir = out_dir / "reference"
@@ -772,16 +855,21 @@ def build_up_rows(scores, reference_scores=None, trigger=LADDER_MONETISE_DRAWDOW
     return pd.concat(parts, ignore_index=True)
 
 
-def fit_strike_layers(scores, trigger=LADDER_MONETISE_DRAWDOWN):
+def fit_strike_layers(scores, trigger=LADDER_MONETISE_DRAWDOWN, medians=False):
     """The three 1-D fitting layers at a FIXED trigger, over every (strike, window) observation.
 
-    Fitted to ALL the points (nine strikes x six windows), not to per-strike means: the score is
+    Fitted to ALL the points (every strike x every window), not to per-strike means: the score is
     relative to SPY on every window, so the observations share a scale and the spread above each
     strike is part of what the curve has to summarise. Returns ``(points, layers)`` in the shape
     ``gridfig.fig_strike_fit_layers`` takes.
+
+    ``medians`` (2026-12-26, user) fits the median score at each strike instead, one point per strike.
+    It is what the pages rank on, and one extreme window cannot move it.
     """
     pts = scores[np.isclose(scores["monetise_drawdown"].fillna(-1), trigger)]
     pts = pts.dropna(subset=["score"])[["floor", "window", "kind", "score"]].copy()
+    if medians:
+        pts = pts.groupby("floor", as_index=False)["score"].median()
     x, y = pts["floor"].to_numpy(), pts["score"].to_numpy()
     p_fit = surface.fit_1d(x, y)
     layers = {
@@ -793,57 +881,97 @@ def fit_strike_layers(scores, trigger=LADDER_MONETISE_DRAWDOWN):
             "colour": theme.CATEGORICAL[5], "dash": "dashdot"},
         "(iii) penalised B-spline (P-spline, GCV)": {
             "fit": p_fit, "knots": surface.pspline_knots(x),
-            "colour": theme.INK, "dash": "solid"},
+            # Orange, because the medians it runs through are white.
+            "colour": theme.CATEGORICAL[1], "dash": "solid"},
     }
     return pts, layers
+
+
+@functools.lru_cache(maxsize=1)
+def named_windows(trigger=LADDER_MONETISE_DRAWDOWN):
+    """The six named windows, each hedge STARTED ON ITS FIRST DAY (2026-12-26, user).
+
+    Until then they were slices of one hedge begun in 2006, which enters a window with whatever put it
+    happens to hold. The one-year windows restart, so these do too, and the page has one method.
+
+    Returns ``{"runs": {window: {strike: run}}, "reference": {window: run}, "scores": frame,
+    "reference_scores": frame}``, at the thirteen strikes and one trigger.
+    """
+    import pipelines.option_grid_extension as ext
+    spot, _iv = load_full()
+    runs, reference, scores, ref_scores = {}, {}, [], []
+
+    def score(window, bounds, cases):
+        out = scoring.score_grid({k: r["series"] for k, r in cases.items()}, spot, windows={window: bounds},
+                                 blotter_by_config={k: r["blotter"] for k, r in cases.items()},
+                                 underlying=UNDERLYING)
+        return out.assign(floor=out["config"].map({k: r["params"]["floor"] for k, r in cases.items()}),
+                          monetise_drawdown=trigger, blind_roll=False)
+
+    def run(k, bounds, **kw):
+        res = explain(run_funded(k, trigger, window=bounds[:2], quiet=True, **kw))
+        if lowest_cash(res) < -1e-9:
+            raise RuntimeError(f"{k} in {bounds[:2]} borrowed")
+        return res
+
+    for window, bounds in scoring.INDICATIVE_WINDOWS.items():
+        runs[window] = {k: run(k, bounds) for k in ext.EXTENDED_GRID}
+        reference[window] = run(REFERENCE_FLOOR, bounds, rule_cls=PortfolioBudgetPutRule,
+                                budget_pct=PORTFOLIO_BUDGET_PCT)
+        scores.append(score(window, bounds, {f"{k:g}×": r for k, r in runs[window].items()}))
+        ref_scores.append(score(window, bounds, {
+            f"{PORTFOLIO_BUDGET_PCT:.0%} a year, {REFERENCE_FLOOR:g}×": reference[window]}))
+    return dict(runs=runs, reference=reference, scores=pd.concat(scores, ignore_index=True),
+                reference_scores=pd.concat(ref_scores, ignore_index=True))
 
 
 # Heading -> figure(s). The headings are the INTERFACE: renaming one in the Markdown without
 # updating this map fails the build (build_report._split_sections), deliberately, because a
 # figure published under the wrong heading is worse than no figure. Since 13-02.1 a value may be a
 # LIST of stems, published in order after that section.
-WINDOW_PANEL_STEMS = [f"panel_{i}" for i in range(len(scoring.INDICATIVE_WINDOWS))]
+WINDOW_PANELS = {f"panel_{i}": w for i, w in enumerate(scoring.INDICATIVE_WINDOWS) if i}
 FIGURE_AT = {
+    # The motivation, moved here from Appendix D (13-08). Its own stems, as the grid below has others.
+    "gain that holding to expiry gives back": "rules",
+    "lowers the effective cost basis": "basis",
+    "follow a portfolio through the recovery": ["recovery", "decline", "whole"],
     # Headings revised 2026-10-19 to formal action titles, and the outline restructured
     # 2026-11-14 into six top-level sections nesting down to h6. Each key is a phrase unique to
     # one heading at ANY level; the figure lands at the end of that heading's own sub-section.
     "blind roll of deep": "step1_blind",
     "significant hedging potential": "step2_armed",
     "rescues deep strikes from time decay": "step2b_compare",
-    "three crisis and three calm windows": WINDOW_PANEL_STEMS,
-    "reduces maximum drawdown": "grid_mdd",
+    "three crisis and three calm windows": list(WINDOW_PANELS),
+    "every strike reduces maximum drawdown": "grid_mdd",
     "hedging costs become more pertinent": "grid_ret",
     "single ratio": "grid_wod",
     "common scale": "grid_score",
-    "matters most in crises": "grid_heatmap",
     "holding the drawdown trigger fixed": "fit_scatter",
     "global polynomial": "fit_poly",
     "regression spline": "fit_regspline",
     "penalised spline": "fit_pspline",
-    "optimum differs between regimes": "window_surfaces",
-    "Pooling across windows": "pooled_contour",
     "tradeable strike": "snap_slice",
-    # "three dimensions" (pooled_surface_3d) dropped from the page 2026-11-14: it repeats the
-    # pooled contour. The figure file is still written beside the others.
+    # "three dimensions" (pooled_surface_3d) dropped from the page 2026-11-14: it repeated the
+    # pooled contour. The contour, the surface per named window and the grid of means followed on
+    # 2026-12-26 (user): the page now ranks on the median over the one-year windows alone.
     "share of portfolio value": "reference_gfc",
 }
 
 
-def build_publication_figures(scores, fits, optima, bounds, snap, trials, results, spot,
-                              reference=None, reference_scores=None, mechanism=None,
-                              default_trigger=LADDER_MONETISE_DRAWDOWN):
-    """Every figure the published section carries, keyed by the stems FIGURE_AT names."""
+def build_publication_figures(spot, default_trigger=LADDER_MONETISE_DRAWDOWN):
+    """Every figure of the published section that this module owns, keyed by the stems FIGURE_AT names."""
+    from pipelines.put_hedging_report import fresh_grid, median_surface
     figs = {}
-    blind, armed = mechanism if mechanism is not None else mechanism_runs()
+    blind, armed = mechanism_runs()
     gfc_spot = spot.loc[GFC_WINDOW[0]:GFC_WINDOW[1]]
-    budget = f"sized to the {BUDGET_MONEYNESS:.2f}x premium"
+    budget = f"sized to {HEDGE_SIZE:.0%} of the {BUDGET_MONEYNESS:.2f}x premium"
 
     # ---- THE MECHANISM: GFC steps 1, 2, 2b ----
     figs["step1_blind"] = gridfig.fig_moneyness_stack(
-        blind, gfc_spot, underlying=UNDERLYING,
+        blind, gfc_spot, underlying=UNDERLYING, positions=True,
         title=f"Step 1 — blind roll, four strikes {budget}, GFC 2007-2009")
     figs["step2_armed"] = gridfig.fig_moneyness_stack(
-        armed, gfc_spot, reentry_iv=LADDER_REENTRY_IV, underlying=UNDERLYING,
+        armed, gfc_spot, reentry_iv=LADDER_REENTRY_IV, underlying=UNDERLYING, positions=True,
         title=(f"Step 2 — monetise at {default_trigger:.0%} drawdown, re-enter under "
                f"{LADDER_REENTRY_IV:.2f} IV, four strikes {budget}, GFC 2007-2009"))
     compare = {}
@@ -851,92 +979,257 @@ def build_publication_figures(scores, fits, optima, bounds, snap, trials, result
         compare[config_label(f, None)] = blind[config_label(f, None)]
         compare[config_label(f, default_trigger)] = armed[config_label(f, default_trigger)]
     figs["step2b_compare"] = gridfig.fig_moneyness_stack(
-        compare, gfc_spot, reentry_iv=LADDER_REENTRY_IV, underlying=UNDERLYING,
+        compare, gfc_spot, reentry_iv=LADDER_REENTRY_IV, underlying=UNDERLYING, positions=True,
         title=(f"Step 2b — blind roll against monetisation, {COMPARE_STRIKES[0]:.2f}x and "
                f"{COMPARE_STRIKES[1]:.2f}x only, GFC 2007-2009"))
 
-    # ---- THE MECHANISM, WINDOW BY WINDOW: slices of the standing full-history programme ----
-    for stem, (window, (start, end, kind)) in zip(WINDOW_PANEL_STEMS,
-                                                 scoring.INDICATIVE_WINDOWS.items()):
-        sliced = {lab: slice_result(results[lab], start, end)
-                  for lab in (config_label(f, default_trigger) for f in MONEYNESS_LADDER)}
+    # ---- THE MECHANISM, WINDOW BY WINDOW: a hedge started on each window's first day ----
+    # The GFC has no panel of its own: started afresh, it is the figure of step 2.
+    named = named_windows(default_trigger)
+    for stem, window in WINDOW_PANELS.items():
+        start, end, kind = scoring.INDICATIVE_WINDOWS[window]
         figs[stem] = gridfig.fig_moneyness_stack(
-            sliced, spot.loc[start:end], reentry_iv=LADDER_REENTRY_IV, underlying=UNDERLYING,
+            {config_label(f, default_trigger): named["runs"][window][f] for f in MONEYNESS_LADDER},
+            spot.loc[start:end], reentry_iv=LADDER_REENTRY_IV, underlying=UNDERLYING, positions=True,
             title=(f"{window} ({kind}) — monetise at {default_trigger:.0%} drawdown, four "
                    f"strikes {budget}"))
 
     # ---- THE SCORE, BUILT UP ONE INGREDIENT AT A TIME ----
     # STRIKE against WINDOW, at the default trigger depth, colour normalised per window. This is
-    # the readable cross-section of the grid: the full 63-row config axis would be a heatmap
+    # the readable cross-section of the grid: the full config axis would be a heatmap
     # taller than the page, and the narrative at that heading is about how a strike reads
     # differently in each regime rather than about the trigger axis. (13-02's comment on its
     # single `window_grids` figure, which these four build-up grids replace.)
-    rows = build_up_rows(scores, reference_scores, default_trigger)
-    common = dict(trial_count=trials, normalise="column", note="SPY is its own row.")
+    rows = build_up_rows(named["scores"], named["reference_scores"], default_trigger)
+    common = dict(normalise="column", note="SPY is its own row.")
     figs["grid_mdd"] = gridfig.fig_score_grid(
         rows, value_col="max_dd", higher_is_better=False, text_format="{:.1%}",
-        title=f"Maximum drawdown by strike and window, at a {default_trigger:.0%} trigger",
+        title=f"Maximum drawdown by strike and window, at the {default_trigger:.0%} trigger",
         **common)
     figs["grid_ret"] = gridfig.fig_score_grid(
         rows, value_col="ret", text_format="{:+.1%}",
-        title=f"Total return by strike and window, at a {default_trigger:.0%} trigger", **common)
+        title=f"Total return by strike and window, at the {default_trigger:.0%} trigger", **common)
     figs["grid_wod"] = gridfig.fig_score_grid(
         rows, value_col="wealth_over_dd", text_format="{:.2f}",
-        title=(f"(1 + R) / MDD by strike and window, at a {default_trigger:.0%} trigger"),
+        title=(f"(1 + R) / MDD by strike and window, at the {default_trigger:.0%} trigger"),
         **common)
     figs["grid_score"] = gridfig.fig_score_grid(
         rows, value_col="score", text_format="{:.3f}", normalise=None, midpoint=1.0,
-        trial_count=trials, colourbar_title="Score<br>(SPY = 1)",
+        colourbar_title="Score<br>(SPY = 1)",
         note="One shared scale centred on 1.0, the index; SPY is its own row.",
-        title=(f"The optimisation metric — relative wealth over relative drawdown, at a "
+        title=(f"The optimisation metric — relative wealth over relative drawdown, at the "
                f"{default_trigger:.0%} trigger"))
-    figs["grid_heatmap"] = gridfig.fig_grid_heatmap(scores, trial_count=trials)
 
-    # ---- THE 1-D FIT LAYERS at the fixed trigger ----
-    points, layers = fit_strike_layers(scores, default_trigger)
-    names = list(layers)
-    sub = f"Trigger fixed at {default_trigger:.0%}."
-    figs["fit_scatter"] = gridfig.fig_strike_fit_layers(
-        points, layers, active=[], trial_count=trials, subtitle=sub,
-        title="Every observation at a fixed trigger: one point per strike per window")
-    figs["fit_poly"] = gridfig.fig_strike_fit_layers(
-        points, layers, active=[names[0]], trial_count=trials, subtitle=sub,
-        title="Layer 1 — a global quadratic through the observations")
-    figs["fit_regspline"] = gridfig.fig_strike_fit_layers(
-        points, layers, active=[names[1]], trial_count=trials, subtitle=sub,
-        title="Layer 2 — a cubic regression spline, knots fixed by hand")
-    figs["fit_pspline"] = gridfig.fig_strike_fit_layers(
-        points, layers, active=[names[2]], trial_count=trials, subtitle=sub,
-        title="Layer 3 — the penalised B-spline, smoothing chosen by GCV")
+    # ---- THE 1-D FIT LAYERS, on the median score of the one-year windows at the fixed trigger ----
+    grid = fresh_grid()
+    at = grid[np.isclose(grid["monetise_drawdown"].fillna(-1), default_trigger)]
+    _pts, layers = fit_strike_layers(grid, default_trigger, medians=True)
+    names, kinds = list(layers), [k for k in gridfig.KIND_TEXTURE if k != "all"]
+    by_kind = {k: list(fit_strike_layers(grid[grid["kind"] == k], default_trigger, medians=True)[1].values())
+               for k in kinds}
+    sub = f"Trigger fixed at {default_trigger:.0%}; {at['window'].nunique()} one-year hedges, each started afresh."
+    figs["fit_scatter"] = gridfig.fig_strike_medians(
+        at, subtitle=sub, title="Median Score by Strike, for All Windows and Each Type")
+    for i, (stem, title) in enumerate((
+            ("fit_poly", "Layer 1 — a Global Quadratic through the Medians"),
+            ("fit_regspline", "Layer 2 — a Cubic Regression Spline, Knots Fixed by Hand"),
+            ("fit_pspline", "Layer 3 — the Penalised B-spline, Smoothing Chosen by GCV"))):
+        figs[stem] = gridfig.fig_strike_medians(
+            at, layers, active=[names[i]], subtitle=sub, title=title,
+            kind_fits={k: by_kind[k][i]["fit"] for k in kinds})
 
-    # ---- THE SURFACES ----
-    per_window = {k: v for k, v in fits.items() if not k.startswith("POOLED")}
-    pooled_key = "POOLED_DEMEANED"
-    figs["window_surfaces"] = gridfig.fig_window_surfaces(per_window, optima, bounds,
-                                                          trial_count=trials)
-    figs["pooled_contour"] = gridfig.fig_pooled_contour(
-        fits[pooled_key], demeaned_scores(scores), optima[pooled_key], bounds,
-        trial_count=trials, colourbar_title="Fitted<br>deviation",
-        title="Pooled fitted surface, window-demeaned",
-        subtitle=("Height is each configuration's deviation from its own window's mean score, "
-                  "not a score — pooling the raw scores fits a nearly flat plane because which "
-                  "window a row came from dominates the variance."))
-    figs["snap_slice"] = gridfig.fig_snap_slice(fits[pooled_key], optima[pooled_key], snap,
-                                                bounds, trial_count=trials)
-    figs["pooled_surface_3d"] = gridfig.fig_pooled_surface_3d(
-        fits[pooled_key], optima[pooled_key], snap, bounds, trial_count=trials,
-        title="Pooled window-demeaned surface in three dimensions")
+    # ---- SNAPPING the optimum of the median surface over all windows ----
+    fit, _med, opt, bounds = median_surface(grid)
+    figs["snap_slice"] = gridfig.fig_snap_slice(
+        fit, opt, snap_optimum(spot), bounds, what="the surface of median scores over all windows",
+        axis="Fitted Median Score", title="Snapping the Optimum to a Tradeable Strike")
 
     # ---- THE REFERENCE: 5%-a-year portfolio budget against the budget-matched 0.90x ----
-    if reference is not None:
-        lab = config_label(REFERENCE_FLOOR, default_trigger)
-        figs["reference_gfc"] = gridfig.fig_moneyness_stack(
-            {f"{lab} ({budget})": slice_result(results[lab], *GFC_WINDOW),
-             reference_label(): slice_result(reference, *GFC_WINDOW)},
-            gfc_spot, reentry_iv=LADDER_REENTRY_IV, underlying=UNDERLYING,
-            title="Two ways to size the same put: an equal premium budget against 5% of the "
-                  "portfolio a year, GFC 2007-2009")
+    gfc = next(iter(scoring.INDICATIVE_WINDOWS))
+    lab = config_label(REFERENCE_FLOOR, default_trigger)
+    figs["reference_gfc"] = gridfig.fig_moneyness_stack(
+        {f"{lab} ({budget})": named["runs"][gfc][REFERENCE_FLOOR], reference_label(): named["reference"][gfc]},
+        gfc_spot, reentry_iv=LADDER_REENTRY_IV, underlying=UNDERLYING, positions=True,
+        title="Two ways to size the same put: an equal premium budget against 5% of the "
+              "portfolio a year, GFC 2007-2009")
     return figs
+
+
+def snap_optimum(spot):
+    """The best strike of the median surface over all windows, moved to the nearest listed strike."""
+    from pipelines.put_hedging_report import fresh_grid, median_surface
+    fit, _med, opt, _bounds = median_surface(fresh_grid())
+    return surface.snap_to_strike(opt.point[0], float(spot.iloc[-1]), increment=1.0,
+                                  predict=fit.predict, other=opt.point[1])
+
+
+# ============================================================================
+# VALUES (13-08, 2026-12-25). The tables and numbers of Appendix C that were typed into the write-up
+# until now. They are computed from the runs the figures draw, as the 2026 sections already were, so
+# a change of policy or data cannot leave the commentary behind.
+# ============================================================================
+def study_values(results):
+    """``{token: text}`` for the six-window, fitting and random-window sections."""
+    # Deferred: both modules import this one.
+    import pipelines.option_grid_extension as ext
+    from pipelines.put_hedging_report import _stats, fresh_grid, median_surface
+    pct, table = ext._pct, ext._md_table
+    t0 = LADDER_MONETISE_DRAWDOWN
+    v = {"c_size": f"{HEDGE_SIZE:.0%}", "c_spread": f"{HALF_SPREAD:.0%}", "c_trigger": f"{t0:.0%}"}
+
+    # ---- the crisis, one mechanism at a time ----
+    blind, armed = mechanism_runs()
+    b = {f: _stats(blind[config_label(f, None)]["series"]) for f in MONEYNESS_LADDER}
+    a = {f: _stats(armed[config_label(f, t0)]["series"]) for f in MONEYNESS_LADDER}
+    spy = b[MONEYNESS_LADDER[0]]
+    row = lambda f, s: [f"{f:.2f}×", pct(s["ret"], True), pct(s["dd"]), f"{s['score']:.2f}"]  # noqa: E731
+    v["blind_table"] = table(["Strike", "Return", "Maximum Drawdown", "Score"],
+                             [row(f, s) for f, s in b.items()]
+                             + [["SPY", pct(spy["spy_ret"], True), pct(spy["spy_dd"]), "1.00"]])
+    v["armed_table"] = table(
+        ["Strike", "Return", "Maximum Drawdown", "Score", "Early Sales", "SPY Units at the End"],
+        [row(f, s) + [str(early_sales(armed[config_label(f, t0)])["ts"].nunique()),
+                      f"{positions(armed[config_label(f, t0)]['blotter'], UNDERLYING)['units'].iloc[-1]:.2f}"]
+         for f, s in a.items()])
+    v["compare_table"] = table(
+        ["Strike", "Return, Rolled", "Return, Sold Early", "Maximum Drawdown, Rolled",
+         "Maximum Drawdown, Sold Early"],
+        [[f"{f:.2f}×", pct(b[f]["ret"], True), pct(a[f]["ret"], True), pct(b[f]["dd"]), pct(a[f]["dd"])]
+         for f in COMPARE_STRIKES])
+    for f in MONEYNESS_LADDER:
+        k = f"{f * 100:.0f}"
+        for name, s in (("blind", b[f]), ("armed", a[f])):
+            v[f"{name}{k}_ret"], v[f"{name}{k}_dd"] = pct(s["ret"], True), pct(s["dd"])
+            v[f"{name}{k}_score"] = f"{s['score']:.2f}"
+        v[f"gain{k}_ret"] = f"{abs(a[f]['ret'] - b[f]['ret']) * 100:.0f}"
+        v[f"gain{k}_dd"] = f"{abs(a[f]['dd'] - b[f]['dd']) * 100:.0f}"
+
+    # ---- the six windows, each hedge started on the first day ----
+    named = named_windows(t0)
+    scores, windows = named["scores"], list(named["runs"])
+    cell = lambda w, f, col: float(scores[(scores["window"] == w) & np.isclose(scores["floor"], f)][col].iloc[0])  # noqa: E731
+    v["window_dd_table"] = table(
+        ["Window", "SPY Return", "SPY Maximum Drawdown"] + [f"{f:.2f}×" for f in MONEYNESS_LADDER],
+        [[w, pct(cell(w, .9, "spy_ret"), True), pct(cell(w, .9, "spy_max_dd"))]
+         + [pct(cell(w, f, "max_dd")) for f in MONEYNESS_LADDER] for w in windows])
+    rows = []
+    for w in windows:
+        s = {f: cell(w, f, "score") for f in MONEYNESS_LADDER}
+        best = max(s, key=s.get)
+        rows.append([w] + [f"**{x:.2f}**" if f == best else f"{x:.2f}" for f, x in s.items()])
+    v["window_score_table"] = table(["Window"] + [f"{f:.2f}×" for f in MONEYNESS_LADDER], rows)
+    v["window_ret_table"] = table(
+        ["Window", "SPY"] + [f"{f:.2f}×" for f in MONEYNESS_LADDER],
+        [[w, pct(cell(w, .9, "spy_ret"), True)] + [pct(cell(w, f, "ret"), True) for f in MONEYNESS_LADDER]
+         for w in windows])
+    # How far the hedge had multiplied at each early sale, by window, at the two ends of the ladder.
+    rows = []
+    for w in windows:
+        for f in (MONEYNESS_LADDER[0], MONEYNESS_LADDER[-1]):
+            sold = ext.monetisations(named["runs"][w][f], UNDERLYING)
+            rows.append([w, f"{f:.2f}×", ", ".join(f"{d.day} {d:%b %Y} at {m:.1f}×" for d, m in sold)
+                         or "Not sold"])
+    v["window_sales_table"] = table(["Window", "Strike", "Early Sales, as a Multiple of Cost"], rows)
+    # The write-up says that every strike reduced the drawdown in every crisis.
+    crises = scores[scores["kind"] == scoring.DRAWDOWN]
+    if (crises["max_dd"] >= crises["spy_max_dd"]).any():
+        raise ValueError("a strike no longer reduces the drawdown of a named crisis: reread the headings")
+
+    # ---- 237 one-year windows: what the choice is worth, and where each type puts the optimum ----
+    grid = fresh_grid()
+    med = lambda d: d.groupby(["floor", "monetise_drawdown"], dropna=False)["score"].median()  # noqa: E731
+    types = {"All": grid, **{k.capitalize(): grid[grid["kind"] == k] for k in (scoring.DRAWDOWN, scoring.MIXED, scoring.CALM)}}
+    spread, optima = [], []
+    for name, d in types.items():
+        armed_only = med(d[~d["blind_roll"]])
+        spread.append([name, str(d["window"].nunique()), f"{armed_only.min():.2f}", f"{armed_only.max():.2f}",
+                       f"{armed_only.max() - armed_only.min():.2f}"])
+        (k, t), top = armed_only.idxmax(), armed_only.max()
+        # Triggers that do as well to the second decimal, because one alone suggests a precision the
+        # windows do not have, and in calm windows none of them is ever reached.
+        ties = [x for x in armed_only.xs(k).index if armed_only[k, x] >= top - 0.005]
+        _f, _m, opt, _b = median_surface(d)
+        optima.append([name, f"{k:g}×", f"{min(ties):.0%} to {max(ties):.0%}" if len(ties) > 1 else f"{t:.0%}",
+                       f"{top:.2f}", f"{opt.point[0]:.2f}× / {opt.point[1]:.0%}",
+                       f"{armed_only[REFERENCE_FLOOR, t0]:.2f}"])
+    v["spread_table"] = table(["Type of Window", "Windows", "Lowest Median", "Highest Median", "Spread"], spread)
+    v["optima_table"] = table(["Type of Window", "Best Strike Tested", "Best Trigger Tested", "Median Score",
+                               "Top of the Fitted Surface", f"Median Score at {REFERENCE_FLOOR:.2f}× and {t0:.0%}"], optima)
+
+    # ---- does a hedge that ranks well in falls rank well otherwise? ----
+    rank = pd.DataFrame({"fall": med(types["Drawdown"]), "other": med(grid[grid["kind"] != scoring.DRAWDOWN])}).rank(ascending=False)
+    v["rank_rho"] = f"{rank['fall'].corr(rank['other'], method='spearman'):+.2f}".replace("-", "−")
+    v["rank_n"] = str(len(rank))
+    top = rank.assign(worse=rank.max(axis=1)).nsmallest(3, "worse")
+    v["rank_table"] = table(["Configuration", "Rank in Drawdown Windows", "Rank in the Other Windows"],
+                            [[f"{k:g}×, " + ("held to expiry" if pd.isna(t) else f"sold at {t:.0%}"),
+                              f"{r.fall:.0f}", f"{r.other:.0f}"] for (k, t), r in zip(top.index, top.itertuples())])
+    v["rank_both"] = str(len(set(rank.nsmallest(10, "fall").index) & set(rank.nsmallest(10, "other").index)))
+
+    # ---- the fits to the medians ----
+    points, layers = fit_strike_layers(grid, t0, medians=True)
+    xs = np.linspace(points["floor"].min(), points["floor"].max(), 601)
+    for k, layer in zip(("quad", "regr", "pspl"), layers.values()):
+        v[f"{k}_r2"] = f"{layer['fit'].r2:.2f}"
+        v[f"{k}_edf"] = f"{layer['fit'].edf:.1f}"
+        v[f"{k}_peak"] = f"{xs[int(np.argmax(layer['fit'].predict(xs)))]:.2f}"
+    at = grid[np.isclose(grid["monetise_drawdown"].fillna(-1), t0)].groupby("floor")["score"]
+    for q, k in ((.1, "p10"), (.9, "p90")):
+        v[f"{k}_90"] = f"{at.quantile(q)[REFERENCE_FLOOR]:.2f}"
+    v["mean_peak"], v["mean_peak_all"] = f"{at.mean().idxmax():g}", f"{med(grid).idxmax()[0]:g}"
+    v["max_90"], v["min_90"] = f"{at.max()[REFERENCE_FLOOR]:.2f}", f"{at.min()[REFERENCE_FLOOR]:.2f}"
+    v["mean_90"] = f"{at.mean()[REFERENCE_FLOOR]:.2f}"
+
+    # ---- snapping ----
+    spot = load_full()[0]
+    snap, last = snap_optimum(spot), float(spot.iloc[-1])
+    fit, _m, opt, _b = median_surface(grid)
+    v["surf_edf"] = f"{fit.edf:.0f}"
+    v["snap_spot"], v["snap_from"] = f"{last:.2f}", f"{opt.point[0]:.3f}"
+    v["snap_strike"], v["snap_to"], v["snap_cost"] = f"{snap.strike:.0f}", f"{snap.moneyness:.4f}", f"{abs(snap.cost):.4f}"
+    near = round(REFERENCE_FLOOR * last)
+    v["snap_followed"], v["snap_followed_to"] = f"{near:.0f}", f"{near / last:.4f}"
+
+    # ---- the six changes of 13-08, one at a time (self_financing_restatement.py) ----
+    steps = pd.read_csv(ext.EXT_DIR / "restatement_steps.csv")
+    order, strikes = list(dict.fromkeys(steps["step"])), sorted(steps["strike"].unique())
+    crisis = steps[steps["period"] == "crisis"].set_index(["step", "strike"])["ret"]
+    year = steps[steps["period"] == "window"].groupby(["step", "strike"])["score"].median()
+    v["restatement_table"] = table(
+        ["Change, Added to Those Above"] + [f"Crisis Return, {k:.2f}×" for k in strikes]
+        + [f"Median One-Year Score, {k:.2f}×" for k in strikes],
+        [[s] + [pct(crisis[s, k], True) for k in strikes] + [f"{year[s, k]:.2f}" for k in strikes]
+         for s in order])
+
+    # ---- a fixed share of the portfolio as the budget ----
+    ref = named["reference_scores"]
+    v["reference_table"] = table(
+        ["Window", "Score", "Return", "Maximum Drawdown", "SPY Return", "SPY Maximum Drawdown"],
+        [[r.window, f"{r.score:.2f}", pct(r.ret, True), pct(r.max_dd), pct(r.spy_ret, True),
+          pct(r.spy_max_dd)] for r in ref.itertuples()])
+    ref_run = load_reference()
+    start_value = ref_run["series"]["equity"].astype(float).groupby(ref_run["series"].index.year).first()
+    paid = ext.premium_spend(ref_run, UNDERLYING)
+    share = (paid.groupby(pd.to_datetime(paid.index).year).sum() / start_value).dropna()
+    v["ref_n"], v["ref_median"], v["ref_mean"], v["ref_lo"], v["ref_hi"] = (
+        str(len(share)), pct(share.median(), places=2), pct(share.mean(), places=2), pct(share.min()),
+        pct(share.max()))
+    # What the equal budget spends in a year, across the configurations of the standing sweep.
+    spend = []
+    for lab, r in results.items():
+        eq = r["series"]["equity"].astype(float)
+        paid = ext.premium_spend(r, UNDERLYING)
+        spend.append(float((paid / eq.reindex(paid.index)).sum()) / (len(eq) / 252))
+    v["spend_lo"], v["spend_hi"] = pct(min(spend)), pct(max(spend))
+    return v
+
+
+# A table of eight columns or more breaks out of the text column, as the figures do, so that none of
+# it hides behind a scroll bar on a desktop (figure-conventions, layout).
+_WIDE_TABLES = """
+<style>
+  main .table-wrap:has(th:nth-child(8)) { width: min(94vw, 1180px); margin-left: calc(50% - min(47vw, 590px)); }
+</style>"""
 
 
 def export_optimisation_analysis(out_dir=DOCS_DIR, figures_dir=None):
@@ -952,19 +1245,12 @@ def export_optimisation_analysis(out_dir=DOCS_DIR, figures_dir=None):
     out_dir.mkdir(parents=True, exist_ok=True)
     figures_dir.mkdir(parents=True, exist_ok=True)
 
-    results, scores = load_sweep()
+    # The standing sweep is read only for what the equal budget spends in a year.
+    results = load_sweep()[0]
     spot, _iv = load_full()
-    trials = int(scores["config"].nunique())
-    fits, optima, bounds, one_d = fit_surfaces(scores)
-    pooled_opt = optima["POOLED_DEMEANED"]
-    snap = surface.snap_to_strike(pooled_opt.point[0], float(spot.iloc[-1]), increment=1.0,
-                                  predict=fits["POOLED_DEMEANED"].predict,
-                                  other=pooled_opt.point[1])
-    reference = load_reference()
-    ref_scores = pd.read_csv(OUT_DIR / "reference" / "reference_scores.csv")
-
-    figs = build_publication_figures(scores, fits, optima, bounds, snap, trials, results, spot,
-                                     reference=reference, reference_scores=ref_scores)
+    from pipelines.put_hedging_report import fresh_grid
+    trials = int(fresh_grid()["config"].nunique())
+    figs = build_publication_figures(spot)
 
     # 13-02.2: the deeper strikes, the twenty random windows and the 2026 window, from what
     # `python -m pipelines.option_grid_extension` persisted. Imported HERE because that module
@@ -973,7 +1259,7 @@ def export_optimisation_analysis(out_dir=DOCS_DIR, figures_dir=None):
     import pipelines.option_grid_extension as ext
     figure_at = FIGURE_AT
     values = None
-    if (ext.EXT_DIR / "scores_random.csv").exists():
+    if (ext.EXT_DIR / "fresh_grid.csv").exists():
         figs.update(ext.build_extension_figures())
         figure_at = {**FIGURE_AT, **ext.FIGURE_AT}
         # The numbers and tables the 2026 sections of the write-up quote, computed from the same
@@ -988,6 +1274,12 @@ def export_optimisation_analysis(out_dir=DOCS_DIR, figures_dir=None):
             raise KeyError(f"tokens defined twice with different values: {sorted(clash)}")
         values = {**values, **shared}
 
+    # The three charts of Appendix D that motivate the rule, the same objects the main report draws.
+    import pipelines.put_hedging_v2_report as v2
+    motive, m_values = v2.motivation()
+    figs = {**figs, **motive}
+    values = {**(values or {}), **v2.excerpt()[1], **m_values, **study_values(results)}
+
     # One standalone page per figure, so a chart can be opened by double-clicking a file with no
     # kernel and no report around it. The SAME figure objects are then handed to build_report, so
     # nothing is rendered twice and the two cannot disagree.
@@ -998,47 +1290,8 @@ def export_optimisation_analysis(out_dir=DOCS_DIR, figures_dir=None):
         fig.write_html(path, include_plotlyjs=PLOTLY_SRC_FIGURE)
         # Plotly's <body> carries no background of its own, so the margin around a dark figure is
         # browser white until this injects the shared page rule.
-        path.write_text(theme.darken_page(path.read_text(encoding="utf-8")), encoding="utf-8")
-
-    # THE 3-D SURFACE AS A STATIC PNG TOO (decision D4). Plotly's Surface renders only where the
-    # viewer's browser has WebGL, and a browser with graphics acceleration switched off shows
-    # "WebGL is not supported" and nothing else — measured on this machine's Chrome, where all
-    # three WebGL contexts are unavailable. kaleido renders the SAME figure object headless, so
-    # the image cannot drift from the interactive version; the write-up shows it only when the
-    # visitor's browser has no WebGL. A failed render is reported, never fatal: the page is
-    # still correct for every visitor who has WebGL.
-    #
-    # TWO GUARDS (2026-11-13), because on 2026-11-12 this one call hung for over nine minutes in
-    # kaleido's headless Chrome, after every other figure had been written in under a minute:
-    # 1. SKIP WHEN UP TO DATE. The PNG renders the pooled six-window surface, which depends only
-    #    on scores_tidy.csv. If the PNG is newer than that file, the picture cannot have changed,
-    #    so an edit to the prose never pays for a browser start-up.
-    # 2. A HARD TIMEOUT. The render runs in a daemon thread given PNG_RENDER_TIMEOUT_S; if it has
-    #    not finished, the build moves on with the previous PNG and says so. A daemon thread does
-    #    not hold the process open at exit, so a stuck render can no longer stall the publish.
-    png_path = figures_dir / "pooled_surface_3d.png"
-    scores_path = OUT_DIR / "scores_tidy.csv"
-    if png_path.exists() and png_path.stat().st_mtime >= scores_path.stat().st_mtime:
-        print("static 3-D fallback up to date — not re-rendered")
-    else:
-        import threading
-        outcome = {}
-
-        def _render():
-            try:
-                figs["pooled_surface_3d"].write_image(png_path, width=1400, height=820)
-                outcome["ok"] = True
-            except Exception as exc:  # kaleido missing or its headless browser failing to start
-                outcome["error"] = exc
-
-        worker = threading.Thread(target=_render, daemon=True)
-        worker.start()
-        worker.join(PNG_RENDER_TIMEOUT_S)
-        if worker.is_alive():
-            print(f"WARNING: static 3-D fallback timed out after {PNG_RENDER_TIMEOUT_S}s — "
-                  "the previous PNG is kept")
-        elif "error" in outcome:
-            print(f"WARNING: static 3-D fallback not written ({outcome['error']!r})")
+        path.write_text(theme.darken_page(path.read_text(encoding="utf-8")).replace(
+            "</body>", TEXTURE_SCRIPT + "</body>"), encoding="utf-8")
 
     build_report(
         figures=figs,
@@ -1060,6 +1313,8 @@ def export_optimisation_analysis(out_dir=DOCS_DIR, figures_dir=None):
         # listed at every level, with the six main sections as body h1s.
         section_levels=(1, 2, 3, 4, 5, 6), contents_top=1, contents_depth=6,
     )
+    # Legend switches and explained trades need their scripts, as on the main report and Appendix D.
+    v2._append(out_dir / "index.html", _WIDE_TABLES + FILTER_SCRIPT + ORDINAL_DATES + NARROW_TITLES + TEXTURE_SCRIPT + TAB_SCRIPT)
     print(f"\nwritten to {out_dir}:")
     for name in figs:
         print(f"  figures/{name}.html")
@@ -1088,7 +1343,7 @@ def main(persist=True):
             f"projected {projected_s / 60:.1f} min exceeds the {RUNTIME_BUDGET_MINUTES:.0f} min "
             f"budget — shrink an axis rather than starting a run nobody sized")
 
-    spot, _iv = load_full()
+    spot = load_full()[0].loc[:LAST_SCORED]
     results, elapsed = sweep_grid(combos, persist=persist)
     print(f"\nACTUAL RUNTIME        : {elapsed / 60:.1f} min "
           f"({elapsed / trials:.2f}s per combination, projected {SINGLE_RUN_SECONDS:.2f}s)")
@@ -1129,7 +1384,7 @@ def main(persist=True):
     ref_scores = scoring.score_grid({reference_label(): reference["series"]}, spot,
                                     blotter_by_config={reference_label(): reference["blotter"]},
                                     underlying=UNDERLYING)
-    print("\nREFERENCE — 5%/yr portfolio budget, 0.90x / dd10%:")
+    print(f"\nREFERENCE — {reference_label()}:")
     print(ref_scores[["window", "score", "ret", "max_dd", "spy_ret", "spy_max_dd"]]
           .round(3).to_string(index=False))
     if persist:

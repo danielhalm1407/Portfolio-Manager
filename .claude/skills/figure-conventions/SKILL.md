@@ -23,8 +23,11 @@ A reader should recognise a chart from one page on the next. Reuse the builders 
 | Is monetising the options lowering what the underlying cost? | `src/pipelines/option_grid_figures.py::fig_cost_basis`: price and cost basis, units held, value |
 | What moved one put's value? | `src/pipelines/option_grid_extension.py::fig_attribution` |
 | Which holdings made the return? | `src/pipelines/rebalance_study.py::fig_attribution` |
-| Score by strike, trigger or window | `src/pipelines/option_grid_figures.py::fig_score_grid`, `src/pipelines/option_grid_figures.py::fig_pooled_contour` |
+| Score by strike, trigger or window | `src/pipelines/option_grid_figures.py::fig_score_grid`, `src/pipelines/option_grid_figures.py::fig_pooled_contour`. For surfaces that are compared, pass `limits`, `centre` and `values` so that they share one scale and print the tested scores |
 | Lines or stacked areas from a table | `src/portutils/viz/dash_timeseries_app.py::make_level_figure` |
+| The same chart over several periods, chosen by a button | `src/portutils/viz/legend_filters.py::as_tab`, with `TAB_SCRIPT` last on the page. One whole figure per period, each counted from its own first day |
+| Strategies compared by outcome (worst, median, best) and type of window | `src/pipelines/put_hedging_v2_report.py::fig_measures`, one panel per measure, each with its own worst and best. `outcome_marker` keeps one diameter per outcome, so size never means the type of window |
+| Median score by strike, with fitted curves, for all windows and each type | `src/pipelines/option_grid_figures.py::fig_strike_medians`, with `TEXTURE_SCRIPT` on the page. White markers: solid = all, ring = drawdown, dots = mixed, hatching = calm |
 | Dated events on a time axis | `src/pipelines/option_grid_figures.py::add_event_lines` |
 | Publish a page | `src/pipelines/build_report.py::build_report` |
 
@@ -34,10 +37,27 @@ All colours come from `src/portutils/viz/theme.py`. Do not type a new hex code i
 
 - **The underlying is always blue,** `CATEGORICAL[0]`. No strategy or option takes it.
 - **Puts take their strike's colour** from `src/portutils/viz/theme.py::put_strike_colour`, whenever colour means the strike or the instrument.
-- **Strategies on the same strike** take `CATEGORICAL[1:]` in order, and keep the same colour in every figure on the page.
+- **Strategies on the same strike** take `CATEGORICAL[1:]` in order, and keep the same colour in every figure on the page. For put sales and reinvestment use the specific convention below.
 - **Tickers** use `src/portutils/viz/theme.py::ticker_colour_map`.
 - **Totals and reference lines** use `INK`. Unexplained remainders use `RESIDUAL_COLOUR`.
 - Colour means one thing per figure, and the sub-title says what.
+
+## Put sales and reinvestment
+
+Use `PUT_HEDGES` and `QUANT_GUILD_COLOURS` from `src/portutils/viz/theme.py`. Keep this order in legends, figure panels, comparison tables and trade blotters. Omit absent series without changing the order of the others. Display the trigger and destination of proceeds in full.
+
+| Series | Colour |
+|---|---|
+| SPY | Blue |
+| Blind roll | Same orange as selling at 8% into cash, at `BLIND_OPACITY`. Keep the usual fill and shape for each trade or environment |
+| Sell all at 8%, into cash | Solid orange |
+| Sell all at 5%, into SPY | Red |
+| Sell all at 8%, into SPY | Amber |
+| Sell in thirds, into SPY | Yellow |
+| Step down at 5%, into SPY | Deep green |
+| Step down at 8%, into SPY | Light green |
+| Quant Guild rule | Purple |
+| Quant Guild rule, puts at modelled prices | Pink |
 
 ## Return attribution
 
@@ -58,7 +78,8 @@ All colours come from `src/portutils/viz/theme.py`. Do not type a new hex code i
 - Mark every trade, in every panel that shares the time axis.
 - Shape shows the kind of trade, from `EVENT_SYMBOL` and `STEP_SYMBOL` in `src/pipelines/option_grid_figures.py`: up-triangle opens, diamond rolls, square steps down, down-triangle sells.
 - The hover comes from `src/pipelines/option_grid_figures.py::event_customdata` with `EVENT_HOVER`, or `POSITION_HOVER` when holdings change. It always gives the underlying's drawdown that triggered the trade, the put's value as a multiple of cost, implied volatility, and the position left. A marker that says only "Sale" is not finished.
-- Away from a trade, one box lists every visible series on that day, attribution parts included. On a trade, only that trade shows. `src/portutils/viz/legend_filters.py::enable` and its script do both, so write each line's hover text without the date, which heads the box.
+- For reviewed puts, build every panel's marker through `trade_hover` and `event_customdata`, including the premium multiple and invisible hover targets. Use `trade_date` for the event, reference and purchase dates (3rd Oct 2018). Verify the same trade across panels with `tests/test_put_review.py`. Only the four-panel stack repeats individual trade types under each strategy. Other charts get one Trade markers circle per strategy alongside the shared trade types.
+- Away from a trade or a dated event, one box lists every visible series on that day, attribution parts included. On a trade or an event, only that one shows, and an event's text never appears elsewhere on the chart. `src/portutils/viz/legend_filters.py::enable` and its script do both, so write each line's hover text without the date, which heads the box.
 - Publish the trade blotter with the chart (see the `strategy-simulation` skill).
 
 ## Layout
@@ -68,6 +89,7 @@ All colours come from `src/portutils/viz/theme.py`. Do not type a new hex code i
 - Each kind of trade (open, roll, step, monetise), instrument and realised or unrealised part has its own switch in the legend. Give a trace every key it depends on with `src/portutils/viz/legend_filters.py::tag`, call `src/portutils/viz/legend_filters.py::enable`, and add `FILTER_SCRIPT` to the page.
 - Give a main figure its own sub-heading, so the contents list links straight to it.
 - Label all series of a kind or none.
+- A chart that compares more than two strikes opens on 0.80× and 0.95×, with the rest in the legend. `fig_moneyness_stack` does this by itself (`OPEN_STRIKES`).
 - With more than about three crowded series, open on the main ones and leave the rest in the legend.
 - Stacked parts must add up to a visible total line. Panels being compared share one scale.
 - A wide blotter breaks out of the text column, so that no column is hidden behind a scroll bar on a desktop.

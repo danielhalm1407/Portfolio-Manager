@@ -71,7 +71,7 @@ class OptionOverlayRule(RebalanceRule):
                  vol_mode="v1", iv_series=None, vol_kwargs=None,
                  monetise_drawdown=None, monetise_multiple=None,
                  reentry_iv=None, reentry_iv_pctile=None, pctile_window=252,
-                 max_flat_bars=None, gate_rolls=False, spike_speed=None, half_spread=0.0):
+                 max_flat_bars=None, gate_rolls=False, spike_speed=None, half_spread=0.0, purchase_reference=False):
         # The ticker the legs are written on AND the Book position they hedge. 12-01 leaves
         # "hedge one symbol, hold another" (crash.py's basis-risk setup) open; here they are one.
         self.underlying = underlying
@@ -83,6 +83,9 @@ class OptionOverlayRule(RebalanceRule):
         # Bid/ask cost as a share of the option's mid price, paid on every purchase and every early
         # sale. 0.0 = fills at the model mark, the published behaviour.
         self.half_spread = float(half_spread)
+        # The funded 13-07 put study measures each fall from its last trade and
+        # tests the actual exit against the cash paid. Earlier studies retain mids.
+        self.purchase_reference = purchase_reference
         # Carried onto every OptionLeg so each leg prices itself with the same carry.
         self.rate = float(rate)
         self.div_yield = float(div_yield)
@@ -298,7 +301,12 @@ class OptionOverlayRule(RebalanceRule):
         # ratio of zero — it is an undefined ratio, and returning 0.0 would read as "worthless".
         if self._long_premium <= 0:
             return None
-        return self._long_value(spot) / self._long_premium
+        multiple = self._long_value(spot) / self._long_premium
+        if self.purchase_reference:
+            # Exercise has no selling spread. The opening ask was paid either way.
+            expired = self._legs[0]["leg"].is_expired(self._bar)
+            multiple *= (1 if expired else 1 - self.half_spread) / (1 + self.half_spread)
+        return multiple
 
     def _monetise_trigger(self, spot):
         # Returns the name of the trigger that fired, or None. Both quantities are computed
@@ -349,7 +357,8 @@ class OptionOverlayRule(RebalanceRule):
             return {}
         # The running peak the drawdown trigger measures against. Updated on EVERY bar, hedged or
         # flat, because a peak set while unhedged still defines the next drawdown.
-        self._peak = spot if self._peak is None else max(self._peak, spot)
+        if self._peak is None or not self.purchase_reference:
+            self._peak = spot if self._peak is None else max(self._peak, spot)
         held = self._held_units(book)
 
         # ============================================================================
@@ -430,6 +439,9 @@ class OptionOverlayRule(RebalanceRule):
                       drawdown=self._drawdown_now(spot),
                       iv=self._iv_now() if self.vol_mode == "v2" else None)
         self._legs = new_legs
+        if self.purchase_reference:
+            # A scheduled replacement starts a fresh risk period too.
+            self._peak = spot
         self._period_start_bar, self._period_start_spot = self._bar, spot
         # What this period's LONG legs cost, for the multiple trigger. Recorded here, at the one
         # place a period begins, so the denominator can never drift from the legs it refers to.
@@ -1036,7 +1048,24 @@ class SteppedPutRule(BudgetMatchedPutRule):
         # 5% off a much higher peak can still leave the new strike above the old one.
         if self.step_mode == "down" and self.floor * spot >= self._legs[0]["leg"].strike:
             return None
-        return super()._monetise_trigger(spot)
+        fired = super()._monetise_trigger(spot)
+        if fired and self.purchase_reference and self.step_mode == "down":
+            # A lower mid alone need not pay for crossing two spreads.
+            entry = self._legs[0]
+            bid = self._price(entry, spot) * (1 - self.half_spread)
+            if bid <= self._replacement(entry, spot)["premium"] * (1 + self.half_spread):
+                return None
+        return fired
+
+    def _replacement(self, entry, spot):
+        # Price exactly the same replacement for the guard and the order.
+        leg, sold = entry["leg"], entry["qty"]
+        new = {"leg": OptionLeg(self.underlying, "P", self.floor * spot, open_bar=self._bar,
+                                expiry_bar=leg.expiry_bar, rate=self.rate,
+                                div_yield=self.div_yield),
+               "qty": sold, "spot_ref": spot, "premium": 0.0}
+        new["premium"] = self._price(new, spot)
+        return new
 
     def _monetise(self, ts, spot, book, fired):
         # Takes the place of the base's sell-everything-and-go-FLAT. Only one long put is ever open.
@@ -1057,11 +1086,7 @@ class SteppedPutRule(BudgetMatchedPutRule):
         if self.step_mode == "down":
             # Same count and same expiry, lower strike. Sized by count and not by the budget: this
             # is the hedge already paid for, moved down, not a new purchase.
-            new = {"leg": OptionLeg(self.underlying, "P", self.floor * spot, open_bar=self._bar,
-                                    expiry_bar=leg.expiry_bar, rate=self.rate,
-                                    div_yield=self.div_yield),
-                   "qty": sold, "spot_ref": spot, "premium": 0.0}
-            new["premium"] = self._price(new, spot)
+            new = self._replacement(entry, spot)
             deltas[new["leg"].symbol] = sold
             self._opening.append((new["leg"], new["premium"]))
             self._log(ts, "open", new["leg"].symbol, sold, new["premium"], "step",
@@ -1076,6 +1101,10 @@ class SteppedPutRule(BudgetMatchedPutRule):
             if entry["qty"] <= 1e-9 * slice_qty:
                 self._legs = []
                 self._long_premium = 0.0
+                if self.purchase_reference:
+                    # The final third exhausts cover. Wait just as after an outright sale.
+                    self._state = "FLAT"
+                    self._flat_since_bar = self._bar
 
         # The bar's history row keeps the numbers the step was decided on, as in the base.
         self._monetise_readout = {"drawdown": depth, "multiple": mult}
