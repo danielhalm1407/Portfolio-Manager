@@ -4,7 +4,7 @@ Built from Daniel's own writing and corrections. Rules are stated as observed, e
 evidence it rests on. The `learn-writing-style` skill keeps this file current; newer evidence
 overrides older evidence, and a superseded rule is struck through rather than deleted.
 
-Evidence processed through commit: `1c4ed90` (2026-12-05)
+Evidence processed through commit: `db906b0` (2026-12-27)
 
 Scope: the published write-ups and hubs, and the repo's front-facing `README.md` (direct
 instruction, 2026-12-05).
@@ -100,6 +100,7 @@ Words and phrases Daniel reaches for. Prefer these to plainer or more casual equ
   colon only to introduce a list or a figure.
 - "yet" for a contrast inside one sentence ("can reach multiples of its initial value ..., yet
   still expire worthless").
+- **A sentence that introduces a section names two parts at most,** joined by "and then", with the detail as an example in brackets. A list of three ("why puts are used to hedge SPY, then the rules of the hedge, and finally the reasons for selling...") became "why puts are used to hedge SPY in general, and then the motivation behind the chosen rules and parameters of the hedge (e.g. selling the puts early...)" (2026-12-27).
 - A question can be folded into a sentence that lists what a section addresses: "Of particular
   focus in this section are the cost of protection when using puts, which structure should carry
   it, and how far out of the money should the put be struck?"
@@ -202,3 +203,4 @@ Words and phrases Daniel reaches for. Prefer these to plainer or more casual equ
 | 2026-12-25 | Direct instruction, put_hedging_report.md | "It needs to be clearer exactly what this table is showing": explain the rows, number the columns, define them beneath |
 | 2026-12-26 | Direct instruction, put_hedging_report.md headings | Action titles over-used and AI-sounding; statement titles such as "Strategy design" are fine; claims are written out with their reason, using "monetising" and "effective cost basis" |
 | 2026-12-27 | Direct instruction, put_hedging_report.md | "Approximately" before a number; sentence-case chart titles; no bold label with a full stop; "no cash is borrowed"; the worst 10% of cases belongs in the abstract |
+| 2026-12-27 | Hand edits, put_hedging_report.md and option_moneyness_optimisation.md (db906b0) | An introductory sentence cut from three parts to two, with "motivation behind" and an "e.g." in brackets; "the cost of buying protection" over "the cost of protection" |
