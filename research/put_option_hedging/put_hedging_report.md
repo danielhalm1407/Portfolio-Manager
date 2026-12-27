@@ -22,7 +22,7 @@ This is therefore a research result and not a strategy ready to trade.
 
 ## Introduction: strategy design and motivations
 
-This section sets out why puts are used to hedge SPY, then the rules of the hedge, and finally the reasons for selling the puts early and for buying SPY with the proceeds.
+This section sets out why puts are used to hedge SPY in general, and then the motivation behind the chosen rules and parameters of the hedge (e.g. selling the puts early and for buying SPY with the proceeds).
 
 ### Puts are a more dependable hedge in theory, as they are designed to gain when SPY falls
 
