@@ -35,6 +35,7 @@ div — so the browser painted its own white. Chrome's dark mode styles its UI, 
 """
 
 import re
+from datetime import date
 
 # ============================================================================
 # CORE PALETTE — the dark theme, used for HTML output (saved figures + Dash).
@@ -542,6 +543,70 @@ def apply_secondary_axis_spacing(fig, *, enabled=None):
     return fig
 
 
+def _date_axes(fig):
+    """``(names, days)``: the bottom axes that carry dates (``x``, ``x2``), read off the traces themselves,
+    and the longest stretch of days any one series covers."""
+    found, days = set(), 0
+    for tr in fig.data:
+        x = getattr(tr, "x", None)
+        if x is None or not len(x):
+            continue
+        first = next((v for v in x if v is not None), None)
+        if getattr(getattr(x, "dtype", None), "kind", "") == "M" or hasattr(first, "year") or (
+                isinstance(first, str) and re.match(r"\d{4}-\d{2}-\d{2}", first)):
+            found.add(tr.xaxis or "x")
+            ends = [str(v)[:10] for v in (first, x[-1])]
+            if re.fullmatch(r"\d{4}-\d{2}-\d{2}", ends[1]):
+                days = max(days, (date.fromisoformat(ends[1]) - date.fromisoformat(ends[0])).days)
+    return found, days
+
+
+def dates_on_every_panel(fig):
+    """Month and year along every date axis, and beneath every panel of a stack (2026-12-27, user).
+
+    A stack normally labels its last panel only. Each gap between its panels grows to hold the labels,
+    and the figure grows by as much, so the panels keep their height. A chart without dates is returned
+    as it was. Idempotent, as one figure is often written to two pages.
+    """
+    dated, days = _date_axes(fig)
+    # A chart of a few weeks is labelled by the day, on two lines, and needs more room for them.
+    gap_px = 40 if days < 120 else 24
+    axes = [ax for ax in fig.select_xaxes() if ax.plotly_name.replace("axis", "") in dated]
+    # Days appear only on a chart of a few weeks, or once a reader has zoomed in past a month, where month
+    # labels would repeat. Plotly prints the part after the line break only where it changes.
+    stops = [dict(dtickrange=["M1", None], value="%b %Y"), dict(dtickrange=[None, "M1"], value="%d %b\n%Y")]
+    # Only a stack hides the labels of its upper panels, and only those panels need room for them.
+    hidden = any(ax.showticklabels is False for ax in axes)
+    for ax in axes:
+        ax.update(showticklabels=True, tickformatstops=stops)
+    panels = {tuple(ax.domain) for ax in fig.select_yaxes() if ax.domain and not ax.overlaying}
+    if not hidden or len(panels) < 2:
+        return fig
+    margin, height = fig.layout.margin, fig.layout.height or 450
+    # Plotly's own defaults where a margin or a height was never set.
+    old = height - (100 if margin.t is None else margin.t) - (80 if margin.b is None else margin.b)
+    # Every panel but the lowest has a gap beneath it. A height on the paper moves up by the gaps below it.
+    gaps = sorted({low for low, _ in panels})[1:]
+    new = old + gap_px * len(gaps)
+    move = lambda y: (y * old + gap_px * sum(y >= g - 1e-9 for g in gaps)) / new  # noqa: E731
+    for ax in fig.select_yaxes():
+        if ax.domain:
+            ax.domain = [move(y) for y in ax.domain]
+    for ann in fig.layout.annotations:
+        if ann.yref == "paper":
+            ann.y = move(ann.y)
+    for shape in fig.layout.shapes:
+        if shape.yref == "paper":
+            shape.y0, shape.y1 = move(shape.y0), move(shape.y1)
+    # A legend below the plot keeps its distance from it.
+    for name in [n for n in fig.layout.to_plotly_json() if re.fullmatch(r"legend\d*", n)]:
+        legend = fig.layout[name]
+        if legend.y is not None:
+            legend.y = move(legend.y)
+    fig.update_layout(height=height + new - old)
+    return fig
+
+
 def apply_export_spacing(fig):
     """Widen the legend gap for a figure about to be SAVED, in place, and return it.
 
@@ -553,7 +618,10 @@ def apply_export_spacing(fig):
     Only figures that went through ``apply_secondary_axis_spacing`` carry a legend x at all, which
     is exactly the set this needs to touch — hence the identity test against the inline constant
     rather than a flag threaded through every caller. Idempotent.
+
+    Every published figure passes through here last, so its dates are labelled here too.
     """
+    dates_on_every_panel(fig)
     if fig.layout.legend.x == SECONDARY_AXIS_LEGEND_X:
         fig.update_layout(legend=dict(x=SECONDARY_AXIS_LEGEND_X_EXPORT))
     return fig

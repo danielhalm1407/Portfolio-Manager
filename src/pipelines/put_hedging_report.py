@@ -96,8 +96,9 @@ FIGURE_AT = {
     "Deeper strikes tend to protect more in a crisis": "strikes",
     "trade-off between time decay": "median_spline",
     # Five surfaces behind one row of buttons, as in Appendices C and D.2 (2026-12-27, user).
-    "monetised after smaller drawdowns": [f"surface-score-{view}" for view in (
-        "median", "worst10", "worst20", "drawdown", "calm")],
+    # Drawdown and ending equity follow the score, each behind its own row (2026-12-27, user).
+    "monetised after smaller drawdowns": [f"surface-{measure}-{view}" for measure in (
+        "score", "dd", "equity") for view in ("median", "worst10", "worst20", "drawdown", "calm")],
     "Great Financial Crisis (": "crisis",
     "Calm period (": "calm",
     "Mixed period (": "mixed",
@@ -593,7 +594,8 @@ def build_figures():
         gridfig._set_title(figs[name], title, sub)
     # The grid of medians the surface is fitted to stays in Appendix C: it is the same data.
     figs["median_spline"] = fig_median_spline(scores)
-    figs.update(surface_tabs(scores, "score"))
+    for measure in SURFACE_MEASURES:
+        figs.update(surface_tabs(scores, measure))
     for key, (title, start, end) in PERIODS.items():
         end = end or spot.index[-1]
         runs = {name_of(k, t): fresh_run(k, t, start, end) for k, t in ((STRIKE, TRIGGER), *ALTERNATIVES)}
@@ -1009,11 +1011,8 @@ def export_put_hedging_report(out_path=OUT_PATH):
     motive, m_values = v2.motivation()
     # The result the page opens on (2026-12-26, user), from the same windows as Appendix D's first chart.
     measures, by_rule, l_values = v2.lead()
-    figures = {**build_figures(), **motive, "measures": measures, "rules-measures": by_rule}
-    for fig in figures.values():
-        gridfig.dates_on_every_panel(fig)
     page = build_report(
-        figures=figures, write_up=WRITE_UP, out_path=out_path, figure_at=FIGURE_AT,
+        figures={**build_figures(), **motive, "measures": measures, "rules-measures": by_rule}, write_up=WRITE_UP, out_path=out_path, figure_at=FIGURE_AT,
         plotly_src="../assets/plotly.min.js", 
         # The 2026 comparisons in Appendix C are quoted here too, from the same runs.
         values={**ext.page_values(), **robustness_values(), **d_values, **m_values, **l_values},

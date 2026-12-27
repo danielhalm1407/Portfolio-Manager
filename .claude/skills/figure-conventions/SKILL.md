@@ -92,7 +92,7 @@ Use `PUT_HEDGES` and `QUANT_GUILD_COLOURS` from `src/portutils/viz/theme.py`. Ke
 - Each kind of trade (open, roll, step, monetise), instrument and realised or unrealised part has its own switch in the legend. Give a trace every key it depends on with `src/portutils/viz/legend_filters.py::tag`, call `src/portutils/viz/legend_filters.py::enable`, and add `FILTER_SCRIPT` to the page.
 - Give a main figure its own sub-heading, so the contents list links straight to it.
 - Label all series of a kind or none.
-- A chart of stacked panels on the main report shows month and year beneath every panel: call `src/pipelines/option_grid_figures.py::dates_on_every_panel` last.
+- Every date axis shows month and year, beneath every panel of a stack. `src/portutils/viz/theme.py::apply_export_spacing` does this at export, so do not set date formats in a builder.
 - To open a stack on chosen runs and leave the others in the legend, pass `opened` to `fig_moneyness_stack`.
 - Write "Implied volatility" in labels, never "real IV".
 - A chart that compares more than two strikes opens on 0.80× and 0.95×, with the rest in the legend. `fig_moneyness_stack` does this by itself (`OPEN_STRIKES`).

@@ -50,7 +50,7 @@ import pipelines.option_monetisation_batch as omb
 from pipelines.option_monetisation_batch import RESET_BARS, load_window
 from pipelines.option_probe_figures import DIV_YIELD, RATE, UNDERLYING, _inline_theme
 # The shared fill hover (13-02.1): one description of a fill for both published option pages.
-from pipelines.option_grid_figures import EVENT_HOVER, event_customdata
+from pipelines.option_grid_figures import EVENT_HOVER, _set_title, event_customdata
 
 # The report renderer 10-01 built for the probe write-up, generalised (13-01 amendment,
 # 2026-09-26) to serve THIS write-up too — one implementation, so the heading -> figure guard,
@@ -374,8 +374,10 @@ def fig_ladder(state, blotter, history, title="", reentry_iv=None, monetise_mult
         # exactly the crunched look flagged on the put-spread panel. `theme.STACKED_FIGURE_HEIGHT`
         # is the shared table `fig_overlay_values` and `fig_put_paths_market` already read this
         # from; this is the one stacked figure in the repo that had drifted from it.
-        height=theme.STACKED_FIGURE_HEIGHT[3],
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0))
+        height=theme.STACKED_FIGURE_HEIGHT[3])
+    # Beside the plot, as above it the entries ran into the title (fixed 2026-12-27). A long title wraps.
+    theme.apply_side_legend(fig)
+    _set_title(fig, title or "Option ladder probe — every fill marked")
     fig.update_yaxes(title_text="Rebased to window start (1.0)", row=1, col=1)
     fig.update_yaxes(title_text="Multiple of premium paid", row=2, col=1)
     fig.update_yaxes(title_text="Implied volatility", row=3, col=1)

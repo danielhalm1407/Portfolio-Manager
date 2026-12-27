@@ -761,7 +761,7 @@ def fig_overlay_values(runs, spot_path):
     # Whether the right-hand axis ends up carrying anything is a property of the DATA: a series
     # lands there only when its period premium is not a positive number to divide by (a funded
     # collar), so on most windows every series is a ratio and that axis stays empty.
-    used_secondary = False
+    used_secondary = any_ratio = False
     for name in OVERLAY_ORDER[1:]:
         xs, ys, is_ratio = _period_segments(runs[name]["rule"], index)
         used_secondary = used_secondary or not is_ratio
@@ -770,8 +770,15 @@ def fig_overlay_values(runs, spot_path):
             name=f"{name} ({'× premium' if is_ratio else 'P&L, price units, rhs'})",
             line=dict(color=colours[name], width=1.8, dash="solid" if is_ratio else "dash"),
         ), row=2, col=1, secondary_y=not is_ratio)
+        any_ratio = any_ratio or is_ratio
+    if not any_ratio:
+        # The right-hand axis is laid over the left one, and Plotly drops an axis without data. The lines
+        # were then drawn over the whole height of the figure (fixed 2026-12-27). One unseen point keeps it.
+        fig.add_trace(go.Scatter(x=[index[0]], y=[1.0], mode="markers", opacity=0, hoverinfo="skip",
+                                 showlegend=False), row=2, col=1, secondary_y=False)
     # Break-even for the ratio series: above 1.0 the hedge is worth more than it cost.
-    fig.add_hline(y=1.0, line=dict(color=theme.MUTED, width=1, dash="dot"), row=2, col=1)
+    if any_ratio:
+        fig.add_hline(y=1.0, line=dict(color=theme.MUTED, width=1, dash="dot"), row=2, col=1)
 
     # --- Bottom: cumulative premium. ---------------------------------------------------------
     for name in OVERLAY_ORDER[1:]:
@@ -799,13 +806,15 @@ def fig_overlay_values(runs, spot_path):
     ), row=1, col=1)
 
     fig.update_yaxes(title_text="value", row=1, col=1)
-    fig.update_yaxes(title_text="× premium paid", row=2, col=1, secondary_y=False)
+    # Without a ratio series the left axis measures nothing, so only the right one is labelled.
+    fig.update_yaxes(title_text="× premium paid" if any_ratio else None, showticklabels=bool(any_ratio),
+                     row=2, col=1, secondary_y=False)
     # The right-hand axis is declared in `specs` before it is known whether any series needs it.
     # When nothing lands on it, HIDE it: an axis with a title but no data draws no ticks, yet its
     # title still reserves right margin on the whole figure — which was the wide empty gap between
     # the panels and the legend. `visible=False` gives that width back to all three panels.
     if used_secondary:
-        fig.update_yaxes(title_text="collar P&L / unit", row=2, col=1, secondary_y=True,
+        fig.update_yaxes(title_text="collar P&L / unit" if any_ratio else "hedge P&L / unit", row=2, col=1, secondary_y=True,
                          showgrid=False)
     else:
         fig.update_yaxes(visible=False, row=2, col=1, secondary_y=True)

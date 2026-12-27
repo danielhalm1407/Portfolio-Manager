@@ -253,7 +253,8 @@ def add_contents(body, top=2, depth=2):
     Generated rather than written into the Markdown, so the list cannot drift from the headings: a
     heading renamed in the write-up renames its contents entry on the next build. Headings below
     the top level are listed nested under their parent. They carry a back link too since 2026-12-27
-    (user), including any too deep to be listed.
+    (user), including any too deep to be listed. Where one heading directly follows another, only the
+    last of them carries the link.
 
     The defaults (h2 and h3) are every page's behaviour before 2026-11-14. The moneyness page
     passes ``top=1, depth=6``, because its outline nests six levels below the page title and
@@ -287,6 +288,9 @@ def add_contents(body, top=2, depth=2):
     deeper = "".join(str(n) for n in range(min(top + depth, 7), 7))
     if deeper:
         body = re.sub(rf"(<h([{deeper}])>.*?</h\2>)", rf"\g<1>{BACK_LINK}", body, flags=re.S)
+
+    # Before the closing links are added, as a section's closing link does stand before a heading.
+    body = re.sub(re.escape(BACK_LINK) + r"(?=\s*<h[1-6][ >])", "", body)
 
     # The closing link for each section: before every top-level heading except the first, and at
     # the very end. The preamble above the first one belongs to no section and gets none.

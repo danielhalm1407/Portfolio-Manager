@@ -861,39 +861,6 @@ def fig_moneyness_stack(results, spot, title="", reentry_iv=None, underlying="SP
     return _inline_theme(fig)
 
 
-def dates_on_every_panel(fig, gap_px=24):
-    """Month and year beneath every panel of a stacked chart, not only the last (2026-12-27, user).
-
-    Each gap between panels grows by ``gap_px`` to hold the labels, and the figure grows by as much, so
-    the panels keep their height. Call it LAST: it needs the final margins. A chart with one panel, or
-    without dates along the bottom, is returned as it was.
-    """
-    panels = {tuple(ax.domain) for ax in fig.select_yaxes() if ax.domain and not ax.overlaying}
-    if len(panels) < 2 or not any(ax.rangebreaks for ax in fig.select_xaxes()):
-        return fig
-    margin = fig.layout.margin
-    # Plotly's own defaults where a margin was never set.
-    old = fig.layout.height - (100 if margin.t is None else margin.t) - (80 if margin.b is None else margin.b)
-    # Every panel but the lowest has a gap beneath it. A height on the paper moves up by the gaps below it.
-    gaps = sorted(low for low, _ in panels)[1:]
-    new = old + gap_px * len(gaps)
-    move = lambda y: (y * old + gap_px * sum(y >= g - 1e-9 for g in gaps)) / new  # noqa: E731
-    for ax in fig.select_yaxes():
-        if ax.domain:
-            ax.domain = [move(y) for y in ax.domain]
-    for ann in fig.layout.annotations:
-        if ann.yref == "paper":
-            ann.y = move(ann.y)
-    for shape in fig.layout.shapes:
-        if shape.yref == "paper":
-            shape.y0, shape.y1 = move(shape.y0), move(shape.y1)
-    fig.update_layout(height=fig.layout.height + new - old)
-    # Days appear only once a reader has zoomed in past a month, where month labels would repeat.
-    fig.update_xaxes(showticklabels=True, tickformatstops=[
-        dict(dtickrange=["M1", None], value="%b %Y"), dict(dtickrange=[None, "M1"], value="%d %b %Y")])
-    return fig
-
-
 def _trade_markers(res, line, label, colour, underlying, size=8, start=None):
     """One marker trace per kind of trade, sitting on ``line``, with the shared read-out.
 
