@@ -1370,7 +1370,7 @@ def fig_window_surfaces(fits, optima, bounds, title="", trial_count=None, n_mesh
 
 def fig_pooled_contour(fit, scores, opt, bounds, title="", trial_count=None, n_mesh=80,
                        subtitle="", colourbar_title="Fitted", centre=None, limits=None,
-                       values=False):
+                       values=False, statistic="medians", form=".2f", step=0.02):
     """THE POOLED SURFACE AS A FILLED CONTOUR, WITH THE DESIGN POINTS DRAWN ON TOP.
 
     Same axes and same orientation as ``fig_grid_heatmap``, deliberately, so the two can be read
@@ -1382,7 +1382,8 @@ def fig_pooled_contour(fit, scores, opt, bounds, title="", trial_count=None, n_m
     in white and ``limits`` the lowest and highest colour, so that one colour means one score on all
     of them. ``values`` prints the SIMULATED score at each design point in place of its circle, so
     the smoothing can be checked by eye. ``opt=None`` leaves the cross out, for a surface with no
-    single peak to mark.
+    single peak to mark. ``statistic`` names what those numbers are when they are not medians, ``form``
+    is their format and ``step`` the gap between two colours (13-09).
     """
     (lox, hix), (loy, hiy) = bounds
     xs = np.linspace(lox, hix, n_mesh)
@@ -1399,7 +1400,7 @@ def fig_pooled_contour(fit, scores, opt, bounds, title="", trial_count=None, n_m
     if limits is not None:
         # Fixed steps as well as fixed ends: left alone, each surface picks its own contour levels.
         fig.data[0].update(zmin=limits[0], zmax=limits[1], zmid=centre, autocontour=False)
-        fig.data[0].contours.update(start=limits[0], end=limits[1], size=0.02)
+        fig.data[0].contours.update(start=limits[0], end=limits[1], size=step)
     if limits is not None and centre is None and limits[0] < 1.0 < limits[1]:
         # The colours run from the lowest score to the highest, so white is only their middle. This
         # line says where SPY's own score lies.
@@ -1428,8 +1429,8 @@ def fig_pooled_contour(fit, scores, opt, bounds, title="", trial_count=None, n_m
                  f"{'right' if x == lox else 'left' if x == hix else 'center'}"
                  for x, y in zip(pooled[X_PARAM], pooled[Y_PARAM])]
         next(t for t in fig.data if t.name == "Design points").update(
-            mode="text", textposition=place, text=[f"{s:.2f}" for s in pooled["score"]],
-                           name="Simulated median",
+            mode="text", textposition=place, text=[format(s, form) for s in pooled["score"]],
+                           name=f"Simulated {statistic.removesuffix('s')}",
                            textfont=dict(size=11, color=np.where(pale, theme.PAGE_BG, theme.INK)))
     if opt is not None:
         fig.add_trace(go.Scatter(
@@ -1441,7 +1442,7 @@ def fig_pooled_contour(fit, scores, opt, bounds, title="", trial_count=None, n_m
     trials = f" — {trial_count} trials" if trial_count is not None else ""
     _set_title(fig, title or "Pooled fitted surface, on the same axes as the raw grid",
                f"{subtitle + ' ' if subtitle else ''}IN-SAMPLE{trials}. "
-               + ("Numbers are the SIMULATED medians; the colour between them is fitted. "
+               + (f"Numbers are the SIMULATED {statistic}; the colour between them is fitted. "
                   if values else
                   "Open circles are the SIMULATED design points; the contour between them is "
                   "fitted. A bulge with no point under it is the smoother inventing structure. ")

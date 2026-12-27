@@ -226,6 +226,11 @@ FRESH_GRID = ext.EXT_DIR / "fresh_grid.csv"
 FRESH_VARIANTS = ext.EXT_DIR / "fresh_variants.csv"
 FRESH_CRISES = ext.EXT_DIR / "fresh_crises.csv"
 FRESH_UNDAMPED = ext.EXT_DIR / "fresh_undamped.csv"
+FRESH_STEPS = ext.EXT_DIR / "fresh_steps.csv"
+FRESH_STEPS_UNDAMPED = ext.EXT_DIR / "fresh_steps_undamped.csv"
+FRESH_STEP_CASH = ext.EXT_DIR / "fresh_step_cash.csv"
+FRESH_SIZES = ext.EXT_DIR / "fresh_sizes.csv"
+FRESH_SIZES_UNDAMPED = ext.EXT_DIR / "fresh_sizes_undamped.csv"
 TRIGGERS = tuple(round(0.01 * i, 2) for i in range(4, 16))
 # The two step sizes Appendix D compares.
 STEP_TRIGGERS = (0.05, 0.08)
@@ -239,23 +244,28 @@ STEP_TRIGGERS = (0.05, 0.08)
 VARIANTS = {"spy": {}, "cash": dict(reinvest=False), "undamped": dict(spike_speed=None),
             "step": dict(rule_cls=SteppedPutRule, step_mode="down",
                          monetise_min_multiple=sweep.MONETISE_MIN_MULTIPLE)}
+# The step down without the cut to volatility spikes, for the same check of the strikes (13-09).
+VARIANTS["step undamped"] = VARIANTS["step"] | VARIANTS["undamped"]
 
 
-def _fresh_score(job):
+def _fresh_score(job, iv=None):
     """Score one fresh hedge. Top level so worker processes can import it."""
-    kind, strike, trigger, start, end, *variant = job
-    variant = variant[0] if variant else "spy"
-    spot, iv = _spy_window()
+    kind, strike, trigger, start, end, *more = job
+    # A sixth item names a variant, and a seventh the share of the premium budget (13-09).
+    variant, size = (*more, *("spy", sweep.HEDGE_SIZE)[len(more):])
+    spot, measured = _spy_window()
+    # Another volatility series on the same days, for checking a stand-in for it (11-04). Off by default.
+    iv = measured if iv is None else iv
     seg = spot.loc[start:end]
     res = sweep.run_funded(strike, trigger, spot=seg, iv=iv.loc[start:end], quiet=True,
-                           **VARIANTS[variant])
+                           **{"hedge_ratio": size, **VARIANTS[variant]})
     if sweep.lowest_cash(res) < -1e-9:
         raise RuntimeError(f"{job} borrowed")
     series, sales = res["series"], sweep.early_sales(res)
     events = res["rule"].events_frame()
     return {"set": kind, "config": sweep.config_label(strike, trigger), "window": f"F {start}",
             "kind": scoring.window_kind(seg), "floor": strike, "monetise_drawdown": trigger,
-            "blind_roll": trigger is None, "start": start, "end": end, "variant": variant,
+            "blind_roll": trigger is None, "start": start, "end": end, "variant": variant, "size": size,
             # What the median score cannot show: how often the trigger acted, how long the portfolio
             # then had no puts, and how many units of SPY it ended with.
             "sales": sales["ts"].nunique() if len(sales) else 0,
@@ -277,11 +287,17 @@ def _fresh_ladder(job):
 
     A deeper fall is also a fall through every shallower trigger. So once a trigger never fires in a
     window, no deeper one can, and its path is the same day by day. That row is copied, not re-run,
-    which removes about half of the grid without changing a number."""
-    strike, start, end = job
-    rows, idle = [_fresh_score(("grid", strike, None, start, end))], None
+    which removes about half of the grid without changing a number.
+
+    A fourth item names a variant (13-09). It gets no blind roll, which is the same for every variant.
+    The argument above holds for a step down too: until the first step its state is the same at every
+    trigger, and its two price checks depend on the day and not on the trigger."""
+    strike, start, end, *variant = job
+    variant = variant[0] if variant else "spy"
+    kind = "grid" if variant == "spy" else variant
+    rows, idle = [_fresh_score((kind, strike, None, start, end))] if variant == "spy" else [], None
     for trigger in TRIGGERS:
-        row = (_fresh_score(("grid", strike, trigger, start, end)) if idle is None else
+        row = (_fresh_score((kind, strike, trigger, start, end, variant)) if idle is None else
                {**idle, "monetise_drawdown": trigger, "config": sweep.config_label(strike, trigger)})
         if idle is None and not row["fired"]:
             idle = row
@@ -289,12 +305,12 @@ def _fresh_ladder(job):
     return rows
 
 
-def _scored(jobs, path):
+def _scored(jobs, path, workers=None, score=_fresh_score):
     # Saved because each file is hundreds or thousands of short simulations; delete it to recompute.
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
-        with ProcessPoolExecutor(sweep.WORKERS) as pool:
-            pd.DataFrame(pool.map(_fresh_score, jobs, chunksize=20)).to_csv(path, index=False)
+        with ProcessPoolExecutor(workers or sweep.WORKERS) as pool:
+            pd.DataFrame(pool.map(score, jobs, chunksize=20)).to_csv(path, index=False)
     return pd.read_csv(path)
 
 
@@ -336,6 +352,71 @@ def fresh_variants():
     jobs += [("step", k, t, *w, "step") for k in ext.EXTENDED_GRID for t in STEP_TRIGGERS
              for w in windows]
     return _scored(jobs, FRESH_VARIANTS)
+
+
+def fresh_steps():
+    """Stepping down at EVERY trigger and strike, on the windows and grid of ``fresh_grid`` (13-09),
+    so that the two rules can be compared window by window."""
+    if not FRESH_STEPS.exists():
+        jobs = [(k, *w, "step") for k in ext.EXTENDED_GRID for w in _starts("M", 252)]
+        with ProcessPoolExecutor(sweep.WORKERS) as pool:
+            rows = [row for ladder in pool.map(_fresh_ladder, jobs, chunksize=8) for row in ladder]
+        pd.DataFrame(rows).to_csv(FRESH_STEPS, index=False)
+    return pd.read_csv(FRESH_STEPS)
+
+
+def fresh_steps_undamped():
+    """The strikes again at the two triggers Appendix D compares, without the cut to spikes."""
+    return _scored([("step undamped", k, t, *w, "step undamped") for k in ext.EXTENDED_GRID
+                    for t in STEP_TRIGGERS for w in _starts("M", 252)], FRESH_STEPS_UNDAMPED)
+
+
+def _step_cash(job):
+    """What the steps of one fresh hedge did. Top level so worker processes can import it."""
+    trigger, start, end = job
+    spot, iv = _spy_window()
+    seg = spot.loc[start:end]
+    res = sweep.run_funded(STRIKE, trigger, spot=seg, iv=iv.loc[start:end], quiet=True, **VARIANTS["step"])
+    # Each step books two fills on one day: the old put sold and the lower one bought. Their
+    # difference is what reaches SPY, as a share of the portfolio's starting value.
+    events = res["rule"].events_frame()
+    steps = events[events["reason"] == "step"] if len(events) else events
+    cash = -(steps["price"] * steps["qty"]).sum() if len(steps) else 0.0
+    # Days on which SPY had fallen far enough, and how many of them the second condition held back
+    # because the put was worth less than it cost.
+    past = pd.to_numeric(res["series"]["drawdown"], errors="coerce") >= trigger
+    cheap = pd.to_numeric(res["series"]["multiple"], errors="coerce") < sweep.MONETISE_MIN_MULTIPLE
+    return {"monetise_drawdown": trigger, "start": start, "end": end,
+            "steps": steps["ts"].nunique() if len(steps) else 0, "released": float(cash) / float(seg.iloc[0]),
+            "past": int(past.sum()), "held_back": int((past & cheap).sum()), **_stats(res["series"])}
+
+
+def fresh_step_cash():
+    """How often the 0.90x hedge steps at each trigger, and how much each step moves into SPY, on the
+    windows of ``fresh_steps`` (13-09, user: why do the medians barely change with the trigger?)."""
+    return _scored([(t, *w) for t in TRIGGERS for w in _starts("M", 252)], FRESH_STEP_CASH, score=_step_cash)
+
+
+# Strikes near the market at smaller budgets (13-09, user). 75% is run again, as a check on the grids.
+NEAR_STRIKES = (0.90, 0.95, 0.975, 1.00)
+NEAR_SIZES = (0.25, 0.375, 0.50, 0.625, 0.75)
+NEAR_RULES = {"step 5%": (0.05, "step"), "step 8%": (0.08, "step"), "sell 8%": (0.08, "spy"),
+              "blind roll": (None, "spy")}
+
+
+def fresh_sizes():
+    """Each strike near the market at each budget, under four rules. ``set`` names the rule."""
+    # Twice the usual workers: short runs with little memory each, on a machine with sixteen cores.
+    return _scored([(rule, k, t, *w, variant, size) for size in NEAR_SIZES for k in NEAR_STRIKES
+                    for rule, (t, variant) in NEAR_RULES.items() for w in _starts("M", 252)],
+                   FRESH_SIZES, workers=2 * sweep.WORKERS)
+
+
+def fresh_sizes_undamped():
+    """The step down at the two middle budgets again, without the cut to volatility spikes."""
+    return _scored([(f"step {t:.0%}", k, t, *w, "step undamped", size) for size in (0.50, 0.625) for k in NEAR_STRIKES
+                    for t in STEP_TRIGGERS for w in _starts("M", 252)],
+                   FRESH_SIZES_UNDAMPED, workers=2 * sweep.WORKERS)
 
 
 def fresh_crises():
