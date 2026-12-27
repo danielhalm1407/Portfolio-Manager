@@ -88,6 +88,7 @@ Portfolio-Manager/
 │   └── pages/                portfolio, themes, conviction
 ├── docs/                     the generated GitHub Pages site (committed)
 │   ├── assets/               shared Plotly bundle
+│   ├── listed-put-prices/    modelled against listed put prices (Appendix A.2)
 │   ├── optimisation/         optimising put option moneyness
 │   ├── probing/              option price dynamics over recent drawdowns
 │   ├── put-hedging/          the main put-hedging report

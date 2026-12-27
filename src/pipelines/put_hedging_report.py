@@ -41,7 +41,7 @@ from portutils.strategies.blotter import positions
 from portutils.strategies.rules.options import SteppedPutRule
 from portutils.utils.config import PROJECT_ROOT
 from portutils.viz import theme
-from portutils.viz.legend_filters import FILTER_SCRIPT, ORDINAL_DATES, TAB_SCRIPT, TEXTURE_SCRIPT
+from portutils.viz.legend_filters import FILTER_SCRIPT, ORDINAL_DATES, TAB_SCRIPT, TEXTURE_SCRIPT, as_tab
 
 import pipelines.option_grid_extension as ext
 import pipelines.option_grid_figures as gridfig
@@ -71,11 +71,17 @@ FRESH_START = "2026-01-02"
 # restarted in each, and are kept so that no period is picked for its new result. Latest runs to the last cached bar (end None).
 # ============================================================================
 PERIODS = {
-    "crisis": ("Crisis: October 2007 to March 2009", "2007-10", "2009-03"),
+    "crisis": ("Great Financial Crisis: October 2007 to March 2009", "2007-10", "2009-03"),
     "calm": ("Calm: January 2013 to June 2015", "2013-01", "2015-06"),
     "mixed": ("Mixed: June 2020 to June 2021", "2020-06-30", "2021-06-29"),
     "latest": ("Latest: January to December 2026", FRESH_START, None),
 }
+
+# Each period opens on the hedge followed. These wait in its legend (2026-12-27, user): other triggers at
+# the same strike, then deeper strikes at the same trigger, as (strike, trigger). A strike keeps its own
+# colour from the ramp. The triggers share a strike, so they take categorical colours instead.
+ALTERNATIVES = ((STRIKE, 0.04), (STRIKE, 0.06), (STRIKE, 0.10), (0.80, TRIGGER), (0.70, TRIGGER))
+TRIGGER_COLOURS = {0.04: theme.CATEGORICAL[2], 0.06: theme.CATEGORICAL[6], 0.10: theme.CATEGORICAL[4]}
 
 # The cost assumption under every path chart on the page. It must describe ``sweep.run_funded``.
 COST_NOTE = ("Hedge started on the first day shown. Modelled puts, 2% on each side, paid for by selling "
@@ -89,12 +95,15 @@ FIGURE_AT = {
     "recovery through 2010": ["recovery", "decline", "whole"],
     "Deeper strikes tend to protect more in a crisis": "strikes",
     "trade-off between time decay": "median_spline",
-    "monetised after smaller drawdowns": "median_surface",
-    "In the crisis": "crisis",
-    "In the calm period": "calm",
-    "In the mixed period": "mixed",
-    "In 2026": "latest",
-    "hedge at a lower strike": "size",
+    # Five surfaces behind one row of buttons, as in Appendices C and D.2 (2026-12-27, user).
+    "monetised after smaller drawdowns": [f"surface-score-{view}" for view in (
+        "median", "worst10", "worst20", "drawdown", "calm")],
+    "Great Financial Crisis (": "crisis",
+    "Calm period (": "calm",
+    "Mixed period (": "mixed",
+    "2026 (Jan": "latest",
+    # The chart that opens Appendix D, in place of the one by size (2026-12-27, user).
+    "re-hedging at a lower strike": "rules-measures",
 }
 
 
@@ -153,6 +162,112 @@ def median_surface(scores):
     if opt.value > med["score"].max() + 0.02:
         raise ValueError(f"the surface peaks at {opt.value:.2f}, above every tested median")
     return fit, med, opt, bounds
+
+
+# The switchable surfaces (13-10, user): the buttons of Appendix D.2's score surface, for selling every
+# put and for each part of the score as well. ``scale`` turns the saved column into the printed unit,
+# ``high`` says whether more is better, ``form`` prints a tested value and ``step`` is the gap between
+# two colours, in the same unit.
+SURFACE_MEASURES = {
+    "score": dict(title="Score", spy=None, scale=1, high=True, form=".2f", step=0.02,
+                  bar="Fitted<br>score", unit=""),
+    "dd": dict(title="Maximum drawdown", spy="spy_dd", scale=100, high=False, form=".1f", step=0.5,
+               bar="Fitted<br>drawdown (%)", unit=" Maximum drawdown in per cent."),
+    "equity": dict(title="Ending equity", spy="benchmark", scale=1, high=True, form=".1f", step=0.5,
+                   bar="Fitted<br>equity ($)", unit=" Ending equity per $100 invested."),
+}
+# Button -> (type of window, how far into the bad side of the outcomes; 0.5 is the median).
+SURFACE_VIEWS = {"median": ("Median", "All", .5), "worst10": ("Worst 10%", "All", .1),
+                 "worst20": ("Worst 20%", "All", .2), "drawdown": ("Median, drawdown windows", "Drawdown", .5),
+                 "calm": ("Median, calm windows", "Calm", .5)}
+
+
+def surface_cells(scores, measure):
+    """``{view: (tested level at each strike and trigger, SPY's own level, windows)}``.
+
+    SPY's level is SPY's own quantile over the same windows, as on every other chart. A bad level
+    of a drawdown is a high one, so its quantile is taken from the other end."""
+    import pipelines.put_hedging_steps_report as steps
+    how, d, out = SURFACE_MEASURES[measure], steps._windows(scores), {}
+    for view, (_, market, q) in SURFACE_VIEWS.items():
+        part = steps.of_market(d, market)
+        q = q if how["high"] else 1 - q
+        cells = steps.cell_table(part, lambda x, q=q: x[measure].quantile(q) * how["scale"])
+        once = part.drop_duplicates("start")
+        spy = 1.0 if how["spy"] is None else float(once[how["spy"]].quantile(q)) * how["scale"]
+        out[view] = cells, spy, len(once)
+    return out
+
+
+def surface_tabs(scores, measure):
+    """The five surfaces of one measure behind one row of buttons, keyed ``surface-<measure>-<view>``.
+
+    White is SPY's own level in every view, and the colours reach equally far from it in all five.
+    One colour therefore means the same distance from SPY whichever button is pressed, although the
+    levels themselves differ between a median year and a bad one."""
+    import pipelines.put_hedging_steps_report as steps
+    how, views = SURFACE_MEASURES[measure], surface_cells(scores, measure)
+    # Rounded up to a whole number of colour steps, so that white falls exactly on SPY's level.
+    far = max(float((c["score"] - spy).abs().max()) for c, spy, _ in views.values())
+    reach = np.ceil(far / how["step"]) * how["step"]
+    figs = {}
+    for view, (cells, spy, n) in views.items():
+        name = SURFACE_VIEWS[view][0]
+        fit, bounds = steps.log_surface(cells, slack=how["step"])
+        level = "SPY's score of 1" if measure == "score" else f"SPY's own level, {format(spy, how['form'])}"
+        figs[f"surface-{measure}-{view}"] = as_tab(gridfig.fig_pooled_contour(
+            fit, cells, None, bounds, limits=(spy - reach, spy + reach), centre=spy, values=True,
+            statistic="medians" if SURFACE_VIEWS[view][2] == .5 else f"{name.lower()} levels",
+            form=how["form"], step=how["step"], reverse=not how["high"], colourbar_title=how["bar"],
+            title=f"{how['title']} by strike and trigger, {name[0].lower() + name[1:]} ({n}{'' if name.endswith('windows') else ' windows'})",
+            subtitle=f"Every put sold at the trigger, and the proceeds buy SPY.{how['unit']} White = {level}, "
+                     "blue = better than SPY, red = worse. One colour is the same distance from SPY in all five charts."),
+            f"surface-{measure}", name)
+        if how["spy"]:
+            # The colours reach equally far on both sides of SPY, which for a drawdown can run below
+            # nought. Label only levels that can occur.
+            ticks = np.arange(np.ceil((spy - reach) / 2) * 2, spy + reach, 2)
+            figs[f"surface-{measure}-{view}"].data[0].colorbar.update(tickmode="array", tickvals=ticks[ticks >= 0])
+    return figs
+
+
+def surface_values(scores):
+    """The numbers quoted beside the surfaces, and a stop for each sentence that rests on them."""
+    v = {}
+    dd, eq, score = (surface_cells(scores, m) for m in ("dd", "equity", "score"))
+    at = lambda views, view, k, t: float(_cell_at(views[view][0], k, t))  # noqa: E731
+    level = lambda views, view: views[view][0]["score"]  # noqa: E731
+    v["sf_dd_lo"], v["sf_dd_hi"], v["sf_dd_spy"] = (
+        f"{x:.1f}%" for x in (level(dd, "median").min(), level(dd, "median").max(), dd["median"][1]))
+    v["sf_dd10_90_4"], v["sf_dd10_90_15"], v["sf_dd10_spy"] = (
+        f"{x:.1f}%" for x in (at(dd, "worst10", STRIKE, .04), at(dd, "worst10", STRIKE, .15), dd["worst10"][1]))
+    v["sf_eq_hi"], v["sf_eq_spy"], v["sf_eq10_90_5"], v["sf_eq10_90_15"], v["sf_eq10_spy"] = (
+        f"${x:.2f}" for x in (level(eq, "median").max(), eq["median"][1], at(eq, "worst10", STRIKE, .05),
+                              at(eq, "worst10", STRIKE, .15), eq["worst10"][1]))
+    v["sf_eq10_ahead"] = str(int((level(eq, "worst10") > eq["worst10"][1]).sum()))
+    v["sf_cells"] = str(len(level(eq, "worst10")))
+    v["sf_eq_calm"], v["sf_eq_calm_spy"] = f"${level(eq, 'calm').median():.2f}", f"${eq['calm'][1]:.2f}"
+    v["sf_score10_90"], v["sf_score10_100"] = (f"{at(score, 'worst10', k, TRIGGER):.2f}" for k in (STRIKE, 1.0))
+    # How much smaller the drawdown exceeded in one window in ten is, for the abstract.
+    v["worst_dd_saved"] = f"{dd['worst10'][1] - at(dd, 'worst10', STRIKE, TRIGGER):.1f}"
+    holds = {
+        "every median drawdown is below SPY's": level(dd, "median").max() < dd["median"][1],
+        "a later sale cuts the worst drawdowns more": at(dd, "worst10", STRIKE, .15) < at(dd, "worst10", STRIKE, .04) - 2,
+        "every median ending equity is below SPY's": level(eq, "median").max() < eq["median"][1],
+        "most of the worst ending equity is above SPY's": int(v["sf_eq10_ahead"]) > 0.75 * int(v["sf_cells"]),
+        "an earlier sale ends higher in the worst windows": at(eq, "worst10", STRIKE, .05) > at(eq, "worst10", STRIKE, .15),
+        "calm windows end the same everywhere": np.ptp(level(eq, "calm")) < 0.01,
+        "strikes nearer the market score better in the worst windows":
+            at(score, "worst10", 1.0, TRIGGER) > at(score, "worst10", STRIKE, TRIGGER),
+    }
+    if not all(holds.values()):
+        raise ValueError(f"reread the text beside the surfaces: {[k for k, ok in holds.items() if not ok]}")
+    return v
+
+
+def _cell_at(cells, strike, trigger):
+    """One number from ``surface_cells``."""
+    return cells.loc[np.isclose(cells["floor"], strike) & np.isclose(cells["monetise_drawdown"], trigger), "score"].item()
 
 
 def fig_median_spline(scores):
@@ -450,7 +565,11 @@ def _last_day():
 # ============================================================================
 def build_figures():
     spot = _spy_window()[0]
-    label = f"SPY + {STRIKE:.2f}x puts, {TRIGGER:.0%} trigger"
+    name_of = lambda k, t: f"SPY + {k:.2f}x puts, {t:.0%} trigger"  # noqa: E731
+    label = name_of(STRIKE, TRIGGER)
+    styles = {name_of(k, t): {"colour": TRIGGER_COLOURS.get(t, theme.put_strike_colour(k)),
+                              "opacity": 1.0, "dash": "solid"}
+              for k, t in ((STRIKE, TRIGGER), *ALTERNATIVES)}
     scores = fresh_grid()
     figs = {}
     # TWO SEPARATE CRISIS FIGURES, because they answer two questions (2026-12-22). The first varies
@@ -467,25 +586,23 @@ def build_figures():
                     {f"{k:.2f}x strike": fresh_run(k, TRIGGER, start, end)
                      for k in COMPARED_STRIKES}, None),
     }
-    for name, (title, runs, styles) in pairs.items():
+    for name, (title, runs, faded) in pairs.items():
         figs[name] = gridfig.fig_moneyness_stack(
             runs, spot.loc[start:end], title=title, reentry_iv=sweep.LADDER_REENTRY_IV,
-            styles=styles, positions=True)
+            styles=faded, positions=True)
         gridfig._set_title(figs[name], title, sub)
     # The grid of medians the surface is fitted to stays in Appendix C: it is the same data.
     figs["median_spline"] = fig_median_spline(scores)
-    figs["median_surface"] = gridfig.fig_pooled_contour(
-        *median_surface(scores), trial_count=int(scores["config"].nunique()),
-        colourbar_title="Fitted<br>median score", title="Surface Fitted to the Median Score",
-        subtitle="Height is the fitted median score of one-year hedges (SPY = 1.0).")
+    figs.update(surface_tabs(scores, "score"))
     for key, (title, start, end) in PERIODS.items():
         end = end or spot.index[-1]
-        runs = {label: fresh_run(STRIKE, TRIGGER, start, end)}
-        sub = COST_NOTE
+        runs = {name_of(k, t): fresh_run(k, t, start, end) for k, t in ((STRIKE, TRIGGER), *ALTERNATIVES)}
+        sub = COST_NOTE + " Other triggers and strikes are in the legend."
         if key == "latest":
             sub += " Shaded: not used to score the hedge."
         fig = gridfig.fig_moneyness_stack(runs, spot.loc[start:end], title=title,
                                           reentry_iv=sweep.LADDER_REENTRY_IV, positions=True,
+                                          styles=styles, opened=[label],
                                           # The same dated events as Appendix C's 2026 charts.
                                           events=ext.load_events() if key == "latest" else None)
         if key == "latest":
@@ -735,6 +852,7 @@ def robustness_values():
 
     # ---- the selection: every strike and trigger, started afresh each month for one year ----
     grid = fresh_grid()
+    v.update(surface_values(grid))
     armed = grid[~grid["blind_roll"]]
     by_median = armed.groupby(["floor", "monetise_drawdown"])["score"].median()
     # The report FOLLOWS a hedge near the top of a flat grid; it does not claim the single best cell.
@@ -883,22 +1001,25 @@ def robustness_values():
 
 def export_put_hedging_report(out_path=OUT_PATH):
     """Render the report. Returns the path."""
-    # Appendix D's one figure and its numbers come from its own builder, so the two pages cannot
+    # Appendix D's figures and numbers come from its own builder, so the two pages cannot
     # disagree. Imported here because that module imports this one.
     import pipelines.put_hedging_v2_report as v2
-    size, d_values = v2.excerpt()
+    d_values = v2.excerpt()
     # The three charts that motivate selling early, drawn there once for this page and Appendix C.
     motive, m_values = v2.motivation()
     # The result the page opens on (2026-12-26, user), from the same windows as Appendix D's first chart.
-    measures, l_values = v2.lead()
+    measures, by_rule, l_values = v2.lead()
+    figures = {**build_figures(), **motive, "measures": measures, "rules-measures": by_rule}
+    for fig in figures.values():
+        gridfig.dates_on_every_panel(fig)
     page = build_report(
-        figures={**build_figures(), **motive, "size": size, "measures": measures}, write_up=WRITE_UP, out_path=out_path, figure_at=FIGURE_AT,
+        figures=figures, write_up=WRITE_UP, out_path=out_path, figure_at=FIGURE_AT,
         plotly_src="../assets/plotly.min.js", 
         # The 2026 comparisons in Appendix C are quoted here too, from the same runs.
         values={**ext.page_values(), **robustness_values(), **d_values, **m_values, **l_values},
         # Every heading level is a section: the periods are h3s and each carries its own chart. The
         # design's own sub-sections moved one level down on 2026-12-26 (user), hence h4 as well.
-        section_levels=(2, 3, 4), contents_depth=3,
+        section_levels=(2, 3, 4), contents_depth=3, sentence_titles=True,
         # This page IS the top of the research, so its up-link goes to the project's front door.
         hub_href="../index.html", hub_label="Portfolio Manager",
         header_note=("Figures are fully interactive. Generated from {source_link} by "

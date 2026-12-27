@@ -32,6 +32,16 @@ Prose that will be published on the site must read as if Daniel wrote it. The st
 - Sharp before elegant, elegant before plain: cut every word that carries nothing, but where one
   well-chosen phrase replaces a clumsy clause, use it. Never pad to sound formal.
 
+## Committing beside Daniel's hand edits
+
+Commit only when Daniel asks. When a file holds both their edits and yours, keep them in separate commits, in this order, so that each can be read or undone on its own:
+
+1. **Daniel's edits alone,** exactly as they wrote them, before you edit the file. Put "hand edits" in the subject and leave out the `Co-Authored-By: Claude` trailer, as `learn-writing-style` uses both to recognise their writing.
+2. **Your other changes.**
+3. **Any change to Daniel's own wording,** only where you feel it is really needed. Give the reason in the commit message, and show the old and new wording in the reply.
+
+If your own uncommitted edits are already in a file that Daniel wants to edit by hand, offer to commit yours first, so that the two do not mix. A pull request is not needed to see the diff: `git show <hash> --word-diff` shows it locally. If one is opened, keep the commits separate and do not squash them when merging.
+
 ## After writing
 
 - Re-read each changed paragraph against the STYLE.md checklist at the bottom of that file.

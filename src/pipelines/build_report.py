@@ -73,7 +73,7 @@ FIGURE_AT = {
     "Struck where a rolling hedge": "drawdown_episode",  # struck at the peak and carried
     "rolled book": "overlay_values",               # the three structures through the simulator
     "What implied volatility actually did": "real_iv_history",   # the measured series, not synthetic
-    "Repricing with the real volatility": "put_paths_market",    # real level + current spot
+    "Repricing with the observed volatility": "put_paths_market",    # real level + current spot
 }
 
 # Where a source link should point once the page is served from GitHub Pages. A link like
@@ -247,13 +247,13 @@ BACK_LINK = f'<p class="back"><a href="#{CONTENTS_ID}">&uarr; Back to contents</
 
 def add_contents(body, top=2, depth=2):
     """Give every heading from h``top`` down ``depth`` levels an anchor, put a linked, nested
-    Contents list at the top of the body, and add a "Back to contents" link directly below each
-    top-level heading and again at the end of its section.
+    Contents list at the top of the body, and add a "Back to contents" link directly below every
+    heading and again at the end of each top-level section.
 
     Generated rather than written into the Markdown, so the list cannot drift from the headings: a
     heading renamed in the write-up renames its contents entry on the next build. Headings below
-    the top level are listed nested under their parent but carry no back links of their own,
-    since they sit inside a section that already has two.
+    the top level are listed nested under their parent. They carry a back link too since 2026-12-27
+    (user), including any too deep to be listed.
 
     The defaults (h2 and h3) are every page's behaviour before 2026-11-14. The moneyness page
     passes ``top=1, depth=6``, because its outline nests six levels below the page title and
@@ -278,11 +278,15 @@ def add_contents(body, top=2, depth=2):
         slug = heading_slug(inner, seen)
         entries.append((int(level), slug, re.sub(r"<[^>]+>", "", inner)))
         tag = f'<h{level} id="{slug}">{inner}</h{level}>'
-        # The link sits under the top-level heading itself, so a reader who lands mid-page can get
-        # back up at once without scrolling to the section's end.
-        return tag + BACK_LINK if int(level) == top else tag
+        # The link sits under the heading itself, so a reader who lands mid-page can get back up at
+        # once without scrolling to the section's end.
+        return tag + BACK_LINK
 
     body = re.sub(rf"<h([{levels}])>(.*?)</h\1>", _anchor, body, flags=re.S)
+    # Headings deeper than the list have no entry, but a reader can still land on one.
+    deeper = "".join(str(n) for n in range(min(top + depth, 7), 7))
+    if deeper:
+        body = re.sub(rf"(<h([{deeper}])>.*?</h\2>)", rf"\g<1>{BACK_LINK}", body, flags=re.S)
 
     # The closing link for each section: before every top-level heading except the first, and at
     # the very end. The preamble above the first one belongs to no section and gets none.
@@ -484,7 +488,8 @@ def build_report(figures=None, write_up=WRITE_UP, out_path=REPORT_PATH, figure_a
                  header_note=DEFAULT_HEADER_NOTE, footer_note=DEFAULT_FOOTER_NOTE,
                  source_href=None, extra_html=None, hub_href="../put-hedging/index.html",
                  hub_label="Hedging an equity portfolio with put options", values=None,
-                 section_levels=(2,), contents_top=2, contents_depth=2, appendix=None):
+                 section_levels=(2,), contents_top=2, contents_depth=2, appendix=None,
+                 sentence_titles=False):
     """Render the write-up with its figures inline and write the report. Returns the path.
 
     SERVES TWO REPORTS (13-01 amendment, 2026-09-26). 10-01's option-overlay probe and 13-01's GFC
@@ -550,6 +555,9 @@ def build_report(figures=None, write_up=WRITE_UP, out_path=REPORT_PATH, figure_a
         # The report page renders a figure wider still than the interactive window, so the legend
         # needs the export gap for the same reason the standalone pages do.
         theme.apply_export_spacing(fig)
+        # Off by default, so that Appendices A and B keep their titles until they are revised (13-10).
+        if sentence_titles:
+            theme.apply_sentence_case(fig)
 
     # The page's own directory, repo-relative, so links into docs/ resolve from wherever this page
     # is written rather than from an assumed docs/index.html. Same treatment for the write-up's own

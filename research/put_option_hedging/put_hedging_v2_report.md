@@ -68,10 +68,6 @@ In the figure below, each point is one hedge held for a year, placed at the mont
 
 ### Ending equity and drawdown depend on the market environment
 
-Below, I compare the value of $100 invested at the beginning of each one-year period with the maximum drawdown over that period. A point further to the left indicates a smaller loss from peak to trough. A higher point indicates greater wealth at the end of the year. The figure opens on the medians for all windows and for drawdown windows. The worst and best years and the calm windows can be added from the legend.
-
-The intermediate circles give the median of each measure separately. The largest and smallest circles show the worst and best years respectively, ranked by final wealth relative to SPY divided by maximum drawdown relative to SPY. Both coordinates of each extreme therefore refer to the same year. In the relative view, a point above 1 and to the left of 1 indicates that the hedge finished ahead of SPY with a smaller drawdown.
-
 I start a fresh portfolio on the first trading day of each month and value it at the close of the 252nd trading session. A drawdown period includes a fall of at least 10% from a previous closing high within that year. The 90th percentile used for a bad drawdown elsewhere on this page plays no part in this classification.
 
 SPY finished above its starting value in 93 of the 142 drawdown periods. Its median ending value was $106.09. The year from 2 January to 31 December 2008 was much worse. SPY finished at $62.29 and the seven hedges finished between $65.88 and $72.69 per $100 invested.

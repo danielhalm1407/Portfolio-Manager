@@ -14,7 +14,7 @@ An earlier version of this page paid for its puts with cash that could fall belo
 
 ## Previous observations motivate this analysis
 
-A preceding analysis in [pricing the hedge](../../docs/probing/index.html) demonstrateted that the cost of protection is steeply convex and increasing with respect to the strike. For instance, an at-the-money put costs roughly 14% of notional a year, a 0.90× put about 3.4%, and a 0.80× put almost nothing. It also served to exhibit that a hedge leg can reach multiples of its initial value at one or more points along its path, yet still expire worthless.
+A preceding analysis in [pricing the hedge](../../docs/probing/index.html) demonstrated that the cost of protection is steeply convex and increasing with respect to the strike. For instance, an at-the-money put costs roughly 14% of notional a year, a 0.90× put about 3.4%, and a 0.80× put almost nothing. It also served to exhibit that a hedge leg can reach multiples of its initial value at one or more points along its path, yet still expire worthless.
 
 Furthermore, [running the hedge structures](../../docs/validation/index.html) through the 2007-09 crisis evidenced that adding a monetisation rule could contribute an additional seven percentage points of returns against an otherwise identical blind roll.
 
@@ -471,7 +471,22 @@ The first figure below gives the best combination tested for each type of window
 - **In drawdown windows, the optimum is 0.90× with a sale at about 12%.** This is the only type in which the trigger makes a clear difference.
 - **In mixed and calm windows, the strike decides the score.** Strikes at or close to the market score best, and almost any trigger gives the same result.
 
-The four figures that follow show the median score for all windows and then for each type, on one colour scale. The numbers are the tested medians and the colour is the surface fitted to them, so a peak in the colour can be checked against the numbers beneath it. The dashed line marks SPY's score of 1.
+The figure below shows the score of every strike and trigger. It opens on the median of all windows, and the buttons switch to the worst 10% and 20% of windows, and to the median of the drawdown and calm windows. The numbers are the tested levels and the colour is the surface fitted to them, so a peak in the colour can be checked against the numbers beneath it. White is the score of SPY, and all five views share one colour scale.
+
+#### Maximum drawdown by strike and trigger
+
+Below, the same views show maximum drawdown alone. White is the drawdown of SPY over the same windows, and blue is a smaller one.
+
+- **Every combination has a smaller median drawdown than SPY.** The medians lie between {{sf_dd_lo}} and {{sf_dd_hi}}, against {{sf_dd_spy}} for SPY, so the choice of strike and trigger makes little difference in a typical window.
+- **The choice matters more in the worst 10% of windows, where a later sale protects more.** At 0.90×, that drawdown falls from {{sf_dd10_90_4}} with a 4% trigger to {{sf_dd10_90_15}} with a 15% trigger, against {{sf_dd10_spy}} for SPY.
+
+#### Ending equity by strike and trigger
+
+Below, the views show the value of $100 at the end of each window. White is the value of SPY over the same windows, and blue is a higher one.
+
+- **The cost of the hedge is visible in the median, where every combination ends below SPY.** The highest median is {{sf_eq_hi}}, against {{sf_eq_spy}} for SPY.
+- **In the worst 10% of windows, most combinations end above SPY.** This holds for {{sf_eq10_ahead}} of the {{sf_cells}} tested. At 0.90× the level is {{sf_eq10_90_5}} with a 5% trigger and {{sf_eq10_90_15}} with a 15% trigger, against {{sf_eq10_spy}} for SPY, so an earlier sale is better here, whereas a later one is better for drawdown.
+- **In calm windows, no choice changes the ending value.** Every strike spends the same premium and every put expires worthless, so each combination ends at a median of {{sf_eq_calm}}, against {{sf_eq_calm_spy}} for SPY.
 
 ### Snapping the optimum to a tradeable strike
 

@@ -877,9 +877,11 @@ wrong vol. Two changes to how the work is done, one to what is built:
 
 - [ ] 13-06: Put hedge V2, size and step selling. **APPLY done 2026-12-23**, UNIFY not run, at `phases/13-walk-forward-validation/13-06-PLAN.md`. 75% of V1's budget passes both cost gates in-sample.
 
+- [ ] 13-08: Main report and Appendix C restated for a hedge that is paid for by selling SPY and reinvests in SPY. **APPLY done 2026-12-25** on local branch `feat/put-hedge-self-financed`, committed 2026-12-26, UNIFY awaits personal review, at `phases/13-walk-forward-validation/13-08-PLAN.md`. Follows 13-07 in the `put-hedge-v2` worktree.
+- [ ] 13-09: Stepping down at every trigger and strike, as Appendix D.2, and the standalone repository brought up to date without the Quant Guild comparison. **APPLY done 2026-12-26**, UNIFY awaits personal review. Longer history, labelled drawdown types and regime models are listed there for later
+- [ ] 13-10: Main put-hedging page, a time-boxed visual clean-up before the appendices. **First round done locally 2026-12-27**, awaiting personal review, at `phases/13-walk-forward-validation/13-10-PLAN.md`, handoff at `.paul/HANDOFF-2026-12-27-main-page-clean-up.md`.
 - [ ] 13-05 (PARKED 2026-12-22, user: "let's hold back on that"): Confidence bands on the spline of
   score against strike. Return to it after the put-hedging write-up is cleaned up. Not planned yet.
-- [ ] 13-08: Main report and Appendix C restated for a hedge that is paid for by selling SPY and reinvests in SPY. **APPLY done 2026-12-25** on local branch `feat/put-hedge-self-financed`, committed 2026-12-26, UNIFY awaits personal review, at `phases/13-walk-forward-validation/13-08-PLAN.md`. Follows 13-07 in the `put-hedge-v2` worktree.
   - **Why:** the P-spline peaks near 0.91x at the 8% trigger, but fitted to every individual score it
     explains only 1% of the variation. The bands would show whether 0.90x can be told apart from
     its neighbours.

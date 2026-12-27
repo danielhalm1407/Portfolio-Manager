@@ -1276,7 +1276,7 @@ def export_optimisation_analysis(out_dir=DOCS_DIR, figures_dir=None):
     import pipelines.put_hedging_v2_report as v2
     motive, m_values = v2.motivation()
     figs = {**figs, **motive}
-    values = {**(values or {}), **v2.excerpt()[1], **m_values, **study_values(results)}
+    values = {**(values or {}), **v2.excerpt(), **m_values, **study_values(results)}
     # The comparison tables, drawn (2026-12-26, user). The write-up says where each one goes.
     from pipelines.put_hedge_levels import appendix_c
     figs.update(appendix_c(values))
@@ -1287,6 +1287,8 @@ def export_optimisation_analysis(out_dir=DOCS_DIR, figures_dir=None):
     for name, fig in figs.items():
         theme.apply_export_theme(fig)
         theme.apply_export_spacing(fig)
+        # The standalone copies are written before build_report does the same for the page (13-10).
+        theme.apply_sentence_case(fig)
         path = figures_dir / f"{name}.html"
         # Plotly's <body> carries no background of its own, so the margin around a dark figure is
         # browser white until this injects the shared page rule.
@@ -1321,7 +1323,7 @@ def export_optimisation_analysis(out_dir=DOCS_DIR, figures_dir=None):
         values=values, appendix="Appendix C",
         # The outline nests six levels below the page title (2026-11-14), so sections are cut and
         # listed at every level, with the six main sections as body h1s.
-        section_levels=(1, 2, 3, 4, 5, 6), contents_top=1, contents_depth=6,
+        section_levels=(1, 2, 3, 4, 5, 6), contents_top=1, contents_depth=6, sentence_titles=True,
     )
     # Legend switches and explained trades need their scripts, as on the main report and Appendix D.
     v2._append(out_dir / "index.html", _WIDE_TABLES + FILTER_SCRIPT + ORDINAL_DATES + NARROW_TITLES + TEXTURE_SCRIPT + TAB_SCRIPT)

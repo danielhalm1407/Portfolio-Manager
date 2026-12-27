@@ -177,7 +177,7 @@ Two results, pointing in different directions.
 
 It is the wrong conclusion, and the final columns show why. Applying an illustrative volatility response — the at-the-money level rising from 0.16 to 0.34 across the drawdown — turns the 0.80× strike from **−47% to +317%**. Deep-out-of-the-money protection is almost entirely a **volatility** position, not a directional one, so a model whose volatility level never moves cannot price the thing such a put is actually bought for. The understatement is worst precisely on the cheapest strikes.
 
-That illustrative response is assumed, not measured. It is replaced with the real series below.
+That illustrative response is assumed, not measured. It is replaced with the observed series below.
 
 ## Running the structures as a rolled book
 
@@ -230,7 +230,7 @@ A +28% cap is a sensible annual figure and a nearly meaningless quarterly one �
 
 Replacing the assumed volatility response with the measured one: SPY's own implied volatility, as recorded by the broker for the ticker itself — not VIX, and not synthetic.
 
-Over the window, real implied volatility ranged **10.5% to 26.2%**, mean **14.7%** — sitting *below* the model's 16% base most of the time rather than above it. Across the drawdown:
+Over the window, implied volatility ranged **10.5% to 26.2%**, mean **14.7%** — sitting *below* the model's 16% base most of the time rather than above it. Across the drawdown:
 
 | | date | implied vol |
 |---|---|---|
@@ -240,7 +240,7 @@ Over the window, real implied volatility ranged **10.5% to 26.2%**, mean **14.7%
 
 The level roughly **doubled** from peak to trough, arriving independently at close to the illustrative 0.16 → 0.34 response assumed earlier. The stylised fact that volatility spikes as equities fall is reproduced in the data, and its magnitude on a merely nine percent dip is substantial.
 
-## Repricing with the real volatility level
+## Repricing with the observed volatility level
 
 The same ladder at the same trough, now valued with both the measured volatility level and the current-spot moneyness reference:
 
@@ -274,7 +274,7 @@ The pricer can be compared with listed puts over one sell-off, from 30 October t
 | QQQ 0.90× | +168% | +267% | 26.9% | 28.8% |
 | SMH 0.90× | +188% | +335% | 43.1% | 61.2% |
 
-The model overstated the gain in every case. It adds the skew of the surface to a 30-day volatility level that had already spiked, whereas the market did not raise the volatility of a four-month put as far. At the money, the modelled SPY put moved almost exactly as the listed one (+150% against +153%). The gap therefore lies in how far out-of-the-money volatility is marked up in a spike, and it flatters any strategy that sells such puts into one. This is one episode, and the [full comparison](../data_inspection/ibkr_options_probe.md) records its assumptions.
+The model overstated the gain in every case. It adds the skew of the surface to a 30-day volatility level that had already spiked, whereas the market did not raise the volatility of a four-month put as far. At the money, the modelled SPY put moved almost exactly as the listed one (+150% against +153%). The gap therefore lies in how far out-of-the-money volatility is marked up in a spike, and it flatters any strategy that sells such puts into one. This is one episode, and the [full comparison in Appendix A.2](../../docs/listed-put-prices/index.html) records its assumptions.
 
 ## Limitations
 

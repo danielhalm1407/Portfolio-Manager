@@ -467,12 +467,12 @@ def fig_real_iv_history(real_iv, symbol=UNDERLYING, base=BASE_VOL):
     """
     fig = go.Figure()
     fig.add_trace(go.Scatter(x=real_iv.index, y=real_iv.to_numpy(), mode="lines",
-                             name=f"{symbol} real IV (IBKR)",
+                             name=f"{symbol} implied volatility (IBKR)",
                              line=dict(color=theme.CATEGORICAL[0], width=2)))
     fig.add_hline(y=base, line=dict(color=theme.MUTED, width=1, dash="dot"),
                   annotation_text=f"v1 frozen base={base:.2f}", annotation_position="top left")
     fig.update_layout(
-        title=f"{symbol} real implied vol over the probe window (IBKR OPTION_IMPLIED_VOLATILITY)",
+        title=f"{symbol} implied volatility over the probe window (IBKR OPTION_IMPLIED_VOLATILITY)",
         xaxis_title="date", yaxis_title="implied vol", yaxis_tickformat=".0%",
         xaxis_tickformat="%b %Y", hovermode="x unified", **_TRANSPARENT,
     )
@@ -510,7 +510,7 @@ def fig_put_paths_market(put_v1, put_market, spot_path, real_iv, tenor=TENOR_YEA
         specs=[[{"secondary_y": True}], [{}]],
         subplot_titles=(
             "Put value per ladder strike — v1 frozen (solid) vs market-driven (dashed)",
-            f"{symbol} real implied vol (IBKR) — the level driving the dashed series above",
+            f"{symbol} implied volatility (IBKR) — the level driving the dashed series above",
         ),
     )
 
@@ -519,7 +519,7 @@ def fig_put_paths_market(put_v1, put_market, spot_path, real_iv, tenor=TENOR_YEA
                                  name=f"{m:.2f}x  v1 frozen",
                                  line=dict(color=colours[m], width=2)), row=1, col=1)
         fig.add_trace(go.Scatter(x=put_market.index, y=put_market[m], mode="lines",
-                                 name=f"{m:.2f}x  market (real IV + current spot)",
+                                 name=f"{m:.2f}x  market (implied volatility + current spot)",
                                  line=dict(color=colours[m], width=1.5, dash="dash")),
                       row=1, col=1)
     # Without the underlying the put series are uninterpretable — every feature in them is a
@@ -531,7 +531,7 @@ def fig_put_paths_market(put_v1, put_market, spot_path, real_iv, tenor=TENOR_YEA
 
     # --- Bottom: the real vol level, against what v1 assumes it always is. -------------------
     fig.add_trace(go.Scatter(x=real_iv.index, y=real_iv.to_numpy(), mode="lines",
-                             name=f"{symbol} real IV",
+                             name=f"{symbol} implied volatility",
                              line=dict(color=theme.CATEGORICAL[0], width=2)), row=2, col=1)
     fig.add_hline(y=base, line=dict(color=theme.MUTED, width=1, dash="dot"),
                   annotation_text=f"v1 frozen base={base:.2f}", annotation_position="top left",
@@ -544,7 +544,7 @@ def fig_put_paths_market(put_v1, put_market, spot_path, real_iv, tenor=TENOR_YEA
     fig.update_xaxes(title_text="date", tickformat="%b %Y", row=2, col=1)
     fig.update_layout(
         title=f"European put value per ladder strike — {tenor * 252:.0f}-day tenor, "
-              f"v1 frozen vs real market vol + current spot",
+              f"v1 frozen vs market volatility + current spot",
         # 2 rows -> theme.STACKED_FIGURE_HEIGHT, so this and every other stacked figure read the
         # same table rather than each carrying its own height literal.
         height=theme.STACKED_FIGURE_HEIGHT[2], hovermode="x unified", **_TRANSPARENT,
@@ -886,8 +886,8 @@ FIGURE_CAPTIONS = {
     "put_paths": "The ladder valued through time, against spot",
     "drawdown_episode": "Puts struck at the peak and carried through the drawdown",
     "overlay_values": "Protective put, put spread and collar, rolled every 63 bars, vs SPY alone",
-    "real_iv_history": "SPY's real implied vol over the probe window (IBKR, not synthetic)",
-    "put_paths_market": "The ladder valued with real vol level AND current spot, both dynamic",
+    "real_iv_history": "SPY's implied volatility over the probe window (IBKR, not synthetic)",
+    "put_paths_market": "The ladder valued with the observed volatility level AND current spot, both dynamic",
 }
 
 
