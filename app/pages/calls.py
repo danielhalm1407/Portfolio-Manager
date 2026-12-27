@@ -47,7 +47,6 @@ from portutils.research.calls import parse_guests, same_person  # noqa: E402
 from portutils.research.scores import latest_scores, score_colour  # noqa: E402
 from components.job_chip import job_chip, register_job_chip  # noqa: E402
 from components import table_view as tv  # noqa: E402
-from portutils.research import jobs  # noqa: E402
 
 dash.register_page(__name__, path="/calls", name="Calls", title="Calls tracker")
 # The toolbar's scoring-job chip polls under the "calls" prefix (components/job_chip.py).
@@ -148,9 +147,6 @@ def layout():
             job_chip("calls"),
         ]),
         html.Div(id="calls-table-wrap", className="calls-wrap"),
-        # Asks before a bulk score, with the number of calls and the time it should take.
-        dcc.ConfirmDialog(id="calls-score-confirm"),
-        dcc.Store(id="calls-score-docs", data=[]),
         # Never filled: gives the browser-side tick painter below an output.
         dcc.Store(id="calls-tick-paint", data=None),
     ])
@@ -205,41 +201,32 @@ def _listed(search, status) -> list[tuple[dict, list, str]]:
 
 
 @dash.callback(
-    Output("calls-score-confirm", "message"),
-    Output("calls-score-confirm", "displayed"),
-    Output("calls-score-docs", "data"),
+    Output("score-request", "data", allow_duplicate=True),
     Output("calls-score-note", "children"),
     Input("calls-score-all", "n_clicks"),
     Input({"type": "cscore", "doc": ALL}, "n_clicks"),
-    Input("calls-score-confirm", "submit_n_clicks"),
-    State("calls-score-docs", "data"),
     State("calls-search", "value"),
     State("calls-status", "value"),
     State("persp-hidden", "data"),
     prevent_initial_call=True,
 )
-def score(_all, _one, _ok, docs, search, status, hidden):
+def score(_all, _one, search, status, hidden):
     # ============================================================================
-    # SCORING FROM THE LIST. One call's button starts at once. "Score these" first
-    # asks, because it can mean hundreds of Claude runs; the calls it counted are
-    # stored, so what starts is what was agreed to.
+    # SCORING FROM THE LIST: one call's button, or "Score these". Both first ask in the
+    # start box (components/score_dialog.py), because it can mean hundreds of Claude
+    # runs; the calls counted are stored, so what starts is what was agreed to.
     # ============================================================================
     if not ctx.triggered or not ctx.triggered[0]["value"]:
-        return no_update, no_update, no_update, no_update
+        return no_update, no_update
     trig = ctx.triggered_id
-    if trig == "calls-score-confirm":
-        return no_update, no_update, [], data.score_calls(docs or [])
     if trig != "calls-score-all":
-        return no_update, no_update, no_update, data.score_calls([trig["doc"]])
+        return data.score_calls([trig["doc"]])
     gone = set((hidden or {}).get("cols") or [])
     docs = [c["doc_id"] for c, _, _ in _listed(search, status)
             if not c["n_scores"] and not c["no_view"] and not tv.is_hidden(tv.call_key(c["doc_id"]), gone)]
     if not docs:
-        return no_update, no_update, [], "No unscored, ticked call in this list."
-    mins = jobs.estimate_minutes(len(docs))
-    took = f"{mins} minutes" if mins < 90 else f"{mins / 60:.1f} hours"
-    return (f"Score {len(docs)} call{'s' * (len(docs) != 1)}? About {took}, with three Claude agents at a time on "
-            "your subscription. Answers arrive as proposed, for you to approve.", True, docs, "")
+        return None, "No unscored, ticked call in this list."
+    return data.score_calls(docs)
 
 
 @dash.callback(

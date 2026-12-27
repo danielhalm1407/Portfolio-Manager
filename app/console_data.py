@@ -975,20 +975,36 @@ def start_scoring_job(spec) -> tuple[bool, str]:
     return True, f"Started: {spec.label or spec.job_id}"
 
 
-def score_calls(doc_ids: list[str]) -> str:
+def ask_to_score(spec, n_calls: int) -> tuple[dict | None, str]:
+    # ============================================================================
+    # WHAT THE START BOX NEEDS (components/score_dialog.py): the job, and its rough
+    # calls, minutes and tokens. Returns (request, "") or (None, why not), so a job that
+    # cannot start is refused before the box opens. start_scoring_job checks again.
+    # ============================================================================
+    from dataclasses import asdict
+    from portutils.research import jobs
+    if jobs.is_live(latest_job_status()):
+        return None, "A job is already running; wait for it to finish."
+    if not claude_available():
+        return None, "Claude Code is not installed here, so scoring is off."
+    scope = len(spec.sub_themes)
+    return {"spec": asdict(spec), "calls": n_calls, "minutes": jobs.estimate_minutes(n_calls, scope),
+            "tokens": jobs.estimate_tokens(n_calls, scope)}, ""
+
+
+def score_calls(doc_ids: list[str]) -> tuple[dict | None, str]:
     # ============================================================================
     # SCORE WHOLE CALLS that have no score yet: every speaker, every question. One
     # job; its answers land as `proposed`. replace_approved stays False, because a
-    # first scoring has nothing to replace. Returns the message for the page.
+    # first scoring has nothing to replace. Returns what ask_to_score returns.
     # ============================================================================
     from portutils.research import jobs
     if not doc_ids:
-        return "No unscored call to score."
+        return None, "No unscored call to score."
     n = len(doc_ids)
     what = (load_document(doc_ids[0]) or {}).get("title", doc_ids[0]) if n == 1 else f"{n} calls"
     spec = jobs.JobSpec(job_id=jobs.new_job_id(), kind="regenerate", docs=list(doc_ids), label=f"Score: {what}")
-    ok, msg = start_scoring_job(spec)
-    return f"{msg} · about {jobs.estimate_minutes(n)} min" if ok else msg
+    return ask_to_score(spec, n)
 
 
 def podcast_sources() -> list[dict]:

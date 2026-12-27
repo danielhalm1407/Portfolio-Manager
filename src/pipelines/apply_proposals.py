@@ -35,12 +35,13 @@ from portutils.utils import config                                  # noqa: E402
 PROPOSALS = ROOT / "data" / "processed" / "commentary" / "proposals"
 
 
-def check_batch(batch: str, replace_approved: bool = False):
+def check_batch(batch: str, replace_approved: bool = False, model: str = ""):
     # ============================================================================
     # EVERY PROPOSAL IN A BATCH -> (checked results, report lines). One timestamp
     # for the whole batch, so its rows sort together in the ledger's history.
     # replace_approved: only for a regenerate the user started (plan 17-10); lets a
     # proposal supersede an approved answer in that scope (check_proposal, gate 4).
+    # model: the Claude model id that scored the batch, recorded on each row.
     # ============================================================================
     subs = {s["id"]: t["id"] for t in config.RESEARCH_THEMES for s in t["sub_themes"]}
     current = latest_scores(data.load_theme_scores())
@@ -67,6 +68,7 @@ def check_batch(batch: str, replace_approved: bool = False):
                 if isinstance(prop.get("score"), int) else f"{prop.get('commentator', '?')} · {prop.get('sub_theme_id', '?')}"
             if c.row:
                 r = c.row
+                r.model = model
                 report.append(f"- OK {who} [{r.horizon}, {r.confidence}] {r.summary}")
                 for pid, (i, j) in r.quote_spans.items():
                     text = next(p.text for p in passages if p.passage_id == pid)[i:j]
@@ -95,8 +97,9 @@ def main() -> None:
     ap.add_argument("--syntheses", action="store_true", help="with --apply, also append the batch's syntheses")
     ap.add_argument("--replace-approved", action="store_true",
                     help="a user-started regenerate: proposals may supersede approved answers (kept in history)")
+    ap.add_argument("--model", default="", help="the Claude model id that scored the batch, recorded on each row")
     args = ap.parse_args()
-    results, report = check_batch(args.batch, replace_approved=args.replace_approved)
+    results, report = check_batch(args.batch, replace_approved=args.replace_approved, model=args.model)
     out = PROPOSALS / args.batch / "report.md"
     out.write_text("\n".join(report), encoding="utf-8")
     print("\n".join(report[:4]))
@@ -125,7 +128,7 @@ def main() -> None:
                         m = re.search(r"consensus_moved = (\w+)", qpack.read_text(encoding="utf-8"))
                         if m:
                             row["consensus_moved"] = m.group(1)
-                    row.update(batch=args.batch, author="model",
+                    row.update(batch=args.batch, author="model", model=args.model,
                                created=datetime.now(timezone.utc).isoformat(timespec="seconds"))
                     f.write(json.dumps(row, ensure_ascii=False) + "\n")
                     n += 1

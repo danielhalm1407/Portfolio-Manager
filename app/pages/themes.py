@@ -136,6 +136,11 @@ def _highlighted(row, pid: str):
     return [text[:s], html.Mark(text[s:e], className="src-mark"), text[e:]]
 
 
+def _model_name(model_id: str) -> str:
+    """'Opus 5.5' for a configured model id; the id itself for one no longer in the settings."""
+    return next((m["name"] for m in data.config.scoring_models() if m["id"] == model_id), model_id)
+
+
 def _outcome_text(o: dict) -> str:
     """'10–15 % equity return, 2027' / '7.25 % yield' / '≥ 10,000 KOSPI level'."""
     if not o:
@@ -1544,6 +1549,8 @@ def _who_tab(cells, selected, answers, edit, just_state=None, resp_state=None):
                     html.Div(f"Horizon: {_HORIZON_LABEL.get(row.horizon, row.horizon)}"),
                     html.Div([_dots(row.confidence),
                               f" {row.confidence.title()} confidence"], className="qp-muted"),
+                    # Which model proposed it: Sonnet tends to score more strongly than Opus.
+                    html.Div(f"Scored by {_model_name(row.model)}", className="qp-muted") if row.model else None,
                     html.Div(f"Stated: {_outcome_text(row.outcome)}", className="qp-stated-num") if row.outcome else None,
                     *([html.Div(implied_text(o["implied"]), className="qp-implied")]
                       if (o := data.with_implied_returns([row])[0].outcome or {}).get("implied") else []),
@@ -1977,6 +1984,7 @@ def render_picker(open_, hidden, expanded):
 # ---------------------------------------------------------------------------
 
 @dash.callback(
+    Output("score-request", "data", allow_duplicate=True),
     Output("persp-refresh-note", "children"),
     Input({"type": "prefresh", "scope": ALL, "row": ALL}, "n_clicks"),
     Input({"type": "prefresh", "scope": ALL, "key": ALL}, "n_clicks"),
@@ -2006,14 +2014,16 @@ def refresh(_rows, _keys, _btns, empty_req, filter_row, hidden, edit, selected, 
     # yet scores the whole call: every speaker, every question. A row or theme
     # button skips those calls, or one click could start hundreds.
     # Every user refresh may supersede an approved answer (kept in history).
+    # Nothing starts here (2026-12-25): the job goes to the start box, which shows its
+    # size and the model choice first (components/score_dialog.py).
     # ============================================================================
     if not _real_click():
-        return no_update
+        return no_update, no_update
     trig = ctx.triggered_id
     if trig == "persp-refresh-req":
         trig = {"type": "prefresh", "scope": "cell", "key": empty_req["key"]}
     if trig["type"] == "pbtn" and trig["name"] != "rescore":
-        return no_update
+        return no_update, no_update
     if str(trig.get("key", "")).startswith(tv.ANY + "|"):
         return data.score_calls([trig["key"].split("|")[1]])
     cells = latest_scores(data.load_theme_scores())
@@ -2046,18 +2056,17 @@ def refresh(_rows, _keys, _btns, empty_req, filter_row, hidden, edit, selected, 
         row = cells.get((selected or {}).get("key"))
         passages = list((edit or {}).get("pids") or [])
         if row is None or not passages:
-            return "Tick at least one source first."
+            return None, "Tick at least one source first."
         cols, subs = [row.column_key], [row.sub_theme_id]
         label = f"Re-score from {len(passages)} source{'s' * (len(passages) != 1)}: {row.commentator}"
 
     if not cols or not subs:
-        return "Nothing shown to refresh."
+        return None, "Nothing shown to refresh."
     docs = sorted({c.split("|", 1)[1] for c in cols})
     spec = jobs.JobSpec(job_id=jobs.new_job_id(), kind="regenerate", label=label, docs=docs,
                         commentators=sorted({c.split("|", 1)[0] for c in cols}), columns=cols,
                         sub_themes=subs, passages=passages, replace_approved=True)
-    ok, msg = data.start_scoring_job(spec)
-    return msg
+    return data.ask_to_score(spec, len(docs))
 
 
 

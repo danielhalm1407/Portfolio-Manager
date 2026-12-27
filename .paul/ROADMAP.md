@@ -275,6 +275,8 @@ the user.
 - [x] 17-14: Every call in the table (user, 2026-12-24): unscored columns, the table's own menu, "In table"
   ticks and Score buttons on the Calls page, refresh on empty cells, individual episodes on Add calls,
   vault transcript and Reuters article imports, long jobs saved in batches (built, uncommitted)
+- [x] 17-15: Cheaper scoring (user, 2026-12-25): Opus by default with Sonnet chosen per job, a shorter peer list
+  that keeps every score, and a usage estimate before any job starts (`phases/17-theme-scoring-console/17-15-PLAN.md`)
 - [ ] 17-06: Score the backlog (20 Surveillance episodes 24 Nov – 8 Dec) and name hosts
 - [ ] 17-07: Queue and filters — new documents queue up; accepting all clears them
 

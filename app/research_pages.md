@@ -156,7 +156,7 @@ It mirrors the Themes page (grid, Bear / Base / Bull rows, filter, sidebar with 
 
 **In table (Calls page).** The tick column after Name puts a call or one speaker in the table or takes it out, with a three-state select-all over the rows shown. It shares the Columns picker's state. A call unticked before it is scored stays out afterwards.
 
-**Scoring from the page.** Each call not scored yet has a Score button. "Score these…" scores every unscored call that is listed and ticked, after asking with the number of calls and the expected time; the search box also matches dates ("Dec 2026"). In the table, an empty cell shows the refresh button on hover and looks for that speaker's view on that question, leaving the cell empty if there is none. A row or theme refresh covers scored calls only. Jobs of more than 25 calls save after every 25.
+**Scoring from the page.** Each call not scored yet has a Score button. "Score these…" scores every unscored call that is listed and ticked; the search box also matches dates ("Dec 2026"). In the table, an empty cell shows the refresh button on hover and looks for that speaker's view on that question, leaving the cell empty if there is none. A row or theme refresh covers scored calls only. Jobs of more than 25 calls save after every 25.
 
 **Individual episodes (Add calls).** Below the shows, a show filter and a searchable list pull chosen episodes only.
 
@@ -175,3 +175,9 @@ It mirrors the Themes page (grid, Bear / Base / Bull rows, filter, sidebar with 
 - A "Regenerate" for the question summary on its own (syntheses are rewritten after each scoring job).
 - Search within the call view, and audio playback (Junior.ai's call notes player).
 - Manual segment allocation on the Calls page, and Export.
+
+## Before a scoring job starts (plan 17-15, 2026-12-25)
+
+**The start box.** Every Score, refresh, "Re-score from these" and Add calls button (with scoring ticked) opens one box, `app/components/score_dialog.py`. It shows the calls, the minutes, a rough token figure and the model choice, and nothing starts until Start scoring is pressed. Pulling episodes without scoring starts at once, as it uses no Claude.
+
+**The model.** `config/settings.yaml` (`scoring:`) lists the models and the default, Opus 5.5. The box goes back to the default every time it opens, so Sonnet is used only for a job it was chosen for. Scorers and synthesists both use the chosen model, each new row records it, and the sidebar shows "Scored by …". Rows from before 2026-12-25 carry no model.

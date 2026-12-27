@@ -648,3 +648,19 @@ a.persp-view-item { box-sizing: border-box; text-decoration: none; }
 .addc-single { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
 .addc-dd-show { width: 260px; }
 .addc-dd-eps { flex: 1 1 420px; max-width: 760px; }
+/* ---- The box before a scoring job (plan 17-15): centred over any page, above the sidebar and pickers. ---- */
+.score-dialog { display: none; }
+.score-dialog-open { display: flex; position: fixed; inset: 0; z-index: 1000; align-items: center; justify-content: center;
+    background: rgba(15, 23, 42, .45); }
+/* The page colours are set on .persp-page, which this box sits outside, so the button's blue is set here. */
+.score-box { --n-accent-strong: #2f6fde; width: 440px; max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); overflow: auto; background: #fff;
+    color: #1f2328; border-radius: 10px; padding: 18px 20px; box-shadow: 0 10px 30px rgba(15, 23, 42, .3); font-size: 13px; }
+.score-title { font-weight: 600; font-size: 15px; }
+.score-usage { margin: 8px 0 4px; font-weight: 600; }
+.score-note { color: #656d76; font-size: 12px; line-height: 1.45; }
+.score-models { margin: 14px 0; display: grid; gap: 8px; }
+.score-models label { display: flex !important; gap: 8px; align-items: flex-start; border: 1px solid #d5d9de; border-radius: 8px;
+    padding: 8px 10px; cursor: pointer; }
+.score-models label:has(input:checked) { border-color: #2f6fde; background: #eef3fd; }
+.score-actions { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
+.score-msg { flex: 1; color: #a12a2a; font-size: 12px; }

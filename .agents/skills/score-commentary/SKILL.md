@@ -36,7 +36,7 @@ Arguments: `--dry-run` (default: on unless the user says apply), `--unscored N` 
    - Any "differs from your approved score".
    - Each synthesis's read and flags.
    - In a dry run, say nothing was written.
-6. **Apply only when the user says so.** `python src/pipelines/apply_proposals.py --batch B --apply --syntheses` appends the passing rows as `proposed` and the syntheses to `data/processed/theme_scores/syntheses.jsonl`.
+6. **Apply only when the user says so.** `python src/pipelines/apply_proposals.py --batch B --apply --syntheses --model <model id>` appends the passing rows as `proposed` and the syntheses to `data/processed/theme_scores/syntheses.jsonl`.
 
 ## Headless
 
