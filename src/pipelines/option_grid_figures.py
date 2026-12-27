@@ -530,7 +530,7 @@ def _open_on_two_strikes(fig, results):
 
 def fig_moneyness_stack(results, spot, title="", reentry_iv=None, underlying="SPY",
                         colours=None, show_events=True, events=None, styles=None,
-                        positions=False):
+                        positions=False, opened=None):
     """Three stacked panels, several moneyness levels at once, one shared x-axis.
 
     Parameters
@@ -551,6 +551,9 @@ def fig_moneyness_stack(results, spot, title="", reentry_iv=None, underlying="SP
         For a rule that trades the underlying as well as options (2026-12-23). Adds a fourth panel
         with the units of the underlying held, marks every trade in every panel, and switches the
         markers to ``POSITION_HOVER``. Off by default, so the published pages do not change.
+    opened : iterable of str or None
+        The labels drawn when the chart opens (2026-12-27). The other runs wait in the legend. None
+        keeps the usual rule: every run, or two strikes where more than two are compared.
 
     THE THREE PANELS, in the order the question is actually asked:
 
@@ -588,7 +591,7 @@ def fig_moneyness_stack(results, spot, title="", reentry_iv=None, underlying="SP
                         vertical_spacing=0.045 if positions else 0.05,
                         subplot_titles=("Equity and the market",
                                         "Long-leg value as a multiple of premium paid",
-                                        "Implied vol and reentry gate",
+                                        "Implied volatility and reentry gate",
                                         f"Units of {underlying} held")[:n_rows])
     # Which marker shapes this figure needs a key for: a step only where some rule took one.
     symbols = dict(EVENT_SYMBOL)
@@ -773,7 +776,7 @@ def fig_moneyness_stack(results, spot, title="", reentry_iv=None, underlying="SP
     # ------------------------------------------------------------------------
     if iv_ref is not None:
         fig.add_trace(go.Scatter(
-            x=iv_ref.index, y=iv_ref.to_numpy(), name="Real IV", legendgroup="iv",
+            x=iv_ref.index, y=iv_ref.to_numpy(), name="Implied volatility", legendgroup="iv",
             line=dict(color=theme.INK, width=1.3),
             hovertemplate="%{x|%Y-%m-%d}<br>iv %{y:.3f}<extra></extra>"), row=3, col=1)
 
@@ -825,7 +828,7 @@ def fig_moneyness_stack(results, spot, title="", reentry_iv=None, underlying="SP
     theme.apply_side_legend(fig)
     fig.update_yaxes(title_text="Rebased to window start (1.0)", row=1, col=1)
     fig.update_yaxes(title_text="Multiple of premium paid", row=2, col=1)
-    fig.update_yaxes(title_text="Implied vol", row=3, col=1)
+    fig.update_yaxes(title_text="Implied volatility", row=3, col=1)
     if positions:
         fig.update_yaxes(title_text=f"{underlying} units", row=4, col=1)
         # Each kind of trade gets its own switch in the legend (2026-12-24, user). A marker's kind is
@@ -844,13 +847,51 @@ def fig_moneyness_stack(results, spot, title="", reentry_iv=None, underlying="SP
                 tr.hovertemplate = tr.hovertemplate.replace("%{x|%Y-%m-%d}<br>", "")
         legend_filters_on(fig, spot.index)
         _hover_targets(fig)
-    _open_on_two_strikes(fig, results)
+    if opened is None:
+        _open_on_two_strikes(fig, results)
+    else:
+        for tr in fig.data:
+            if tr.legendgroup in results and tr.legendgroup not in opened:
+                tr.visible = "legendonly"
     # Subplot titles are annotations, so they inherit neither the axis font nor apply_export_theme's
     # stamp — a label left on Plotly's default near-black vanishes into the dark export surface.
     for ann in fig.layout.annotations:
         ann.font.size = 11
         ann.font.color = theme.INK
     return _inline_theme(fig)
+
+
+def dates_on_every_panel(fig, gap_px=24):
+    """Month and year beneath every panel of a stacked chart, not only the last (2026-12-27, user).
+
+    Each gap between panels grows by ``gap_px`` to hold the labels, and the figure grows by as much, so
+    the panels keep their height. Call it LAST: it needs the final margins. A chart with one panel, or
+    without dates along the bottom, is returned as it was.
+    """
+    panels = {tuple(ax.domain) for ax in fig.select_yaxes() if ax.domain and not ax.overlaying}
+    if len(panels) < 2 or not any(ax.rangebreaks for ax in fig.select_xaxes()):
+        return fig
+    margin = fig.layout.margin
+    # Plotly's own defaults where a margin was never set.
+    old = fig.layout.height - (100 if margin.t is None else margin.t) - (80 if margin.b is None else margin.b)
+    # Every panel but the lowest has a gap beneath it. A height on the paper moves up by the gaps below it.
+    gaps = sorted(low for low, _ in panels)[1:]
+    new = old + gap_px * len(gaps)
+    move = lambda y: (y * old + gap_px * sum(y >= g - 1e-9 for g in gaps)) / new  # noqa: E731
+    for ax in fig.select_yaxes():
+        if ax.domain:
+            ax.domain = [move(y) for y in ax.domain]
+    for ann in fig.layout.annotations:
+        if ann.yref == "paper":
+            ann.y = move(ann.y)
+    for shape in fig.layout.shapes:
+        if shape.yref == "paper":
+            shape.y0, shape.y1 = move(shape.y0), move(shape.y1)
+    fig.update_layout(height=fig.layout.height + new - old)
+    # Days appear only once a reader has zoomed in past a month, where month labels would repeat.
+    fig.update_xaxes(showticklabels=True, tickformatstops=[
+        dict(dtickrange=["M1", None], value="%b %Y"), dict(dtickrange=[None, "M1"], value="%d %b %Y")])
+    return fig
 
 
 def _trade_markers(res, line, label, colour, underlying, size=8, start=None):

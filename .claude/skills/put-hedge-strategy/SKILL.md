@@ -47,7 +47,7 @@ Read this before saying what the hedge does. It holds what the strategy is, what
 
 ## Assumptions that move the answer
 
-- **The limit on volatility spikes** is a scaling, not a ceiling: a three-month put receives 48% of any rise in 30-day volatility above 15%, and a one-month put all of it. The separate hard cap of 85% never binds for a three-month put. The limit (`spike_speed`, `src/portutils/strategies/instruments/vol.py::damp_spike`) was fitted to one short spike in November 2026. It is probably too severe for 2008, and takes most from the deepest strikes. Before reporting any comparison of strikes, run it with and without (`fresh_crises`, `fresh_undamped` in `src/pipelines/put_hedging_report.py`).
+- **The limit on volatility spikes** is a scaling, not a ceiling: a three-month put receives 48% of any rise in 30-day volatility above 15%, and a one-month put all of it. The separate hard cap of 85% never binds for a three-month put. The limit (`spike_speed`, `src/portutils/strategies/instruments/vol.py::damp_spike`) was fitted to one short spike in November 2026. It is probably too severe for 2008, and takes most from the deepest strikes. It does not suit QQQ or SMH puts, as it treats any volatility above 15% as a spike: over November 2026 the modelled 0.90× SMH put gained 444% against 188% listed (Appendix A.2). Before reporting any comparison of strikes, run it with and without (`fresh_crises`, `fresh_undamped` in `src/pipelines/put_hedging_report.py`).
 - **The start date.** A hedge begun in October 2007 shows almost no difference between strikes. Most other dates do.
 - **Every window starts its own hedge.** The 237 one-year windows choose the strike and trigger, on their **median** score, reported for all windows and for drawdown, mixed and calm ones. The six named windows (GFC, COVID, 2022 and three calm periods) only illustrate. Slices of one hedge begun in 2006, mean scores and the twenty random windows were dropped on 2026-12-26.
 
@@ -69,6 +69,7 @@ The split of a put's value (SPY price, implied volatility level, skew slide, tim
 | Page | Write-up | Built by |
 |---|---|---|
 | Main report | `research/put_option_hedging/put_hedging_report.md` | `src/pipelines/put_hedging_report.py` |
+| Appendix A.2, modelled against listed puts | `research/put_option_hedging/listed_put_prices_report.md` | `src/pipelines/listed_put_prices_report.py` |
 | Appendix C, strikes and triggers | `research/put_option_hedging/option_moneyness_optimisation.md` | `src/pipelines/option_grid_sweep.py --publish-only`, with `option_grid_extension.py` |
 | Appendix D.2, stepping down by trigger and strike | `research/put_option_hedging/put_hedging_steps_report.md` | `src/pipelines/put_hedging_steps_report.py` |
 | Appendix D, size, steps and reinvestment | `research/put_option_hedging/put_hedging_v2_report.md` | `src/pipelines/put_hedging_v2_report.py` |

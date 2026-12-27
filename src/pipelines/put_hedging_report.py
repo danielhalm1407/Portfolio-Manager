@@ -71,11 +71,17 @@ FRESH_START = "2026-01-02"
 # restarted in each, and are kept so that no period is picked for its new result. Latest runs to the last cached bar (end None).
 # ============================================================================
 PERIODS = {
-    "crisis": ("Crisis: October 2007 to March 2009", "2007-10", "2009-03"),
+    "crisis": ("Great Financial Crisis: October 2007 to March 2009", "2007-10", "2009-03"),
     "calm": ("Calm: January 2013 to June 2015", "2013-01", "2015-06"),
     "mixed": ("Mixed: June 2020 to June 2021", "2020-06-30", "2021-06-29"),
     "latest": ("Latest: January to December 2026", FRESH_START, None),
 }
+
+# Each period opens on the hedge followed. These wait in its legend (2026-12-27, user): other triggers at
+# the same strike, then deeper strikes at the same trigger, as (strike, trigger). A strike keeps its own
+# colour from the ramp. The triggers share a strike, so they take categorical colours instead.
+ALTERNATIVES = ((STRIKE, 0.04), (STRIKE, 0.06), (STRIKE, 0.10), (0.80, TRIGGER), (0.70, TRIGGER))
+TRIGGER_COLOURS = {0.04: theme.CATEGORICAL[2], 0.06: theme.CATEGORICAL[6], 0.10: theme.CATEGORICAL[4]}
 
 # The cost assumption under every path chart on the page. It must describe ``sweep.run_funded``.
 COST_NOTE = ("Hedge started on the first day shown. Modelled puts, 2% on each side, paid for by selling "
@@ -92,11 +98,12 @@ FIGURE_AT = {
     # Five surfaces behind one row of buttons, as in Appendices C and D.2 (2026-12-27, user).
     "monetised after smaller drawdowns": [f"surface-score-{view}" for view in (
         "median", "worst10", "worst20", "drawdown", "calm")],
-    "In the crisis": "crisis",
-    "In the calm period": "calm",
-    "In the mixed period": "mixed",
-    "In 2026": "latest",
-    "hedge at a lower strike": "size",
+    "Great Financial Crisis (": "crisis",
+    "Calm period (": "calm",
+    "Mixed period (": "mixed",
+    "2026 (Jan": "latest",
+    # The chart that opens Appendix D, in place of the one by size (2026-12-27, user).
+    "re-hedging at a lower strike": "rules-measures",
 }
 
 
@@ -558,7 +565,11 @@ def _last_day():
 # ============================================================================
 def build_figures():
     spot = _spy_window()[0]
-    label = f"SPY + {STRIKE:.2f}x puts, {TRIGGER:.0%} trigger"
+    name_of = lambda k, t: f"SPY + {k:.2f}x puts, {t:.0%} trigger"  # noqa: E731
+    label = name_of(STRIKE, TRIGGER)
+    styles = {name_of(k, t): {"colour": TRIGGER_COLOURS.get(t, theme.put_strike_colour(k)),
+                              "opacity": 1.0, "dash": "solid"}
+              for k, t in ((STRIKE, TRIGGER), *ALTERNATIVES)}
     scores = fresh_grid()
     figs = {}
     # TWO SEPARATE CRISIS FIGURES, because they answer two questions (2026-12-22). The first varies
@@ -575,22 +586,23 @@ def build_figures():
                     {f"{k:.2f}x strike": fresh_run(k, TRIGGER, start, end)
                      for k in COMPARED_STRIKES}, None),
     }
-    for name, (title, runs, styles) in pairs.items():
+    for name, (title, runs, faded) in pairs.items():
         figs[name] = gridfig.fig_moneyness_stack(
             runs, spot.loc[start:end], title=title, reentry_iv=sweep.LADDER_REENTRY_IV,
-            styles=styles, positions=True)
+            styles=faded, positions=True)
         gridfig._set_title(figs[name], title, sub)
     # The grid of medians the surface is fitted to stays in Appendix C: it is the same data.
     figs["median_spline"] = fig_median_spline(scores)
     figs.update(surface_tabs(scores, "score"))
     for key, (title, start, end) in PERIODS.items():
         end = end or spot.index[-1]
-        runs = {label: fresh_run(STRIKE, TRIGGER, start, end)}
-        sub = COST_NOTE
+        runs = {name_of(k, t): fresh_run(k, t, start, end) for k, t in ((STRIKE, TRIGGER), *ALTERNATIVES)}
+        sub = COST_NOTE + " Other triggers and strikes are in the legend."
         if key == "latest":
             sub += " Shaded: not used to score the hedge."
         fig = gridfig.fig_moneyness_stack(runs, spot.loc[start:end], title=title,
                                           reentry_iv=sweep.LADDER_REENTRY_IV, positions=True,
+                                          styles=styles, opened=[label],
                                           # The same dated events as Appendix C's 2026 charts.
                                           events=ext.load_events() if key == "latest" else None)
         if key == "latest":
@@ -989,16 +1001,19 @@ def robustness_values():
 
 def export_put_hedging_report(out_path=OUT_PATH):
     """Render the report. Returns the path."""
-    # Appendix D's one figure and its numbers come from its own builder, so the two pages cannot
+    # Appendix D's figures and numbers come from its own builder, so the two pages cannot
     # disagree. Imported here because that module imports this one.
     import pipelines.put_hedging_v2_report as v2
-    size, d_values = v2.excerpt()
+    d_values = v2.excerpt()
     # The three charts that motivate selling early, drawn there once for this page and Appendix C.
     motive, m_values = v2.motivation()
     # The result the page opens on (2026-12-26, user), from the same windows as Appendix D's first chart.
-    measures, l_values = v2.lead()
+    measures, by_rule, l_values = v2.lead()
+    figures = {**build_figures(), **motive, "measures": measures, "rules-measures": by_rule}
+    for fig in figures.values():
+        gridfig.dates_on_every_panel(fig)
     page = build_report(
-        figures={**build_figures(), **motive, "size": size, "measures": measures}, write_up=WRITE_UP, out_path=out_path, figure_at=FIGURE_AT,
+        figures=figures, write_up=WRITE_UP, out_path=out_path, figure_at=FIGURE_AT,
         plotly_src="../assets/plotly.min.js", 
         # The 2026 comparisons in Appendix C are quoted here too, from the same runs.
         values={**ext.page_values(), **robustness_values(), **d_values, **m_values, **l_values},

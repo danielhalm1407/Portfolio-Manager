@@ -580,6 +580,8 @@ def apply_side_legend(fig, *, margin_r=SIDE_LEGEND_MARGIN_R, x=SIDE_LEGEND_X):
 
 # Names that keep their capital in a sentence-case title. Anything with two capitals or a digit in it
 # (SPY, QQQ, GFC, B-spline) keeps its form without being listed.
+# Names made of ordinary words, which take capitals only together.
+PROPER_PHRASES = ("Great Financial Crisis",)
 PROPER_NOUNS = frozenset(
     "January February March April May June July August September October November December "
     "Jan Feb Mar Apr Jun Jul Aug Sep Sept Oct Nov Dec "
@@ -592,7 +594,11 @@ def sentence_case(text):
 
     The first word is the first one with nothing but tags and punctuation before it, so a title that
     opens on a number or a ticker continues in lower case."""
+    named = [m.span() for phrase in PROPER_PHRASES for m in re.finditer(re.escape(phrase), text or "")]
+
     def lower(m):
+        if any(a <= m.start() < b for a, b in named):
+            return m[0]
         before = re.sub(r"<[^>]*>", "", text[:m.start()])
         first = not re.search(r"[A-Za-z0-9]", before)
         return m[0] if first or m[0] in PROPER_NOUNS else m[0].lower()

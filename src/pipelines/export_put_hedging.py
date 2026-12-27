@@ -29,6 +29,7 @@ from pipelines.site_paths import PROJECT_ROOT
 SITE = "Hedging an equity portfolio with put options"
 
 CODE = """
+research/put_option_hedging/listed_put_prices_report.md
 research/put_option_hedging/option_grid_scan.py
 research/put_option_hedging/option_hedge_structures_probe.md
 research/put_option_hedging/option_hedge_structures_probe.py
@@ -44,6 +45,7 @@ research/put_option_hedging/put_hedging_v2_report.md
 research/put_option_hedging/self_financing_restatement.py
 research/put_option_hedging/size_and_steps_comparison.py
 src/pipelines/build_report.py
+src/pipelines/listed_put_prices_report.py
 src/pipelines/option_grid_extension.py
 src/pipelines/option_grid_figures.py
 src/pipelines/option_grid_sweep.py
@@ -55,6 +57,7 @@ src/pipelines/put_hedging_steps_report.py
 src/pipelines/put_hedging_v2_report.py
 src/pipelines/site_paths.py
 src/portutils/analysis/performance.py
+src/portutils/analysis/put_price_check.py
 src/portutils/analysis/returns.py
 src/portutils/portfolio/book.py
 src/portutils/portfolio/execution.py
@@ -81,6 +84,7 @@ tests/test_attribution.py
 tests/test_book.py
 tests/test_funded_policy.py
 tests/test_hedge_overlay.py
+tests/test_listed_put_prices_report.py
 tests/test_narrow_ledger.py
 tests/test_option_instruments.py
 tests/test_option_monetisation.py
@@ -88,10 +92,14 @@ tests/test_option_rules.py
 tests/test_premium_funding.py
 tests/test_put_costs.py
 tests/test_put_hedge_levels.py
+tests/test_put_price_check.py
 tests/test_put_price_split.py
 tests/test_put_review.py
 tests/test_put_steps.py
 tests/test_put_steps_report.py
+tests/test_put_surfaces.py
+tests/test_put_surfaces.py
+tests/test_put_windows.py
 tests/test_scoring.py
 tests/test_simulator.py
 tests/test_strategy_blotter.py
@@ -101,6 +109,7 @@ tests/test_surface.py
 # Saved prices and results the pages are built from, so that a rebuild needs no account and no network.
 # Each rule's daily decision history is left out: 37 MB that no page reads.
 DATA = ("data/processed/iv_long_history.parquet", "data/processed/prices_long_history.parquet",
+        "data/processed/listed_put_bars_20261207.parquet",
         "data/processed/prices_energy.parquet", "data/processed/prices_spy_kmlm.parquet",
         "data/processed/provenance_long_history.csv", "data/reference/events_2026_iran_war.csv",
         "data/raw/market/ibkr_XLE_adjusted_*.csv",
@@ -201,7 +210,8 @@ EDITS = {
              swap('"October 2007 to December 2010", closed=(GUILD,))', '"October 2007 to December 2010")'),
              swap('recovery_levels(v["recovery_table"], closed=(GUILD,))', 'recovery_levels(v["recovery_table"])')],
     "src/pipelines/option_grid_figures.py": [swap(", after the Quant Guild\n    chart in episode 116.", "")],
-    "src/portutils/viz/theme.py": [swap('QUANT_GUILD_COLOURS = (CATEGORICAL[6], "#ec72ae")\n')],
+    "src/portutils/viz/theme.py": [swap('QUANT_GUILD_COLOURS = (CATEGORICAL[6], "#ec72ae")\n'),
+                                    swap('"Quant Guild Iran', '"Iran')],
     BLOT: [swap(' With no cash it is the lecture\'s "effective basis": capital / units.', " With no cash it is capital / units."),
            swap(", *, guild_priced=None,\n                      gate=", ", *, gate="),
            swap("underlying, qty_digits=3 if guild_priced is not None else 2)", "underlying)"),
@@ -223,6 +233,10 @@ EDITS = {
         swap("        # This page IS the top of the research, so its up-link goes to the project's front door.\n",
              "        # This page is the site's front door, so it has no up-link.\n"),
         swap('hub_href="../index.html", hub_label="Portfolio Manager",', "hub_href=None,")],
+    "tests/test_put_surfaces.py": [swap('    ("Quant Guild rule", "Quant Guild rule"),\n')],
+    # The script needs a connection to IBKR and its notes cover a live account, so neither is copied.
+    "research/put_option_hedging/listed_put_prices_report.md": [
+        Cut("The listed prices were collected with", "\n", "The listed prices were collected from IBKR on 7 December 2026.")],
     "src/pipelines/build_report.py": [
         swap('GITHUB_BRANCH = "master"', 'GITHUB_BRANCH = "main"'),
         swap(f'        title = f"{{heading}} — {SITE}"',

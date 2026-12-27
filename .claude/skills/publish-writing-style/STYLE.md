@@ -182,6 +182,7 @@ Words and phrases Daniel reaches for. Prefer these to plainer or more casual equ
 | research/put_option_hedging/put_hedging_v2_report.md and put_hedging_v2_appendix.md | `python -m pipelines.put_hedging_v2_report`, then the main report, which quotes it |
 | research/put_option_hedging/put_hedging_steps_report.md | `python -m pipelines.put_hedging_steps_report` |
 | research/put_option_hedging/option_ladder_prices_probe.md | `python -m pipelines.build_report` |
+| research/put_option_hedging/listed_put_prices_report.md | `python -m pipelines.listed_put_prices_report` |
 | research/put_option_hedging/option_hedge_structures_probe.md | `python -m research.put_option_hedging.option_hedge_structures_probe --publish` |
 | research/put_option_hedging/option_moneyness_optimisation.md | `python -m pipelines.option_grid_sweep --publish-only` |
 

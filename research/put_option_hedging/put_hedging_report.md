@@ -2,11 +2,23 @@
 
 ## Abstract
 
-Does holding put options against SPY, the S&P 500 ETF, improve on holding SPY alone? I find that over most one-year periods between 2006 and 2026 it does, for a small cost in return. Of {{year_n}} such periods, one starting each month, the hedged portfolio had a smaller maximum drawdown than SPY in {{year_dd_n}} ({{year_dd_share}}). The median drawdown was {{year_dd}} against {{year_spy_dd}} for SPY, at a median cost of {{year_cost}} percentage points of return. The benefit is greater in the periods in which SPY performs worst. In the worst 10% of cases, the maximum drawdown was at least {{lv_all8_dd_worst10}} against {{lv_spy_dd_worst10}} for SPY, a saving of {{worst_dd_saved}} percentage points, and $100 became {{lv_all8_equity_worst10}} or less, against {{lv_spy_equity_worst10}} for SPY.
+This research note investigates to what extent strategically holding, monetising and reinvesting the proceeds from put options against SPY, an S&P 500 ETF, reliably improves risk-adjusted performance against holding SPY alone across market environments. In contrast to diversifiers, which can suddenly become strongly positively correlated with market beta during periods of stress, puts can be more dependable as a hedge because they are negatively correlated by design. Moreover, puts can often be purchased at relatively low premiums during calmer market environments before being monetised at particularly high multiples during downturns, providing cash to build market exposure at depressed prices ahead of a recovery.
+
+I find that an optimal trading strategy leaning on these principles outperforms SPY on select metrics of risk-adjusted returns (including the ratio of relative ending equity to relative maximum drawdown) over most one-year periods between 2006 and 2026. Over {{year_n}} such periods, one starting each month, the strategy scored above SPY on this ratio in {{grid_wins}} ({{year_score_share}}) and had a smaller maximum drawdown in {{year_dd_n}} ({{year_dd_share}}). The benefit is greater in the periods in which SPY performs worst. In the worst 10% of cases, the maximum drawdown was at least {{lv_all8_dd_worst10}} against {{lv_spy_dd_worst10}} for SPY, a saving of {{worst_dd_saved}} percentage points. In the worst 10% of cases by ending equity, $100 of equity dropped to {{lv_all8_equity_worst10}} or less by the end of the period, compared to {{lv_spy_equity_worst10}} for SPY.
 
 *See the full results [here](#results).*
 
-The strategy is self-financing: each premium is paid by selling SPY, and no cash is borrowed. I buy three-month puts, sell them all once SPY falls 8% from its price at purchase, and use the proceeds to buy more SPY while it is cheaper. I then buy puts again either when a put expires or, after a sale, once implied volatility has fallen. Selling early contributes most for strikes further below the market. The exact strike matters less, as strikes between 0.85× and 1.00× of the SPY price perform similarly, and I follow the 0.90× strike throughout.
+***Notes on strategy design and the choice of optimal strategy***
+
+*The strategy followed is self-financing: each premium is paid by selling SPY, and no cash is borrowed. It buys three-month puts at 0.90× the spot price, sells them all once SPY falls 8% from its price at purchase, and uses the proceeds to buy more SPY while it is cheaper. It then buys puts again either when a put expires or, after a sale, once implied volatility has fallen.*
+
+*The strategy's performance across windows in different market environments was evaluated at a range of combinations of strike and drawdown trigger, to determine the most robust choice of parameters out of those combinations while ensuring parameter sensitivity was not excessive.*
+
+*Strikes that are further out of the money experience greater variability in their risk-adjusted performance within a given period when the drawdown trigger is changed, whereas strikes closer to the money are less sensitive to this trigger. Indeed, for an 8% trigger, strikes between 0.85× and 1.00× spot perform similarly. While monetising at greater drawdowns (in excess of 8%) may exhibit higher median scores across windows overall, this result is not dependable across environments, principally given that drawdowns of that magnitude are particularly rare.*
+
+***Notes on pricing***
+
+*As historical prices of listed puts are limited, prices are instead calculated from historical spot prices and implied volatility, using a modified Black-Scholes-Merton model in which implied volatility varies by strike and time to expiry. The model is designed to reflect [key stylised facts](../../docs/probing/index.html) (e.g. fat tails, through a higher implied volatility at lower strikes, and a cost of protection that is steeply convex and increasing with respect to strike). Its response to volatility spikes has been calibrated to closely match the listed 0.90× SPY put through the sell-off of November 2026, although the match is weaker for puts on QQQ and SMH ([comparison in Appendix A.2](../../docs/listed-put-prices/index.html)).*
 
 <div class="callout">
 
@@ -22,13 +34,13 @@ This is therefore a research result and not a strategy ready to trade.
 
 ## Introduction: strategy design and motivations
 
-This section sets out why puts are used to hedge SPY in general, and then the motivation behind the chosen rules and parameters of the hedge (e.g. selling the puts early and for buying SPY with the proceeds).
+This section sets out why puts are used to hedge SPY in general, and then the motivation behind the chosen rules and parameters of the hedge (e.g. selling the puts early and buying SPY with the proceeds).
 
 ### Puts are a more dependable hedge in theory, as they are designed to gain when SPY falls
 
 **Negative correlation by design:** a put on SPY gives the right to sell it at a fixed price, so its value rises as SPY falls, with all else equal. A diversifier relies instead on a correlation that can change, particularly when interest rates rise. In 2022, long-dated US Treasuries (TLT) lost 31%, against 18% for SPY. In 2026, as the ten-year yield rose from 4.2% to 5.0%, gold (GLD) fell alongside SPY in both of its main sell-offs, by 13% in the spring and 11% in the autumn.<sup>1</sup> Energy similarly reduced drawdown mainly [where energy drove the fall](../../docs/optimisation/index.html#a-fixed-allocation-to-energy-reduced-drawdown-only-where-energy-drove-the-fall).
 
-**Buying insurance when it is cheap, and selling it when it is expensive:** puts cost less when investors are less concerned and implied volatility is low, and those bought at such times [gained by a larger multiple](#results-depend-significantly-on-timing) when SPY fell. Implied volatility tends to rise as the market falls, so the puts can often be sold at a high price just as SPY becomes cheaper. In the 2007 to 2009 crisis, the last sale was at [4.8 times the cost of the puts](#in-the-crisis-the-hedge-was-sold-four-times-the-last-at-48-times-its-cost). Buying SPY with the proceeds [lowers the effective cost basis](#monetising-puts-allows-the-cash-to-be-reinvested-into-more-units-of-the-underlying-at-a-lower-effective-cost-basis) and leaves [more units to benefit from a recovery](#holding-more-units-of-spy-led-to-a-stronger-recovery-through-2010).
+**Buying insurance when it is cheap, and selling it when it is expensive:** puts cost less when investors are less concerned and implied volatility is low, and those bought at such times [gained by a larger multiple](#results-depend-significantly-on-timing) when SPY fell. Implied volatility tends to rise as the market falls, so the puts can often be sold at a high price just as SPY becomes cheaper. In the 2007 to 2009 crisis, the last sale was at [4.8 times the cost of the puts](#great-financial-crisis-oct-2007-to-mar-2009-hedge-sold-four-times-the-last-at-48-times-its-cost). Buying SPY with the proceeds [lowers the effective cost basis](#monetising-puts-allows-the-cash-to-be-reinvested-into-more-units-of-the-underlying-at-a-lower-effective-cost-basis) and leaves [more units to benefit from a recovery](#holding-more-units-of-spy-led-to-a-stronger-recovery-through-2010).
 
 This dependability has a price. The premium is lost when no fall arrives, and the gain depends on [when the put was bought](#results-depend-significantly-on-timing).
 
@@ -145,6 +157,39 @@ The next figure holds the 8% trigger fixed through the 2007 to 2009 crisis and c
 
 In the calm market of 2013 to 2015, no put was sold and every strike spent the same premium. The strike therefore made almost no difference, with a return of {{strike80_calm}} at 0.80× and {{strike95_calm}} at 0.95×. A deeper put does cost more in an ordinary year, however, because it expires worthless more often. The median cost is {{deep_cost}} points a year at 0.80×, against {{deep_cost_90}} at 0.90×. Crises alone would favour a deeper strike, so the choice rests on many periods.
 
+### Robustness across multiple windows: the hedge helps most in a crisis, yet incurs a cost in rising markets
+
+Each hedge below starts on the first day of its period. Returns exclude dividends, both for SPY and for the hedged portfolio.
+
+{{period_table}}
+
+The hedge reduced the loss in the crisis by approximately 8 percentage points. It cost approximately {{calm_cost}} points of return in the calm period and {{mixed_cost}} in the mixed one, where the drawdown was no smaller than that of SPY. Over the full history, the hedged portfolio returned {{full_cagr}} a year against {{full_spy_cagr}} for SPY, although that lead is fragile. Appendix C compares every strike across [three crises](../../docs/optimisation/index.html#in-crises-every-strike-reduces-maximum-drawdown-relative-to-spy) and [three calm markets](../../docs/optimisation/index.html#in-calm-markets-hedging-costs-become-more-pertinent-whichever-strike-is-chosen).
+
+A broader diversifier is an alternative to paying for puts. A fixed holding in energy, however, reduced drawdown mainly [where energy drove the fall](../../docs/optimisation/index.html#a-fixed-allocation-to-energy-reduced-drawdown-only-where-energy-drove-the-fall).
+
+Each figure below carries four panels: the hedged portfolio against SPY, the value of the put as a multiple of its premium, implied volatility, and the units of SPY held. Triangles mark the opening and the sale of a hedge, diamonds mark a scheduled replacement, and bars at the top of the volatility panel mark time spent unhedged. Each figure opens on the strategy followed. Triggers of 4%, 6% and 10% at the same 0.90× strike, and strikes of 0.80× and 0.70× with the same 8% trigger, can be added from the legend.
+
+#### Great Financial Crisis (Oct 2007 to Mar 2009): hedge sold four times, the last at 4.8 times its cost
+
+After the sale in September 2008, implied volatility stayed too high to buy again until the 126-day limit reopened the hedge in March 2009. The portfolio was therefore unhedged for the worst of the fall, and held {{m_spy8_units_max}} units of SPY through it. It had entered the fall from a higher level, and finished the period {{crisis_ret}} against {{crisis_spy_ret}} for SPY.
+
+#### Calm period (Jan 2013 to Jun 2015): each put was rolled and never monetised, eroding returns by {{calm_cost}} percentage points
+
+SPY never fell 8% from its price at the last purchase, so the trigger was not reached and each put was rolled at expiry. Puts briefly reached up to 3.4 times their cost, yet still expired almost worthless. The last panel shows the cost directly, as a little SPY was sold each quarter to pay for the next put. Of the alternatives in the legend, only the 4% trigger led to a sale.
+
+#### Mixed period (Jun 2020 to Jun 2021): no fall was deep enough to trigger a sale of the hedge
+
+SPY fell 9.8% from its peak, but less than 8% from its price when each put was bought. The puts lost their value as the market rose, and the hedged portfolio finished behind SPY on return with the same drawdown. None of the alternatives in the legend led to a sale either, so their lines almost coincide.
+
+#### 2026 (Jan 2026 to Dec 2026): hedge sold in March and in November
+
+**I also conducted a deeper analysis of 2026, which I strongly recommend reading alongside this section** ([full analysis in Appendix C](../../docs/optimisation/index.html#deconstruction-of-approaches-to-protection-in-2026-from-the-iran-war-to-the-ai-sell-off)). It asks whether a different hedge would have worked better, and sells every hedge after the same 8% fall.
+
+- **Puts on a different underlying did not work better.** Beneath the index, money rotated between sectors, and semiconductors fell much further than SPY. Puts on QQQ or on SMH, the semiconductor ETF, might therefore have been expected to pay more. For the same premium, a SPY holding returned {{cross_qqq_ret}} with QQQ puts and {{cross_smh_ret}} with SMH puts, against {{cross_spy_ret}} with SPY puts, and none of the three had a clearly smaller drawdown ([summary comparison](../../docs/optimisation/index.html#summary-comparison), [each underlying on its own](../../docs/optimisation/index.html#individual-comparisons-of-each-underlying)).
+- **A larger holding in energy returned slightly more, with a deeper drawdown.** Spending the put premium on XLE, the energy sector ETF, changed little, with a return of {{spy_div_ret}} and a drawdown of {{spy_div_dd}} ([put hedge against energy](../../docs/optimisation/index.html#an-energy-diversifier-funded-by-the-same-budget-reduced-drawdown-by-less-than-the-put-hedge)). Holding {{mix_weight}} of the portfolio in XLE returned {{spy_mix_ret}} with a drawdown of {{spy_mix_dd}}, against {{y26_90_8_ret}} and {{y26_90_8_dd}} for the hedge followed here. Energy rose with the oil shock in March, but fell alongside SPY in the autumn. The same holding deepened the drawdown in the COVID crash ([energy across seven windows](../../docs/optimisation/index.html#a-fixed-allocation-to-energy-reduced-drawdown-only-where-energy-drove-the-fall)).
+
+In the figure below, the hedge was sold on {{y26_90_8_sold1}} at {{y26_90_8_mult1}} times its cost, and on {{y26_90_8_sold2}} at {{y26_90_8_mult2}} times. Each sale bought SPY, which is why the last panel ends above one unit. The shaded period played no part in the scores.
+
 #### The value of the hedge improves with time, and over the long term it has performed well
 
 The table below starts a new hedge at the beginning of each month since 2006 and compares it with SPY over four lengths of time. A score above SPY means that the reduction in drawdown outweighed any return given up.
@@ -167,39 +212,6 @@ Over the full history, a single hedge held since 2006 returned {{d_all8_full_ret
 
 These periods overlap heavily and include the history used to choose the hedge, so the percentages describe the past rather than the probability of a future result.
 
-### Discussion of robustness: the hedge helps most in a crisis, yet incurs a cost in rising markets
-
-Each hedge below starts on the first day of its period. Returns exclude dividends, both for SPY and for the hedged portfolio.
-
-{{period_table}}
-
-The hedge reduced the loss in the crisis by approximately 8 percentage points. It cost approximately {{calm_cost}} points of return in the calm period and {{mixed_cost}} in the mixed one, where the drawdown was no smaller than that of SPY. Over the full history, the hedged portfolio returned {{full_cagr}} a year against {{full_spy_cagr}} for SPY, although that lead is fragile. Appendix C compares every strike across [three crises](../../docs/optimisation/index.html#in-crises-every-strike-reduces-maximum-drawdown-relative-to-spy) and [three calm markets](../../docs/optimisation/index.html#in-calm-markets-hedging-costs-become-more-pertinent-whichever-strike-is-chosen).
-
-A broader diversifier is an alternative to paying for puts. A fixed holding in energy, however, reduced drawdown mainly [where energy drove the fall](../../docs/optimisation/index.html#a-fixed-allocation-to-energy-reduced-drawdown-only-where-energy-drove-the-fall).
-
-Each figure below carries four panels: the hedged portfolio against SPY, the value of the put as a multiple of its premium, implied volatility, and the units of SPY held. Triangles mark the opening and the sale of a hedge, diamonds mark a scheduled replacement, and bars at the top of the volatility panel mark time spent unhedged.
-
-#### In the crisis, the hedge was sold four times, the last at 4.8 times its cost
-
-After the sale in September 2008, implied volatility stayed too high to buy again until the 126-day limit reopened the hedge in March 2009. The portfolio was therefore unhedged for the worst of the fall, and held {{m_spy8_units_max}} units of SPY through it. It had entered the fall from a higher level, and finished the period {{crisis_ret}} against {{crisis_spy_ret}} for SPY.
-
-#### In the calm period, every put was replaced without a sale
-
-SPY never fell 8% from its price at the last purchase, so the trigger was not reached. Puts briefly reached up to 3.4 times their cost, yet still expired almost worthless. The last panel shows the cost directly, as a little SPY was sold each quarter to pay for the next put.
-
-#### In the mixed period, no fall was deep enough to sell the hedge
-
-SPY fell 9.8% from its peak, but less than 8% from its price when each put was bought. The puts lost their value as the market rose, and the hedged portfolio finished behind SPY on return with the same drawdown.
-
-#### In 2026, the hedge was sold in March and in November
-
-**I also conducted a deeper analysis of 2026, which I strongly recommend reading alongside this section** ([full analysis in Appendix C](../../docs/optimisation/index.html#deconstruction-of-approaches-to-protection-in-2026-from-the-iran-war-to-the-ai-sell-off)). It asks whether a different hedge would have worked better, and sells every hedge after the same 8% fall.
-
-- **Puts on a different underlying did not work better.** Beneath the index, money rotated between sectors, and semiconductors fell much further than SPY. Puts on QQQ or on SMH, the semiconductor ETF, might therefore have been expected to pay more. For the same premium, a SPY holding returned {{cross_qqq_ret}} with QQQ puts and {{cross_smh_ret}} with SMH puts, against {{cross_spy_ret}} with SPY puts, and none of the three had a clearly smaller drawdown ([summary comparison](../../docs/optimisation/index.html#summary-comparison), [each underlying on its own](../../docs/optimisation/index.html#individual-comparisons-of-each-underlying)).
-- **A larger holding in energy returned slightly more, with a deeper drawdown.** Spending the put premium on XLE, the energy sector ETF, changed little, with a return of {{spy_div_ret}} and a drawdown of {{spy_div_dd}} ([put hedge against energy](../../docs/optimisation/index.html#an-energy-diversifier-funded-by-the-same-budget-reduced-drawdown-by-less-than-the-put-hedge)). Holding {{mix_weight}} of the portfolio in XLE returned {{spy_mix_ret}} with a drawdown of {{spy_mix_dd}}, against {{y26_90_8_ret}} and {{y26_90_8_dd}} for the hedge followed here. Energy rose with the oil shock in March, but fell alongside SPY in the autumn. The same holding deepened the drawdown in the COVID crash ([energy across seven windows](../../docs/optimisation/index.html#a-fixed-allocation-to-energy-reduced-drawdown-only-where-energy-drove-the-fall)).
-
-In the figure below, the hedge was sold on {{y26_90_8_sold1}} at {{y26_90_8_mult1}} times its cost, and on {{y26_90_8_sold2}} at {{y26_90_8_mult2}} times. Each sale bought SPY, which is why the last panel ends above one unit. The shaded period played no part in the scores.
-
 ## Conclusion
 
 ### Final evaluation
@@ -220,6 +232,20 @@ The evidence supports a range of strikes just below the market rather than one o
 
 **A few days account for the long-run lead.** Over the full history, the hedged portfolio ended {{lead_all}} ahead of SPY. Without its best three days relative to SPY ({{best_days}}), it would have ended {{lead_ex3_behind}} behind. These were volatility spikes, when modelled option prices are least reliable.
 
+##### Rolling forward before expiry, or longer-dated puts, could reduce this dependence
+
+Rolling each put forward before it nears expiry, or buying puts with a longer time to expiry, would leave more value in the hedge whenever a fall arrives. The results might then depend less on when each put was bought, although I have not yet tested either.
+
+#### Initial analysis: re-hedging at a lower strike could reduce time dependency
+
+Once the puts are sold, the portfolio stays unhedged for {{sell8_spy_flat}} trading days in the median year with a sale, and it holds more SPY during that time. An alternative is to monetise incrementally, by stepping down: sell the puts, buy the same number at a lower strike, and invest only the difference in SPY. The portfolio then never goes without protection, so the result could depend less on when the next fall arrives.
+
+Initial results favour it. With the same 8% trigger, stepping down has the higher median score at {{step_n_better}} of the {{step_n}} strikes. At 0.90× it scores {{step8_score}} against {{sell8_spy_score}}, and reduces the drawdown exceeded in one period in ten from {{sell8_spy_bad}} to {{step8_bad}}, at a median cost of {{step8_cost}} points a year against {{sell8_spy_cost}}. I compare the two strike by strike in [Appendix C](../../docs/optimisation/index.html#re-hedging-at-a-lower-strike-could-improve-on-selling-every-put), and trade by trade in [Appendix D](../../docs/put-hedging-v2/index.html#stepping-down-to-a-lower-strike-keeps-the-portfolio-hedged-and-can-reduce-the-worst-drawdowns). [Appendix D.2](../../docs/put-hedging-v2-steps/index.html) tests every trigger and strike, and finds that stepping down limits the worst drawdowns more, yet does not narrow the range of ending equity.
+
+The hedge could also meet a need for cash. An investor who needs liquidity during a fall could sell the put, realising its gain, rather than sell the equity holding at a loss.
+
+Below, I compare the selling rules at the 0.90× strike on score, maximum drawdown and ending equity, over {{d_n}} one-year periods. Filled circles are medians over all periods, and rings are medians over those in which SPY fell by at least 10%. Short lines mark the worst 10% of all periods. In the lower two panels, a line across the panel marks the same result for SPY. All of these results are in-sample ([each rule explained in Appendix D](../../docs/put-hedging-v2/index.html#comparing-the-selling-rules)).
+
 #### The evidence is in-sample and rests on modelled prices
 
 **Out-of-sample evidence is limited.** Only the period after 18 September 2026 played no part in the scoring. SPY returned {{unseen_spy}} over it, against {{unseen_ret}} for the hedge started in January. This is encouraging, but it is one sell-off over 14 weeks, and the decision to reinvest was made after it.
@@ -230,16 +256,6 @@ The evidence supports a range of strikes just below the market rather than one o
 
 The supporting tables are in [Appendix C](../../docs/optimisation/index.html#the-chosen-hedge-reduces-drawdown-in-most-years-yet-its-long-run-lead-rests-on-a-few-days).
 
-#### The next step is to test whether to re-hedge at a lower strike
-
-Once the puts are sold, the portfolio stays unhedged for {{sell8_spy_flat}} trading days in the median year with a sale, and it holds more SPY during that time. An alternative is to step down: sell the puts, buy the same number at a lower strike, and invest only the difference in SPY. The portfolio then never goes without protection.
-
-Initial results favour it. With the same 8% trigger, stepping down has the higher median score at {{step_n_better}} of the {{step_n}} strikes. At 0.90× it scores {{step8_score}} against {{sell8_spy_score}}, and reduces the drawdown exceeded in one period in ten from {{sell8_spy_bad}} to {{step8_bad}}, at a median cost of {{step8_cost}} points a year against {{sell8_spy_cost}}. I compare the two strike by strike in [Appendix C](../../docs/optimisation/index.html#re-hedging-at-a-lower-strike-could-improve-on-selling-every-put), and trade by trade in [Appendix D](../../docs/put-hedging-v2/index.html#stepping-down-to-a-lower-strike-keeps-the-portfolio-hedged-and-can-reduce-the-worst-drawdowns). [Appendix D.2](../../docs/put-hedging-v2-steps/index.html) tests every trigger and strike, and finds that stepping down limits the worst drawdowns more, yet does not narrow the range of ending equity.
-
-Below, I compare the selling rules at the 0.90× strike, each at three sizes of hedge, over {{d_n}} one-year periods. All of these results are in-sample.
-
-The hedge could also meet a need for cash. An investor who needs liquidity during a fall could sell the put, realising its gain, rather than sell the equity holding at a loss.
-
 #### Reliability must be further tested before the hedge can be traded
 
 - **Combinatorial purged cross-validation (CPCV)** would repeat the selection on many combinations of training and held-out periods, testing the method of choosing a hedge rather than one hedge.
@@ -247,7 +263,7 @@ The hedge could also meet a need for cash. An investor who needs liquidity durin
 - **Staggered expiries** would split the budget across puts expiring at different times, reducing the dependence on when any one put was bought.
 - **Option quotes and trading costs** would replace modelled prices.
 
-The [closing assessment in Appendix C](../../docs/optimisation/index.html#additional-analysis-is-needed-to-validate-the-strategys-out-of-sample-performance-and-the-robustness-of-its-optimal-parameters) sets out what the evidence does and does not establish.
+The [closing assessment in Appendix C](../../docs/optimisation/index.html#additional-analysis-is-needed-to-validate-the-strategys-out-of-sample-performance-and-the-robustness-of-its-optimal-parameters) sets out what the evidence is insufficient to establish.
 
 ## Appendices
 
@@ -256,6 +272,10 @@ The studies behind this report build on each other and read best in order.
 ### [Appendix A: Testing option price dynamics over recent drawdowns](../../docs/probing/index.html)
 
 Foundationally, I construct an artificial options pricer and examine how an outright protective put, a put spread and collar price and behave through one probing window. In particular, I explore the pricer's own mechanics, the smirk, term structure, and the cost of carrying a hedge, worked out step by step against a synthetic implied-vol surface.
+
+### [Appendix A.2: Comparing modelled put prices with listed puts on SPY, QQQ and SMH](../../docs/listed-put-prices/index.html)
+
+As the results rest on modelled prices, I compare the pricer with listed puts through the sell-off of November 2026. The comparison covers the 0.90× SPY put to which the model was calibrated, an at-the-money SPY put, and 0.90× puts on QQQ and SMH.
 
 ### [Appendix B: Option hedge structures compared over the GFC](../../docs/validation/index.html)
 
@@ -268,3 +288,7 @@ Extending this idea further, I then optimise how far out of the money a put shou
 ### [Appendix D: Making the put hedge affordable](../../docs/put-hedging-v2/index.html)
 
 The latest stage examines how the proceeds of the hedge are put to use. I compare how large the hedge should be, whether its puts should be sold all at once or in steps, and what buying SPY with the proceeds adds, trade by trade.
+
+### [Appendix D.2: Stepping down to a lower strike](../../docs/put-hedging-v2-steps/index.html)
+
+Extending the comparison of selling rules, I examine whether replacing the put at a lower strike, rather than selling it outright, gives a narrower range of outcomes, at every drawdown trigger from 4% to 15% and every strike from 0.70× to 1.00×.

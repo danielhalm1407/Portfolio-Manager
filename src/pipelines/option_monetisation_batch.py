@@ -317,7 +317,7 @@ def build_figure(name, rule, state, spot, iv):
         fig.add_trace(go.Scatter(x=ts, y=(hist["state"] == "HEDGED").astype(int),
                                  name="HEDGED", mode="lines", line=dict(color=c[2], shape="hv"),
                                  fill="tozeroy"), row=2, col=1)
-    fig.add_trace(go.Scatter(x=iv.index, y=iv.to_numpy(), name="real IV",
+    fig.add_trace(go.Scatter(x=iv.index, y=iv.to_numpy(), name="implied volatility",
                              line=dict(color=c[3])), row=3, col=1)
     fig.add_hline(y=ILLUSTRATIVE_REENTRY_IV, line_dash="dash", line_color=c[4], row=3, col=1)
 

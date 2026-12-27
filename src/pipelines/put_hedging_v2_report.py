@@ -211,14 +211,16 @@ _SIZE_SCRIPT = """
 <script>
 window.addEventListener("load", function () {
   // Eight strategy names cannot sit side by side on a phone. Their colours are in the legend below.
-  var levels = document.getElementById("fig-measures");
-  if (levels && levels.on && window.innerWidth < 700) {
+  // The main report carries the comparison twice, once for three strategies and once for all of them.
+  ["fig-measures", "fig-rules-measures"].forEach(function (id) {
+    var levels = document.getElementById(id);
+    if (!levels || !levels.on || window.innerWidth >= 700) return;
     Plotly.relayout(levels, {"xaxis3.showticklabels": false});
     // Nor is there room for the names of SPY's lines beside the last strategy. A tap still names them.
     var named = [];
     levels.data.forEach(function (t, i) { if (t.mode === "lines+text") named.push(i); });
     Plotly.restyle(levels, {mode: "lines"}, named);
-  }
+  });
   var gd = document.getElementById("fig-size");
   if (!gd || !gd.on) return;
   // On a phone the size row wraps onto a second line, so the rules below it start lower.
@@ -1260,8 +1262,8 @@ def motivation():
 
 
 def lead():
-    """The main report's first chart, the comparison that opens this page kept to ``LEAD_RULES``, and
-    the numbers quoted beside it."""
+    """The main report's first chart, which is the comparison that opens this page kept to
+    ``LEAD_RULES``. Then that comparison whole, for its limitations, and the numbers quoted beside them."""
     levels = measure_outcomes(window_table(), report._spy_window()[0])
     at = levels[(levels.market == "All") & (levels.rule == "all at 8%, SPY")].set_index(["measure", "outcome"])
     ahead = lambda m, o: (at.value[m, o] > at.spy[m, o]) == LEVELS[m]["high"]  # noqa: E731
@@ -1272,11 +1274,11 @@ def lead():
         raise ValueError("the strategy followed has crossed one of SPY's lines: reread the primary results")
     fig = fig_measures(levels, rules=LEAD_RULES, markets=("All",), height=theme.STACKED_FIGURE_HEIGHT[3],
                        title="The Strategy Followed against SPY and a Blind Roll, over One Year")
-    return style_blind_roll(fig), measure_values(levels)
+    return style_blind_roll(fig), style_blind_roll(fig_measures(levels)), measure_values(levels)
 
 
 def excerpt():
-    """The one figure and the few numbers the main report quotes from this page."""
+    """The few numbers the main report quotes from this page."""
     d = window_table()
     table = d.groupby(["rule", "size"]).apply(measures, include_groups=False)
     key = {"V1, cash": "v1", "step down, SPY": "down", "all at 8%, SPY": "all8",
@@ -1292,7 +1294,7 @@ def excerpt():
         k, p = key[o["rule"]], o["period"]
         v[f"d_{k}_{p}_ret"], v[f"d_{k}_{p}_dd"] = report._pct(o["ret"], True), report._pct(o["dd"])
         v[f"d_spy_{p}_ret"] = report._pct(o["spy_ret"], True)
-    return style_blind_roll(fig_size(table, spy_bad)), v
+    return v
 
 
 def _append(page, html):

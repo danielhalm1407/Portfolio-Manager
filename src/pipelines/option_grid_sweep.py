@@ -1276,7 +1276,7 @@ def export_optimisation_analysis(out_dir=DOCS_DIR, figures_dir=None):
     import pipelines.put_hedging_v2_report as v2
     motive, m_values = v2.motivation()
     figs = {**figs, **motive}
-    values = {**(values or {}), **v2.excerpt()[1], **m_values, **study_values(results)}
+    values = {**(values or {}), **v2.excerpt(), **m_values, **study_values(results)}
     # The comparison tables, drawn (2026-12-26, user). The write-up says where each one goes.
     from pipelines.put_hedge_levels import appendix_c
     figs.update(appendix_c(values))

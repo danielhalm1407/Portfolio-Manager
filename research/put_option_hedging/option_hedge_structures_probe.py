@@ -227,7 +227,7 @@ def fig_ladder(state, blotter, history, title="", reentry_iv=None, monetise_mult
                         row_heights=[0.52, 0.24, 0.24], vertical_spacing=0.05,
                         subplot_titles=("Equity and the market",
                                         "Long-leg value as a multiple of premium paid",
-                                        "Implied vol and reentry gate"))
+                                        "Implied volatility and reentry gate"))
     fig.add_trace(go.Scatter(
         x=spot_rb.index, y=spot_rb.to_numpy(), name=f"{UNDERLYING} (rebased)",
         line=dict(color=theme.CATEGORICAL[0], width=1.6),
@@ -336,7 +336,7 @@ def fig_ladder(state, blotter, history, title="", reentry_iv=None, monetise_mult
     iv_path = pd.to_numeric(history["iv"], errors="coerce") if "iv" in history else None
     if iv_path is not None and iv_path.notna().any():
         fig.add_trace(go.Scatter(
-            x=iv_path.index, y=iv_path.to_numpy(), name="Real IV",
+            x=iv_path.index, y=iv_path.to_numpy(), name="Implied volatility",
             line=dict(color=theme.CATEGORICAL[2], width=1.4),
             hovertemplate="%{x|%Y-%m-%d}<br>iv %{y:.3f}<extra></extra>"), row=3, col=1)
 
@@ -378,7 +378,7 @@ def fig_ladder(state, blotter, history, title="", reentry_iv=None, monetise_mult
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0))
     fig.update_yaxes(title_text="Rebased to window start (1.0)", row=1, col=1)
     fig.update_yaxes(title_text="Multiple of premium paid", row=2, col=1)
-    fig.update_yaxes(title_text="Implied vol", row=3, col=1)
+    fig.update_yaxes(title_text="Implied volatility", row=3, col=1)
     fig.update_xaxes(title_text=None, row=3, col=1)
     # Subplot titles are annotations, so they do not inherit the axis font. Sized down here so
     # they read as panel labels rather than three competing headlines under the real title.
@@ -891,7 +891,7 @@ def export_gfc_analysis(out_dir=DOCS_DIR, window=GFC, show=False, figures_dir=No
                      "with no server. Generated from {source_link} by "
                      "<code>python -m research.put_option_hedging.option_hedge_structures_probe --publish</code> on {built}."),
         footer_note=("Portfolio Manager — thematic-fundamental research engine. "
-                     "Priced with REAL implied vol from IBKR, not a synthetic surface. "
+                     "Priced with historic implied volatility from IBKR. "
                      "IN-SAMPLE, one window, illustrative levels — see the section on what this "
                      "supports above for what that does and does not carry."),
         # The closing section quotes the hedge the main report chose, filled from the same run that

@@ -80,8 +80,10 @@ def test_add_contents_nests_every_level_and_balances_tags():
     out = add_contents(body, top=1, depth=6)
     toc = out[:out.index("</nav>")]
     assert toc.count("<ul") == toc.count("</ul>") and toc.count("<li>") == toc.count("</li>") == 6
-    # Back links sit under each top-level heading only.
-    assert out.count('<p class="back">') == 4  # two under h1s, two closing their sections
+    # A back link sits under every heading, and closes each top-level section.
+    assert out.count('<p class="back">') == 8  # six under headings, two closing their sections
+    # A heading too deep for the list still gets one.
+    assert add_contents("<h2>A</h2><h4>Deep</h4>").count('<p class="back">') == 3
 
 
 def test_an_opening_abstract_sits_above_the_contents():
