@@ -203,4 +203,4 @@ Words and phrases Daniel reaches for. Prefer these to plainer or more casual equ
 | 2026-12-25 | Direct instruction, put_hedging_report.md | "It needs to be clearer exactly what this table is showing": explain the rows, number the columns, define them beneath |
 | 2026-12-26 | Direct instruction, put_hedging_report.md headings | Action titles over-used and AI-sounding; statement titles such as "Strategy design" are fine; claims are written out with their reason, using "monetising" and "effective cost basis" |
 | 2026-12-27 | Direct instruction, put_hedging_report.md | "Approximately" before a number; sentence-case chart titles; no bold label with a full stop; "no cash is borrowed"; the worst 10% of cases belongs in the abstract |
-| 2026-12-27 | Hand edits, put_hedging_report.md and option_moneyness_optimisation.md (db906b0) | An introductory sentence cut from three parts to two, with "motivation behind" and an "e.g." in brackets; "the cost of buying protection" over "the cost of protection" |
+| 2026-12-27 | Hand edit, put_hedging_report.md (db906b0) | An introductory sentence cut from three parts to two, with "motivation behind" and an "e.g." in brackets |

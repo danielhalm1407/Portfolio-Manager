@@ -14,7 +14,7 @@ An earlier version of this page paid for its puts with cash that could fall belo
 
 ## Previous observations motivate this analysis
 
-A preceding analysis in [pricing the hedge](../../docs/probing/index.html) demonstrated that the cost of buying protection is steeply convex and increasing with respect to the strike. For instance, an at-the-money put costs roughly 14% of notional a year, a 0.90× put about 3.4%, and a 0.80× put almost nothing. It also served to exhibit that a hedge leg can reach multiples of its initial value at one or more points along its path, yet still expire worthless.
+A preceding analysis in [pricing the hedge](../../docs/probing/index.html) demonstrated that the cost of protection is steeply convex and increasing with respect to the strike. For instance, an at-the-money put costs roughly 14% of notional a year, a 0.90× put about 3.4%, and a 0.80× put almost nothing. It also served to exhibit that a hedge leg can reach multiples of its initial value at one or more points along its path, yet still expire worthless.
 
 Furthermore, [running the hedge structures](../../docs/validation/index.html) through the 2007-09 crisis evidenced that adding a monetisation rule could contribute an additional seven percentage points of returns against an otherwise identical blind roll.
 
