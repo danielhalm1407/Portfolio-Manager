@@ -239,11 +239,16 @@ def test_the_comparisons_open_on_the_chosen_circles():
     assert opened == {"All|Worst 10%"}
     width = {t.meta["keys"][-1].split("|")[1]: round(max(t.x) - min(t.x), 6) for t in marks}
     assert width["Worst"] == width["Best"] > width["Worst 10%"] == width["Best 10%"] > width["Worst 20%"] > 0
-    # The main report's version keeps three strategies and opens on all windows alone.
-    lead = report.fig_measures(report.measure_outcomes(rows, spot), rules=report.LEAD_RULES, markets=("All",))
-    assert {t.name for t in lead.data if t.mode == "markers" and t.meta["keys"]} == {
-        "SPY only", "Blind roll", "Sell all at 8%, into SPY"}
+    # The main report's version holds every strategy, and opens on three of them and on all windows alone.
+    lead = report.fig_measures(report.measure_outcomes(rows, spot), opened=report.LEAD_RULES, markets=("All",))
+    circles = [t for t in lead.data if t.mode == "markers" and t.meta["keys"]]
+    assert {t.name for t in circles if t.visible is True} == {"SPY only", "Blind roll", "Sell all at 8%, into SPY"}
+    assert {t.name for t in circles} == {t.name for t in second.data if t.mode == "markers" and t.meta["keys"]}
     assert shown(lead) == {("All", "All|Median")}
+    # The three stand side by side, and every other strategy waits outside the range shown.
+    first_axis = next(lead.select_xaxes())
+    assert {t.x[0] for t in circles if t.visible is True} == {0, 1, 2} and len(first_axis.ticktext) == 3
+    assert min(t.x[0] for t in circles if t.name not in {"SPY only", "Blind roll", "Sell all at 8%, into SPY"}) == 3
     assert all(axis.type == "linear" for axis in second.select_xaxes())
     # SPY has a line for every set of circles that is on, in the two panels where it is not 1 by definition.
     lines = [t for t in second.data if t.mode == "lines+text"]
@@ -251,7 +256,7 @@ def test_the_comparisons_open_on_the_chosen_circles():
         ("All", "All|Worst 10%"), ("All", "All|Median"), ("Drawdown", "Drawdown|Median")}
     assert {t.yaxis for t in lines} == {"y2", "y3"}
     # Each row of the legend agrees with the circles it switches.
-    for fig in (first, second):
+    for fig in (first, second, lead):
         on = {t.meta["key"]: t.visible != "legendonly" for t in fig.data if "key" in t.meta}
         for t in fig.data:
             if t.meta["keys"]:

@@ -221,6 +221,42 @@ window.addEventListener("load", function () {
     levels.data.forEach(function (t, i) { if (t.mode === "lines+text") named.push(i); });
     Plotly.restyle(levels, {mode: "lines"}, named);
   });
+  // A comparison that opens on some of its strategies closes the gaps as others are switched on or off.
+  document.querySelectorAll(".plotly-graph-div").forEach(function (gd) {
+    var pack = gd.layout && gd.layout.meta && gd.layout.meta.pack, before = null;
+    if (!pack || !gd.on) return;
+    function line(from, to, n) {
+      return Array.from({length: n}, function (_, i) { return from + (to - from) * i / (n - 1); });
+    }
+    function arrange() {
+      var on = pack.names.filter(function (name) {
+        return gd.data.some(function (t) { return t.meta && t.meta.key === name && t.visible !== "legendonly"; });
+      });
+      var now = on.join("|"), opening = before === null;
+      // Moving the marks fires this event again: stop once the strategies are the same.
+      if (now === before || !on.length) return;
+      before = now;
+      if (opening) return;
+      var unit = on.length / 8, end = on.length - 0.5 + 1.5 * unit, xs = [], which = [], axes = {};
+      gd.data.forEach(function (t, i) {
+        if (!t.meta || !t.meta.keys || !t.meta.keys.length || t.meta.key) return;
+        var name = t.meta.keys[0], at = on.indexOf(name);
+        if (pack.names.indexOf(name) < 0) xs.push(line(-0.5, end, 40));
+        else if (at < 0) return;
+        else xs.push(t.meta.half ? line(at - t.meta.half * unit, at + t.meta.half * unit, 7) : [at]);
+        which.push(i);
+      });
+      gd._fullLayout._subplots.xaxis.forEach(function (id) {
+        var axis = "xaxis" + id.slice(1);
+        axes[axis + ".range"] = [-0.5, end];
+        axes[axis + ".tickvals"] = on.map(function (_, i) { return i; });
+        axes[axis + ".ticktext"] = on.map(function (name) { return pack.ticks[pack.names.indexOf(name)]; });
+      });
+      Plotly.update(gd, {x: xs}, axes, which);
+    }
+    gd.on("plotly_restyle", arrange);
+    arrange();
+  });
   var gd = document.getElementById("fig-size");
   if (!gd || !gd.on) return;
   // On a phone the size row wraps onto a second line, so the rules below it start lower.
@@ -599,7 +635,7 @@ def measure_values(levels):
 SPY_DASH = {"All": "dash", "Drawdown": "dot", "Calm": "dashdot"}
 
 
-def fig_measures(levels, rules=None, markets=LEVELS_MARKETS_OPEN, height=None,
+def fig_measures(levels, opened=None, markets=LEVELS_MARKETS_OPEN, height=None,
                  title="Score, Drawdown and Ending Equity by Strategy"):
     """Every rule side by side on the score, the drawdown and the ending equity.
 
@@ -610,11 +646,11 @@ def fig_measures(levels, rules=None, markets=LEVELS_MARKETS_OPEN, height=None,
     Under the score, a line marks SPY's result for every set of circles shown, and shares that set's
     switches (2026-12-26, user).
 
-    ``rules`` keeps some of the strategies, and ``markets`` are the types of window it opens on."""
+    ``opened`` are the strategies drawn when it opens, all by default, and ``markets`` the types of
+    window. The others wait in the legend (2026-12-27, user), and the page script closes the gaps, so
+    that the strategies drawn always stand side by side in their usual order."""
     labels, colours = {"SPY": "SPY only", **NAMES}, {"SPY": theme.CATEGORICAL[0], **COLOUR}
-    if rules:
-        labels = {rule: labels[rule] for rule in rules}
-        levels = levels[levels.rule.isin(rules)]
+    drawn = [name for rule, name in labels.items() if opened is None or rule in opened]
     fig = make_subplots(rows=len(LEVELS), cols=1, shared_xaxes=True, vertical_spacing=0.05,
                         subplot_titles=[how["title"] for how in LEVELS.values()])
 
@@ -631,7 +667,7 @@ def fig_measures(levels, rules=None, markets=LEVELS_MARKETS_OPEN, height=None,
                     opacity=.6 if market == "Calm" else 1.0)
 
     for rule, name in labels.items():
-        switch(name, name, "Strategy", glyph("All", colour=colours[rule]))
+        switch(name, name, "Strategy", glyph("All", colour=colours[rule]), name in drawn)
     counts = levels.drop_duplicates("market").set_index("market")["count"]
     for market, n in counts.items():
         switch(f"{market} ({n})", market, "Windows", glyph(market), market in markets)
@@ -644,8 +680,9 @@ def fig_measures(levels, rules=None, markets=LEVELS_MARKETS_OPEN, height=None,
     names = list(labels.values())
     # SPY's lines come first and so lie under the circles. Points along each let any part of it answer.
     # Fewer strategies stand further apart, so the marks and that room shrink to keep their size.
-    unit = len(names) / 8
-    end = len(names) - 0.5 + 1.5 * unit
+    unit = len(drawn) / 8
+    end = len(drawn) - 0.5 + 1.5 * unit
+    place = {name: i for i, name in enumerate(drawn + [n for n in names if n not in drawn])}
     span = np.linspace(-0.5, end, 40)
     for p in levels[(levels.rule == "SPY") & (levels.measure != "score")].itertuples():
         how = LEVELS[p.measure]
@@ -671,13 +708,16 @@ def fig_measures(levels, rules=None, markets=LEVELS_MARKETS_OPEN, height=None,
             against = "" if p.rule == "SPY" else f"<br>SPY {how['form'].format(p.spy)}"
             half = (LEVEL_MARKS[outcome] or (0,))[0] * unit
             # Several points along a line, so that any part of it answers to the pointer.
-            x = names.index(name) + (np.linspace(-half, half, 7) if half else np.zeros(1))
+            x = place[name] + (np.linspace(-half, half, 7) if half else np.zeros(1))
             fig.add_trace(tag(go.Scatter(
                 x=x, y=np.full(len(x), p.value), name=name, showlegend=False,
-                visible=True if shown else "legendonly", **glyph(p.market, outcome, colours[p.rule]),
+                visible=True if shown and name in drawn else "legendonly", **glyph(p.market, outcome, colours[p.rule]),
                 hovertemplate=(f"<b>{name}</b><br>{p.market} windows · {outcome} {how['title'].lower()}"
                                f"<br>{how['form'].format(p.value)}{against}<br>{p.period}<extra></extra>")),
                 name, p.market, f"{p.market}|{outcome}"), row=list(LEVELS).index(p.measure) + 1, col=1)
+            if opened:
+                # Half the mark's width at eight strategies, for the script that moves it.
+                fig.data[-1].meta = {**fig.data[-1].meta, "half": (LEVEL_MARKS[outcome] or (0,))[0]}
 
     fig.add_hline(y=1.0, row=1, col=1, line=dict(color=theme.INK, width=1.0, dash="dash"))
     for i, how in enumerate(LEVELS.values(), start=1):
@@ -690,8 +730,8 @@ def fig_measures(levels, rules=None, markets=LEVELS_MARKETS_OPEN, height=None,
     # The room to the right of the last strategy is for the names of SPY's lines.
     short = [n.replace(", into ", ",<br>into ").replace(" at ", "<br>at ").replace("Step down", "Step<br>down")
              .replace("in thirds", "in<br>thirds") for n in names]
-    fig.update_xaxes(type="linear", range=[-0.5, end], tickvals=list(range(len(names))),
-                     ticktext=short, tickangle=0, zeroline=False)
+    fig.update_xaxes(type="linear", range=[-0.5, end], tickvals=list(range(len(drawn))),
+                     ticktext=[t for n, t in zip(names, short) if n in drawn], tickangle=0, zeroline=False)
     _finish(fig, title, "", height or theme.STACKED_FIGURE_HEIGHT[4])
     # Shorter lines than elsewhere, as the text column beside a side legend is where this chart is read.
     gridfig._set_title(
@@ -699,8 +739,8 @@ def fig_measures(levels, rules=None, markets=LEVELS_MARKETS_OPEN, height=None,
         f"0.90× strike, {SIZE:.0%} budget. In-sample. Circles = medians: filled for all windows, rings for drawdowns, "
         "hatched for calm markets. Short lines = the worst 10%, the level that one window in ten falls beyond. "
         "Lines across = SPY. Higher is better in every panel. The best and worst windows, and the worst 20%, "
-        "are in the legend.", sub_width=105)
-    fig.update_layout(meta=dict(pointComparison=True), legend=dict(
+        "are in the legend" + (", as are the other selling rules." if opened else "."), sub_width=105)
+    fig.update_layout(meta=dict(pointComparison=True, **({"pack": dict(names=names, ticks=short)} if opened else {})), legend=dict(
         groupclick="toggleitem", itemdoubleclick=False, tracegroupgap=14))
     for ann in fig.layout.annotations:
         ann.font.size, ann.font.color = 12, theme.INK
@@ -1262,7 +1302,7 @@ def motivation():
 
 
 def lead():
-    """The main report's first chart, which is the comparison that opens this page kept to
+    """The main report's first chart, which is the comparison that opens this page, opened on
     ``LEAD_RULES``. Then that comparison whole, for its limitations, and the numbers quoted beside them."""
     levels = measure_outcomes(window_table(), report._spy_window()[0])
     at = levels[(levels.market == "All") & (levels.rule == "all at 8%, SPY")].set_index(["measure", "outcome"])
@@ -1272,7 +1312,7 @@ def lead():
     if [ahead(m, o) for o in ("Median", "Worst 10%") for m in ("score", "dd", "equity")] != [
             True, True, False, False, True, True]:
         raise ValueError("the strategy followed has crossed one of SPY's lines: reread the primary results")
-    fig = fig_measures(levels, rules=LEAD_RULES, markets=("All",), height=theme.STACKED_FIGURE_HEIGHT[3],
+    fig = fig_measures(levels, opened=LEAD_RULES, markets=("All",), height=theme.STACKED_FIGURE_HEIGHT[3],
                        title="The Strategy Followed against SPY and a Blind Roll, over One Year")
     return style_blind_roll(fig), style_blind_roll(fig_measures(levels)), measure_values(levels)
 

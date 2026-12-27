@@ -1,5 +1,7 @@
 """The four window charts of the main report: optional puts, dated panels, and what the text says (13-10)."""
 
+import pandas as pd
+import plotly.graph_objects as go
 import pytest
 
 from pipelines import option_grid_figures as gridfig
@@ -57,9 +59,21 @@ def test_every_panel_gets_dates_and_keeps_its_height():
         return [(ax.domain[1] - ax.domain[0]) * plot for ax in fig.select_yaxes()]
 
     before, tall = heights(), fig.layout.height
-    gridfig.dates_on_every_panel(fig)
+    theme.apply_export_spacing(fig)
+    # Written twice, as Appendix C does: the second pass changes nothing.
+    theme.apply_export_spacing(fig)
     assert heights() == pytest.approx(before) and fig.layout.height == tall + 3 * 24
     assert all(ax.showticklabels and ax.tickformatstops[0].value == "%b %Y" for ax in fig.select_xaxes())
+
+
+def test_charts_without_dates_are_left_alone():
+    fig = go.Figure(go.Scatter(x=[0.8, 0.9], y=[1, 2]))
+    assert theme.dates_on_every_panel(fig).layout.xaxis.tickformatstops == ()
+    dated = go.Figure(go.Scatter(x=["2026-01-02", "2026-02-02"], y=[1, 2]))
+    assert theme.dates_on_every_panel(dated).layout.xaxis.tickformatstops[0].value == "%b %Y"
+    # Read from every form a date is stored in, and the stretch decides how much room the labels get.
+    for x in (["2026-10-27", "2026-12-07"], pd.to_datetime(["2026-10-27", "2026-12-07"])):
+        assert theme._date_axes(go.Figure(go.Scatter(x=x, y=[1, 2]))) == ({"x"}, 41)
 
 
 def test_the_name_of_the_crisis_keeps_its_capitals():
