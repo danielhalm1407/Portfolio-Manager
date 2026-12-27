@@ -25,7 +25,7 @@ Read this before saying what the hedge does. It holds what the strategy is, what
 
 - "75% size" means three quarters of the original budget **for every strike**. It never means that a deeper strike has a smaller hedge.
 - One put per unit at every strike compares spending, not strikes. Do not use it.
-- Appendix D varies the size. Nothing else should.
+- Appendix D and the last section of D.2 vary the size. Nothing else should.
 
 ## What has been found
 
@@ -39,6 +39,10 @@ Read this before saying what the hedge does. It holds what the strategy is, what
 | Protection in falls does not cost score elsewhere | Rank correlation of the 169 configurations between drawdown windows and the rest: +0.68 |
 | 8% is chosen for its cost, not its score | At 0.90×, 8%, 10% and 11% tie at 1.19 and 13% scores 1.17. Median cost is 1.7, 3.1, 3.3 and 4.0 points a year |
 | A later sale protects more in large falls | Where the maximum drawdown of SPY was 20% or more, 13% cut it by 8.0 points and 8% by 5.0 |
+| Stepping down limits drawdowns more than selling every put, and does not narrow ending equity (Appendix D.2) | Same 237 windows, 156 combinations. Bad drawdown smaller in 154, bad ending equity higher in only 37. At 0.90× and 8%: 19.0% against 23.6%, and $93.83 against $94.63. Without the 2007 to 2009 windows the drawdown gap falls from 4.7 points to about 1 |
+| The lowest scores are windows without a sale | All 24 of the worst tenth at 0.90× and 8%, so both rules score the same there. Only the strike or the size moves them: 0.96 at 0.90×, 1.06 at 1.00× |
+| Smaller budgets do not rescue strikes near the market | None of 60 combinations from 0.95× to 1.00× at 25% to 75% matches the followed strategy on worst-10% score, bad drawdown and cost together. The five that pass are all at 0.90×, and the 50% step at 8% trails it on drawdown outside 2007 to 2009 (18.6% against 17.3%) |
+| Stepping down's higher median score depends on the limit on volatility spikes | 1.24 against 1.19 with it, 1.21 for both without |
 | Reinvesting deepens the crisis loss and speeds the recovery | From October 2007 to the low, and from the low to December 2010 |
 
 ## Assumptions that move the answer
@@ -66,6 +70,7 @@ The split of a put's value (SPY price, implied volatility level, skew slide, tim
 |---|---|---|
 | Main report | `research/put_option_hedging/put_hedging_report.md` | `src/pipelines/put_hedging_report.py` |
 | Appendix C, strikes and triggers | `research/put_option_hedging/option_moneyness_optimisation.md` | `src/pipelines/option_grid_sweep.py --publish-only`, with `option_grid_extension.py` |
+| Appendix D.2, stepping down by trigger and strike | `research/put_option_hedging/put_hedging_steps_report.md` | `src/pipelines/put_hedging_steps_report.py` |
 | Appendix D, size, steps and reinvestment | `research/put_option_hedging/put_hedging_v2_report.md` | `src/pipelines/put_hedging_v2_report.py` |
 
-The Quant Guild comparison stays in Appendix D only, and is left out of the standalone research repository.
+The Quant Guild comparison stays in Appendix D only, and is left out of the standalone research repository, `danielhalm1407/equity-put-hedging`. `src/pipelines/export_put_hedging.py` makes that copy and stops if any mention is left. Add new pages, modules and tests to its lists.

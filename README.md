@@ -93,6 +93,7 @@ Portfolio-Manager/
 │   ├── put-hedging/          the main put-hedging report
 │   ├── put-hedging-v2/       hedge size, gradual selling and reinvestment (Appendix D)
 │   ├── put-hedging-v2-appendix/  each selling rule's attribution and trades (Appendix D.1)
+│   ├── put-hedging-v2-steps/     stepping down by trigger and strike (Appendix D.2)
 │   └── validation/           option hedge structures over the GFC
 ├── src/
 │   ├── pipelines/            eighteen runnable scripts, two of which trade

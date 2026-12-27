@@ -492,6 +492,38 @@ LEVELS = {"score": dict(title="Score", axis="Score (SPY = 1)", high=True, form="
           "equity": dict(title="Ending equity", axis="Ending Equity per $100", high=True, form="${:.2f}")}
 
 
+def part_outcomes(part, rule, market):
+    """``measure_outcomes`` for one hedge over one set of windows. ``part`` has one row per window.
+    Shared with Appendix D.2, where a hedge is a trigger and a strike (13-09)."""
+    rows = []
+    for measure, how in LEVELS.items():
+        versus = {"score": pd.Series(1.0, index=part.index), "dd": part.spy_dd,
+                  "equity": part.benchmark}[measure]
+        for outcome in LEVEL_MARKS:
+            if outcome == "Median":
+                value, other = part[measure].median(), versus.median()
+                period = f"Median of {len(part)} windows"
+            elif outcome.endswith("%") and not (rule == "SPY" and measure == "score"):
+                # SPY's own tenth, not SPY in the hedge's, so that it matches SPY's line.
+                side, share = outcome.split()
+                q = float(share.rstrip("%")) / 100
+                q = q if (side == "Worst") == how["high"] else 1 - q
+                value, other = part[measure].quantile(q), versus.quantile(q)
+                period = (f"One window in {'ten' if share == '10%' else 'five'} was "
+                          f"{'worse' if side == 'Worst' else 'better'}")
+            # SPY scores one against itself in every year, so it has no worst or best score.
+            elif rule == "SPY" and measure == "score":
+                continue
+            else:
+                low = (outcome == "Worst") == how["high"]
+                at = part[measure].idxmin() if low else part[measure].idxmax()
+                value, other, row = part.at[at, measure], versus[at], part.loc[at]
+                period = f"{row.start:%d %b %Y} to {pd.Timestamp(row.end):%d %b %Y}"
+            rows.append(dict(rule=rule, market=market, measure=measure, outcome=outcome,
+                             value=value, spy=other, period=period, count=len(part)))
+    return rows
+
+
 def measure_outcomes(windows, spot):
     """The median, the best and worst tenth, and the best and worst year of EACH measure on its own,
     by rule and type of window. A tenth is the level that one window in ten lies beyond, and a fifth
@@ -509,31 +541,7 @@ def measure_outcomes(windows, spot):
             equity=lambda x: x.benchmark, dd=lambda x: x.spy_dd, score=1.0)
         for rule in ["SPY", *NAMES]:
             part = (spy if rule == "SPY" else group[group.rule == rule]).sort_values("start")
-            for measure, how in LEVELS.items():
-                versus = {"score": pd.Series(1.0, index=part.index), "dd": part.spy_dd,
-                          "equity": part.benchmark}[measure]
-                for outcome in LEVEL_MARKS:
-                    if outcome == "Median":
-                        value, other = part[measure].median(), versus.median()
-                        period = f"Median of {len(part)} windows"
-                    elif outcome.endswith("%") and not (rule == "SPY" and measure == "score"):
-                        # SPY's own tenth, not SPY in the hedge's, so that it matches SPY's line.
-                        side, share = outcome.split()
-                        q = float(share.rstrip("%")) / 100
-                        q = q if (side == "Worst") == how["high"] else 1 - q
-                        value, other = part[measure].quantile(q), versus.quantile(q)
-                        period = (f"One window in {'ten' if share == '10%' else 'five'} was "
-                                  f"{'worse' if side == 'Worst' else 'better'}")
-                    # SPY scores one against itself in every year, so it has no worst or best score.
-                    elif rule == "SPY" and measure == "score":
-                        continue
-                    else:
-                        low = (outcome == "Worst") == how["high"]
-                        at = part[measure].idxmin() if low else part[measure].idxmax()
-                        value, other, row = part.at[at, measure], versus[at], part.loc[at]
-                        period = f"{row.start:%d %b %Y} to {pd.Timestamp(row.end):%d %b %Y}"
-                    rows.append(dict(rule=rule, market=market, measure=measure, outcome=outcome,
-                                     value=value, spy=other, period=period, count=len(part)))
+            rows += part_outcomes(part, rule, market)
     return pd.DataFrame(rows)
 
 
