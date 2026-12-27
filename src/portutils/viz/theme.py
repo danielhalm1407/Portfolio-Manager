@@ -34,6 +34,8 @@ transparent, the Dash page normally supplies a ``#111`` div behind it, and a sav
 div — so the browser painted its own white. Chrome's dark mode styles its UI, not page content.
 """
 
+import re
+
 # ============================================================================
 # CORE PALETTE — the dark theme, used for HTML output (saved figures + Dash).
 # ============================================================================
@@ -573,6 +575,63 @@ def apply_side_legend(fig, *, margin_r=SIDE_LEGEND_MARGIN_R, x=SIDE_LEGEND_X):
         legend=dict(orientation="v", x=x, xanchor="left", y=1.0, yanchor="top"),
         margin=dict(r=margin_r),
     )
+    return fig
+
+
+# Names that keep their capital in a sentence-case title. Anything with two capitals or a digit in it
+# (SPY, QQQ, GFC, B-spline) keeps its form without being listed.
+PROPER_NOUNS = frozenset(
+    "January February March April May June July August September October November December "
+    "Jan Feb Mar Apr Jun Jul Aug Sep Sept Oct Nov Dec "
+    "Quant Guild Iran Israel Nvidia Anthropic Huang Jensen Hormuz".split())
+_CAPITALISED = re.compile(r"(?<![A-Za-z&])[A-Z][a-z]+(?![A-Za-z])")
+
+
+def sentence_case(text):
+    """``text`` with a capital for its first word and for proper nouns only (2026-12-27, user).
+
+    The first word is the first one with nothing but tags and punctuation before it, so a title that
+    opens on a number or a ticker continues in lower case."""
+    def lower(m):
+        before = re.sub(r"<[^>]*>", "", text[:m.start()])
+        first = not re.search(r"[A-Za-z0-9]", before)
+        return m[0] if first or m[0] in PROPER_NOUNS else m[0].lower()
+    return _CAPITALISED.sub(lower, text) if text else text
+
+
+def apply_sentence_case(fig):
+    """Put every title a finished figure carries in sentence case: title, panels, axes, colour bar,
+    legend and buttons.
+
+    Done in one place at the point of export, so that a page cannot mix the two styles whichever
+    builder drew the chart. The sub-title is prose and is left alone, and so are the names of dated
+    events, which hold proper nouns of their own."""
+    if fig.layout.title.text:
+        # The sub-title starts at the first <sub>, and a long title is wrapped with <br> before it.
+        head, mark, tail = fig.layout.title.text.partition("<br><sub>")
+        fig.layout.title.text = sentence_case(head) + mark + tail
+    for axis in (*fig.select_xaxes(), *fig.select_yaxes()):
+        if axis.title.text:
+            axis.title.text = sentence_case(axis.title.text)
+    for ann in fig.layout.annotations:
+        # Panel titles are placed on the paper. A note tied to a date or a value is not a title.
+        if ann.xref == "paper" and ann.yref == "paper" and not ann.showarrow:
+            ann.text = sentence_case(ann.text)
+    for menu in fig.layout.updatemenus:
+        for button in menu.buttons:
+            button.label = sentence_case(button.label)
+    if fig.layout.meta and fig.layout.meta.get("tab"):
+        fig.layout.meta = {**fig.layout.meta, "tab": sentence_case(fig.layout.meta["tab"])}
+    for trace in fig.data:
+        bar = getattr(trace, "colorbar", None)
+        if bar is not None and bar.title.text:
+            bar.title.text = sentence_case(bar.title.text)
+        if (trace.legendgroup or "").startswith("event: "):
+            continue
+        if trace.name:
+            trace.name = sentence_case(trace.name)
+        if trace.legendgrouptitle.text:
+            trace.legendgrouptitle.text = sentence_case(trace.legendgrouptitle.text)
     return fig
 
 

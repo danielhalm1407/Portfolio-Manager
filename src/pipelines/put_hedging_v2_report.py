@@ -95,7 +95,6 @@ PERIODS.update({key: (a, b) for key, (a, b, _) in EXAMPLES.items()})
 # The three-panel comparison opens the page (2026-12-26, user). The write-up places it itself, right
 # under the sub-heading the main report links to, so it is not in this map.
 FIGURE_AT = {**{title: key for key, (_, _, title) in EXAMPLES.items()},
-             "Ending equity and drawdown depend": "outcomes",
              "size of the hedge": "size",
              "can reduce the worst drawdowns": "windows",
              "during the Great Financial Crisis": "crisis",
@@ -1116,8 +1115,7 @@ def build(show_values=False):
     for fig in (split, by_rule, basis):
         fig.add_vline(x=pd.Timestamp(v["low_day"]), row="all", col=1,
                       line=dict(color=theme.INK, width=1.2, dash="dash"))
-    points = equity_drawdown_points(d, runs[("blind roll", "full")]["series"]["spot"])
-    figures = {"outcomes": fig_equity_drawdown(points), "measures": fig_measures(levels), "size": fig_size(table, d.drop_duplicates("start")["spy_dd"].quantile(.9) * 100), "windows": fig_windows(d),
+    figures = {"measures": fig_measures(levels), "size": fig_size(table, d.drop_duplicates("start")["spy_dd"].quantile(.9) * 100), "windows": fig_windows(d),
                "crisis": fig_paths(runs, "crisis", "Selling Rules, October 2007 to March 2009"),
                "attribution": split, "basis": basis, "attribution-low": from_low,
                "basis-low": basis_low, "attribution-2022": split22,
@@ -1142,7 +1140,7 @@ def build(show_values=False):
     from pipelines.put_hedge_levels import appendix_d
     figures.update(appendix_d(v))
     shared = dict(
-        values=v, plotly_src="../assets/plotly.min.js", section_levels=(2, 3),
+        values=v, plotly_src="../assets/plotly.min.js", section_levels=(2, 3), sentence_titles=True,
         header_note=("Figures are fully interactive. Generated from "
                      "{source_link} by <code>python -m pipelines.put_hedging_v2_report</code> on "
                      "{built}."),

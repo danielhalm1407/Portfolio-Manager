@@ -576,7 +576,7 @@ def build(show_values=False):
         "steps-spread": fig_spread(g, {STEP_DOWN: green, SELL_ALL: amber}),
         **score, **tail_surfaces(g["step"])[1], **fig_near()}
     out = build_report(
-        figures=figures, write_up=WRITE_UP, out_path=OUT_PATH, figure_at={}, values=v,
+        figures=figures, write_up=WRITE_UP, out_path=OUT_PATH, figure_at={}, values=v, sentence_titles=True,
         plotly_src="../assets/plotly.min.js", section_levels=(2, 3), appendix="Appendix D.2",
         hub_href="../put-hedging-v2/index.html", hub_label="Appendix D, Making the put hedge affordable",
         header_note=("Figures are fully interactive. Generated from {source_link} by "

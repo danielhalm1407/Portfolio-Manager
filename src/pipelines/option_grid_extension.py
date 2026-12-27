@@ -846,9 +846,12 @@ FIGURE_AT = {
     # The restarted grid behind the main report's surface (2026-12-22), and since 2026-12-26 the only
     # grid of strikes and triggers on the page: the twenty random windows are gone (user).
     "median score of every strike and trigger": "ext_fresh_median",
-    # The same grid for each type of window, one below the other on one colour scale (2026-12-26).
-    "fitted optimum differs between types of window": [
-        "ext_fresh_all", "ext_fresh_drawdown", "ext_fresh_mixed", "ext_fresh_calm"],
+    # The same grid for each type of window (2026-12-26). Since 2026-12-27 (user) one place per measure,
+    # with buttons for the window and the percentile, as in Appendix D.2: the score, then its two parts.
+    **{phrase: [f"surface-{measure}-{view}" for view in ("median", "worst10", "worst20", "drawdown", "calm")]
+       for phrase, measure in (("fitted optimum differs between types of window", "score"),
+                               ("Maximum drawdown by strike", "dd"),
+                               ("Ending equity by strike", "equity"))},
     # Not "Iran war": since 2026-11-14 that phrase is also in the parent section's heading.
     # Heading phrase updated 2026-12-06 with the section's rewrite for the AI sell-off (13-04);
     # SMH added as the third figure of each 2026 set.
@@ -881,32 +884,19 @@ def build_extension_figures(trigger=sweep.LADDER_MONETISE_DRAWDOWN):
     """Every figure this plan adds to the page, from persisted runs plus six short fresh ones."""
     figs = {}
     # Deferred: that module imports this one. It owns the restarted grid because it owns the choice.
-    from pipelines.put_hedging_report import fresh_grid, median_surface
+    from pipelines.put_hedging_report import fresh_grid, surface_tabs
     fresh = fresh_grid()
     figs["ext_fresh_median"] = gridfig.fig_grid_heatmap(
         fresh, trial_count=int(fresh["config"].nunique()), aggfunc="median", calibrate=True,
         note="Colours run from the lowest median to the highest.",
         title=f"Median Relative Score of {fresh['window'].nunique()} One-Year Hedges, by Strike and Trigger")
-    # THE MAIN REPORT'S SURFACE, SPLIT BY TYPE OF WINDOW (2026-12-26, user). One scale serves all
-    # four, so a colour means the same score on each. It runs from the lowest median tested in any of
-    # them to the highest, so that the full range of colour is used, and a dashed line marks SPY's
-    # score. The tested medians are printed on
+    # THE MAIN REPORT'S SURFACE, SPLIT BY TYPE OF WINDOW (2026-12-26, user), and since 2026-12-27 by
+    # percentile and by measure too, from the main report's own builder. One scale serves all five
+    # views of a measure, so a colour means the same distance from SPY on each. White is SPY's level.
+    # The tested levels are printed on
     # top, because the smooth surface alone suggested a best trigger that no single cell supports.
-    split = {"all": fresh, **{k: fresh[fresh["kind"] == k] for k in
-                              (scoring.DRAWDOWN, scoring.MIXED, scoring.CALM)}}
-    tested = [part[~part["blind_roll"]].groupby(["floor", "monetise_drawdown"])["score"].median()
-              for part in split.values()]
-    span = (np.floor(min(m.min() for m in tested) * 50) / 50, np.ceil(max(m.max() for m in tested) * 50) / 50)
-    for kind, part in split.items():
-        fit, med, opt, bounds = median_surface(part)
-        name = "All" if kind == "all" else kind.capitalize()
-        figs[f"ext_fresh_{kind}"] = gridfig.fig_pooled_contour(
-            fit, med, opt, bounds,
-            trial_count=int(fresh["config"].nunique()), limits=span, values=True,
-            colourbar_title="Fitted<br>median score",
-            title=f"Median Score by Strike and Trigger, {name} Windows ({part['window'].nunique()})",
-            subtitle="One-year hedges, each started afresh. One colour scale for all four charts, "
-                     "from their lowest median to their highest. Dashed line = SPY's score of 1.0.")
+    for measure in ("score", "dd", "equity"):
+        figs.update(surface_tabs(fresh, measure))
     energy = load_energy()
     events = load_events()
     budget_label = sweep.config_label(sweep.BUDGET_MONEYNESS, trigger)

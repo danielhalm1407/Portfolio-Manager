@@ -484,7 +484,8 @@ def build_report(figures=None, write_up=WRITE_UP, out_path=REPORT_PATH, figure_a
                  header_note=DEFAULT_HEADER_NOTE, footer_note=DEFAULT_FOOTER_NOTE,
                  source_href=None, extra_html=None, hub_href="../put-hedging/index.html",
                  hub_label="Hedging an equity portfolio with put options", values=None,
-                 section_levels=(2,), contents_top=2, contents_depth=2, appendix=None):
+                 section_levels=(2,), contents_top=2, contents_depth=2, appendix=None,
+                 sentence_titles=False):
     """Render the write-up with its figures inline and write the report. Returns the path.
 
     SERVES TWO REPORTS (13-01 amendment, 2026-09-26). 10-01's option-overlay probe and 13-01's GFC
@@ -550,6 +551,9 @@ def build_report(figures=None, write_up=WRITE_UP, out_path=REPORT_PATH, figure_a
         # The report page renders a figure wider still than the interactive window, so the legend
         # needs the export gap for the same reason the standalone pages do.
         theme.apply_export_spacing(fig)
+        # Off by default, so that Appendices A and B keep their titles until they are revised (13-10).
+        if sentence_titles:
+            theme.apply_sentence_case(fig)
 
     # The page's own directory, repo-relative, so links into docs/ resolve from wherever this page
     # is written rather than from an assumed docs/index.html. Same treatment for the write-up's own

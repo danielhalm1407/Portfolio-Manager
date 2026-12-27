@@ -41,7 +41,7 @@ from portutils.strategies.blotter import positions
 from portutils.strategies.rules.options import SteppedPutRule
 from portutils.utils.config import PROJECT_ROOT
 from portutils.viz import theme
-from portutils.viz.legend_filters import FILTER_SCRIPT, ORDINAL_DATES, TAB_SCRIPT, TEXTURE_SCRIPT
+from portutils.viz.legend_filters import FILTER_SCRIPT, ORDINAL_DATES, TAB_SCRIPT, TEXTURE_SCRIPT, as_tab
 
 import pipelines.option_grid_extension as ext
 import pipelines.option_grid_figures as gridfig
@@ -89,7 +89,9 @@ FIGURE_AT = {
     "recovery through 2010": ["recovery", "decline", "whole"],
     "Deeper strikes tend to protect more in a crisis": "strikes",
     "trade-off between time decay": "median_spline",
-    "monetised after smaller drawdowns": "median_surface",
+    # Five surfaces behind one row of buttons, as in Appendices C and D.2 (2026-12-27, user).
+    "monetised after smaller drawdowns": [f"surface-score-{view}" for view in (
+        "median", "worst10", "worst20", "drawdown", "calm")],
     "In the crisis": "crisis",
     "In the calm period": "calm",
     "In the mixed period": "mixed",
@@ -153,6 +155,112 @@ def median_surface(scores):
     if opt.value > med["score"].max() + 0.02:
         raise ValueError(f"the surface peaks at {opt.value:.2f}, above every tested median")
     return fit, med, opt, bounds
+
+
+# The switchable surfaces (13-10, user): the buttons of Appendix D.2's score surface, for selling every
+# put and for each part of the score as well. ``scale`` turns the saved column into the printed unit,
+# ``high`` says whether more is better, ``form`` prints a tested value and ``step`` is the gap between
+# two colours, in the same unit.
+SURFACE_MEASURES = {
+    "score": dict(title="Score", spy=None, scale=1, high=True, form=".2f", step=0.02,
+                  bar="Fitted<br>score", unit=""),
+    "dd": dict(title="Maximum drawdown", spy="spy_dd", scale=100, high=False, form=".1f", step=0.5,
+               bar="Fitted<br>drawdown (%)", unit=" Maximum drawdown in per cent."),
+    "equity": dict(title="Ending equity", spy="benchmark", scale=1, high=True, form=".1f", step=0.5,
+                   bar="Fitted<br>equity ($)", unit=" Ending equity per $100 invested."),
+}
+# Button -> (type of window, how far into the bad side of the outcomes; 0.5 is the median).
+SURFACE_VIEWS = {"median": ("Median", "All", .5), "worst10": ("Worst 10%", "All", .1),
+                 "worst20": ("Worst 20%", "All", .2), "drawdown": ("Median, drawdown windows", "Drawdown", .5),
+                 "calm": ("Median, calm windows", "Calm", .5)}
+
+
+def surface_cells(scores, measure):
+    """``{view: (tested level at each strike and trigger, SPY's own level, windows)}``.
+
+    SPY's level is SPY's own quantile over the same windows, as on every other chart. A bad level
+    of a drawdown is a high one, so its quantile is taken from the other end."""
+    import pipelines.put_hedging_steps_report as steps
+    how, d, out = SURFACE_MEASURES[measure], steps._windows(scores), {}
+    for view, (_, market, q) in SURFACE_VIEWS.items():
+        part = steps.of_market(d, market)
+        q = q if how["high"] else 1 - q
+        cells = steps.cell_table(part, lambda x, q=q: x[measure].quantile(q) * how["scale"])
+        once = part.drop_duplicates("start")
+        spy = 1.0 if how["spy"] is None else float(once[how["spy"]].quantile(q)) * how["scale"]
+        out[view] = cells, spy, len(once)
+    return out
+
+
+def surface_tabs(scores, measure):
+    """The five surfaces of one measure behind one row of buttons, keyed ``surface-<measure>-<view>``.
+
+    White is SPY's own level in every view, and the colours reach equally far from it in all five.
+    One colour therefore means the same distance from SPY whichever button is pressed, although the
+    levels themselves differ between a median year and a bad one."""
+    import pipelines.put_hedging_steps_report as steps
+    how, views = SURFACE_MEASURES[measure], surface_cells(scores, measure)
+    # Rounded up to a whole number of colour steps, so that white falls exactly on SPY's level.
+    far = max(float((c["score"] - spy).abs().max()) for c, spy, _ in views.values())
+    reach = np.ceil(far / how["step"]) * how["step"]
+    figs = {}
+    for view, (cells, spy, n) in views.items():
+        name = SURFACE_VIEWS[view][0]
+        fit, bounds = steps.log_surface(cells, slack=how["step"])
+        level = "SPY's score of 1" if measure == "score" else f"SPY's own level, {format(spy, how['form'])}"
+        figs[f"surface-{measure}-{view}"] = as_tab(gridfig.fig_pooled_contour(
+            fit, cells, None, bounds, limits=(spy - reach, spy + reach), centre=spy, values=True,
+            statistic="medians" if SURFACE_VIEWS[view][2] == .5 else f"{name.lower()} levels",
+            form=how["form"], step=how["step"], reverse=not how["high"], colourbar_title=how["bar"],
+            title=f"{how['title']} by strike and trigger, {name[0].lower() + name[1:]} ({n}{'' if name.endswith('windows') else ' windows'})",
+            subtitle=f"Every put sold at the trigger, and the proceeds buy SPY.{how['unit']} White = {level}, "
+                     "blue = better than SPY, red = worse. One colour is the same distance from SPY in all five charts."),
+            f"surface-{measure}", name)
+        if how["spy"]:
+            # The colours reach equally far on both sides of SPY, which for a drawdown can run below
+            # nought. Label only levels that can occur.
+            ticks = np.arange(np.ceil((spy - reach) / 2) * 2, spy + reach, 2)
+            figs[f"surface-{measure}-{view}"].data[0].colorbar.update(tickmode="array", tickvals=ticks[ticks >= 0])
+    return figs
+
+
+def surface_values(scores):
+    """The numbers quoted beside the surfaces, and a stop for each sentence that rests on them."""
+    v = {}
+    dd, eq, score = (surface_cells(scores, m) for m in ("dd", "equity", "score"))
+    at = lambda views, view, k, t: float(_cell_at(views[view][0], k, t))  # noqa: E731
+    level = lambda views, view: views[view][0]["score"]  # noqa: E731
+    v["sf_dd_lo"], v["sf_dd_hi"], v["sf_dd_spy"] = (
+        f"{x:.1f}%" for x in (level(dd, "median").min(), level(dd, "median").max(), dd["median"][1]))
+    v["sf_dd10_90_4"], v["sf_dd10_90_15"], v["sf_dd10_spy"] = (
+        f"{x:.1f}%" for x in (at(dd, "worst10", STRIKE, .04), at(dd, "worst10", STRIKE, .15), dd["worst10"][1]))
+    v["sf_eq_hi"], v["sf_eq_spy"], v["sf_eq10_90_5"], v["sf_eq10_90_15"], v["sf_eq10_spy"] = (
+        f"${x:.2f}" for x in (level(eq, "median").max(), eq["median"][1], at(eq, "worst10", STRIKE, .05),
+                              at(eq, "worst10", STRIKE, .15), eq["worst10"][1]))
+    v["sf_eq10_ahead"] = str(int((level(eq, "worst10") > eq["worst10"][1]).sum()))
+    v["sf_cells"] = str(len(level(eq, "worst10")))
+    v["sf_eq_calm"], v["sf_eq_calm_spy"] = f"${level(eq, 'calm').median():.2f}", f"${eq['calm'][1]:.2f}"
+    v["sf_score10_90"], v["sf_score10_100"] = (f"{at(score, 'worst10', k, TRIGGER):.2f}" for k in (STRIKE, 1.0))
+    # How much smaller the drawdown exceeded in one window in ten is, for the abstract.
+    v["worst_dd_saved"] = f"{dd['worst10'][1] - at(dd, 'worst10', STRIKE, TRIGGER):.1f}"
+    holds = {
+        "every median drawdown is below SPY's": level(dd, "median").max() < dd["median"][1],
+        "a later sale cuts the worst drawdowns more": at(dd, "worst10", STRIKE, .15) < at(dd, "worst10", STRIKE, .04) - 2,
+        "every median ending equity is below SPY's": level(eq, "median").max() < eq["median"][1],
+        "most of the worst ending equity is above SPY's": int(v["sf_eq10_ahead"]) > 0.75 * int(v["sf_cells"]),
+        "an earlier sale ends higher in the worst windows": at(eq, "worst10", STRIKE, .05) > at(eq, "worst10", STRIKE, .15),
+        "calm windows end the same everywhere": np.ptp(level(eq, "calm")) < 0.01,
+        "strikes nearer the market score better in the worst windows":
+            at(score, "worst10", 1.0, TRIGGER) > at(score, "worst10", STRIKE, TRIGGER),
+    }
+    if not all(holds.values()):
+        raise ValueError(f"reread the text beside the surfaces: {[k for k, ok in holds.items() if not ok]}")
+    return v
+
+
+def _cell_at(cells, strike, trigger):
+    """One number from ``surface_cells``."""
+    return cells.loc[np.isclose(cells["floor"], strike) & np.isclose(cells["monetise_drawdown"], trigger), "score"].item()
 
 
 def fig_median_spline(scores):
@@ -474,10 +582,7 @@ def build_figures():
         gridfig._set_title(figs[name], title, sub)
     # The grid of medians the surface is fitted to stays in Appendix C: it is the same data.
     figs["median_spline"] = fig_median_spline(scores)
-    figs["median_surface"] = gridfig.fig_pooled_contour(
-        *median_surface(scores), trial_count=int(scores["config"].nunique()),
-        colourbar_title="Fitted<br>median score", title="Surface Fitted to the Median Score",
-        subtitle="Height is the fitted median score of one-year hedges (SPY = 1.0).")
+    figs.update(surface_tabs(scores, "score"))
     for key, (title, start, end) in PERIODS.items():
         end = end or spot.index[-1]
         runs = {label: fresh_run(STRIKE, TRIGGER, start, end)}
@@ -735,6 +840,7 @@ def robustness_values():
 
     # ---- the selection: every strike and trigger, started afresh each month for one year ----
     grid = fresh_grid()
+    v.update(surface_values(grid))
     armed = grid[~grid["blind_roll"]]
     by_median = armed.groupby(["floor", "monetise_drawdown"])["score"].median()
     # The report FOLLOWS a hedge near the top of a flat grid; it does not claim the single best cell.
@@ -898,7 +1004,7 @@ def export_put_hedging_report(out_path=OUT_PATH):
         values={**ext.page_values(), **robustness_values(), **d_values, **m_values, **l_values},
         # Every heading level is a section: the periods are h3s and each carries its own chart. The
         # design's own sub-sections moved one level down on 2026-12-26 (user), hence h4 as well.
-        section_levels=(2, 3, 4), contents_depth=3,
+        section_levels=(2, 3, 4), contents_depth=3, sentence_titles=True,
         # This page IS the top of the research, so its up-link goes to the project's front door.
         hub_href="../index.html", hub_label="Portfolio Manager",
         header_note=("Figures are fully interactive. Generated from {source_link} by "

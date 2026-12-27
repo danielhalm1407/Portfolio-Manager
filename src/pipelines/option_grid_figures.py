@@ -1370,7 +1370,7 @@ def fig_window_surfaces(fits, optima, bounds, title="", trial_count=None, n_mesh
 
 def fig_pooled_contour(fit, scores, opt, bounds, title="", trial_count=None, n_mesh=80,
                        subtitle="", colourbar_title="Fitted", centre=None, limits=None,
-                       values=False, statistic="medians", form=".2f", step=0.02):
+                       values=False, statistic="medians", form=".2f", step=0.02, reverse=False):
     """THE POOLED SURFACE AS A FILLED CONTOUR, WITH THE DESIGN POINTS DRAWN ON TOP.
 
     Same axes and same orientation as ``fig_grid_heatmap``, deliberately, so the two can be read
@@ -1383,7 +1383,8 @@ def fig_pooled_contour(fit, scores, opt, bounds, title="", trial_count=None, n_m
     of them. ``values`` prints the SIMULATED score at each design point in place of its circle, so
     the smoothing can be checked by eye. ``opt=None`` leaves the cross out, for a surface with no
     single peak to mark. ``statistic`` names what those numbers are when they are not medians, ``form``
-    is their format and ``step`` the gap between two colours (13-09).
+    is their format and ``step`` the gap between two colours (13-09). ``reverse`` turns the colours
+    round, for a measure where lower is better, such as a drawdown (13-10).
     """
     (lox, hix), (loy, hiy) = bounds
     xs = np.linspace(lox, hix, n_mesh)
@@ -1397,6 +1398,8 @@ def fig_pooled_contour(fit, scores, opt, bounds, title="", trial_count=None, n_m
         colorbar=dict(title=colourbar_title),
         hovertemplate=(f"{X_LABEL}: %{{x:.3f}}<br>{Y_LABEL}: %{{y:.3f}}"
                        "<br>fitted: %{z:.3f}<extra></extra>")))
+    if reverse:
+        fig.data[0].reversescale = True
     if limits is not None:
         # Fixed steps as well as fixed ends: left alone, each surface picks its own contour levels.
         fig.data[0].update(zmin=limits[0], zmax=limits[1], zmid=centre, autocontour=False)
@@ -1418,7 +1421,7 @@ def fig_pooled_contour(fit, scores, opt, bounds, title="", trial_count=None, n_m
         marker=dict(color=theme.INK, symbol="circle-open", size=7, line=dict(width=1.2)),
         customdata=pooled["score"],
         hovertemplate=(f"{X_LABEL}: %{{x:.3f}}<br>{Y_LABEL}: %{{y:.3f}}"
-                       "<br>SIMULATED: %{customdata:.3f}<extra></extra>")))
+                       "<br>simulated: %{customdata:.3f}<extra></extra>")))
     if values:
         # Dark text on the pale middle of the scale, white on its two dark ends.
         mid = centre if centre is not None else 0.0 if limits is None else sum(limits) / 2
@@ -1441,8 +1444,8 @@ def fig_pooled_contour(fit, scores, opt, bounds, title="", trial_count=None, n_m
 
     trials = f" — {trial_count} trials" if trial_count is not None else ""
     _set_title(fig, title or "Pooled fitted surface, on the same axes as the raw grid",
-               f"{subtitle + ' ' if subtitle else ''}IN-SAMPLE{trials}. "
-               + (f"Numbers are the SIMULATED {statistic}; the colour between them is fitted. "
+               f"{subtitle + ' ' if subtitle else ''}In-sample{trials}. "
+               + (f"Numbers are the simulated {statistic}, and the colour between them is fitted. "
                   if values else
                   "Open circles are the SIMULATED design points; the contour between them is "
                   "fitted. A bulge with no point under it is the smoother inventing structure. ")
