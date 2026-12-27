@@ -88,6 +88,7 @@ Words and phrases Daniel reaches for. Prefer these to plainer or more casual equ
   across the wider portfolio", "guardrails of diversification and hedging", "drawdown-adjusted".
 - Avoid: casual intensifiers ("really", "huge", "super"), hype ("powerful", "game-changing"),
   and coined jargon a reader would have to decode.
+- **"Approximately", not "about", before a number:** "only approximately 19 separate years". "About" reads as unprofessional there. "Roughly" is fine now and then ("roughly 14% of notional"), and "circa" ("c. 9%") is possible, yet "approximately" is the default. For a likeness without a number, "score similarly" replaces "score about the same". Direct instruction, 2026-12-27.
 - British spelling throughout: optimisation, monetisation, penalised, behaviour, colour.
 
 ## Sentence structure and punctuation
@@ -113,13 +114,15 @@ Words and phrases Daniel reaches for. Prefer these to plainer or more casual equ
   portfolio with put options", "Option hedge structures compared over the GFC".
 - ~~**Section headings** (`## `): **action titles** that state the section's takeaway as a full claim, sentence case, no full stop. "Monetisation on a drawdown reverses the ordering of strikes", "Hedging costs return in calm markets, and deeper strikes cost more", "Additional analysis is needed to validate the strategy's out-of-sample performance and the robustness of its optimal parameters". Never a label ("Results", "Why this exists", "What this establishes, and what it does not"). Evidence: 2026-10-19 preference and the 2026-10-24 retitle request.~~ (superseded 2026-12-26: Daniel found that action titles were used too often and read as unnatural.)
 - **Section headings** (`## `): a plain statement or noun phrase is fine, and often better: "Primary results", "Strategy design", "Parameter ranges tested". The sub-headings beneath can then carry the claims. Use a claim at this level only where it reads naturally.
+- **A main report follows the order of a research paper, not of a consulting deck:** abstract, "Introduction: strategy design and motivations", "Methodology: ...", "Results", "Conclusion" (a final evaluation, then the limitations), appendices. The abstract links to the results in italics after its first paragraph, so they need not come first. A label and its subject are joined by a colon. Direct instruction, 2026-12-27.
 - **A heading that makes a claim is written as Daniel would explain it aloud,** with the reason in it, even if that makes it longer: "Monetising is preferred over rolling, in order to realise profits on puts as opposed to letting them expire". Compressed, aphoristic claims are rejected as "AI slop. Like nobody writes like that": "Selling the put realises a gain that rolling gives back", "Selling the puts lowers what each unit of SPY has cost". Test each one by asking whether a person would say it.
 - In headings, prefer the term of art to a paraphrase: "monetising", "rolling", "the underlying", "effective cost basis".
 - Methodological sections may use a descriptive heading where there is no single takeaway
   ("Design of the empirical optimisation analysis", "Reproducing this analysis").
 - **Sub-headings** (`### `): also claims where possible ("Each strike is allocated the same premium
   budget").
-- **Chart and axis titles**: Capitalised (title case). 2026-10-19 preference.
+- ~~**Chart and axis titles**: Capitalised (title case). 2026-10-19 preference.~~ (superseded 2026-12-27)
+- **Chart titles, panel titles, axis titles, legends and buttons**: sentence case. Only the first word and proper nouns take a capital: "Maximum drawdown", not "Maximum Drawdown". Direct instruction, 2026-12-27. `build_report(sentence_titles=True)` applies it to a whole page.
 - **Table column headers and row labels**: Title Case, and plain labels rather than casual
   phrasing ("Research Component", "Question", "State", "Where to start" rather than "the research
   half" or "start here"). Direct instruction, 2026-12-05.
@@ -146,7 +149,8 @@ Words and phrases Daniel reaches for. Prefer these to plainer or more casual equ
   itself, answered straight away in the first person ("I find that over most one-year periods it
   does, for a small cost in return"), then gives the sample size and share behind the claim, then
   what the strategy does. Never bold labels such as "Question.", "Answer." or "The hedge."
-  Direct instruction, 2026-12-22.
+  Direct instruction, 2026-12-22. Where the effect is stronger in the worst cases, the abstract says so with the numbers (2026-12-27).
+- **No bold label followed by a full stop.** "**The strategy followed.** I buy three-month puts..." was called "AI slop" and "Who writes like that?" (2026-12-27). Open with an ordinary sentence instead: "I test a strategy that buys three-month puts on SPY at 0.90× its spot price, sells them all once...". Where a label is needed, it ends in a colon.
 - **Recap of earlier studies**: impersonal subject, links the earlier page on its descriptive name
   ("A preceding analysis in [pricing the hedge](...) demonstrated that ..."), gives one concrete
   number as an example ("For instance, ...").
@@ -197,3 +201,4 @@ Words and phrases Daniel reaches for. Prefer these to plainer or more casual equ
 | 2026-12-22 | Direct instruction, put_hedging_report.md | Labelled "Question / Answer / The hedge" opening rejected as "AI slop"; a normal abstract that asks the question, answers it with "I find that", and states the sample |
 | 2026-12-25 | Direct instruction, put_hedging_report.md | "It needs to be clearer exactly what this table is showing": explain the rows, number the columns, define them beneath |
 | 2026-12-26 | Direct instruction, put_hedging_report.md headings | Action titles over-used and AI-sounding; statement titles such as "Strategy design" are fine; claims are written out with their reason, using "monetising" and "effective cost basis" |
+| 2026-12-27 | Direct instruction, put_hedging_report.md | "Approximately" before a number; sentence-case chart titles; no bold label with a full stop; "no cash is borrowed"; the worst 10% of cases belongs in the abstract |

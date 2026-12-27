@@ -24,7 +24,7 @@ A reader should recognise a chart from one page on the next. Reuse the builders 
 | What moved one put's value? | `src/pipelines/option_grid_extension.py::fig_attribution` |
 | Which holdings made the return? | `src/pipelines/rebalance_study.py::fig_attribution` |
 | Which strategy or strike is higher, on several measures, and is it above SPY? | `src/pipelines/option_grid_figures.py::fig_levels`, filled from the page's own tables in `src/pipelines/put_hedge_levels.py`. Use it instead of a table of numbers: one panel per measure, a ring and a filled circle for two readings of the same strategy, and SPY as a line. Keep a table only for lookups, such as definitions and lists of trades |
-| Score by strike, trigger or window | `src/pipelines/option_grid_figures.py::fig_score_grid`, `src/pipelines/option_grid_figures.py::fig_pooled_contour`. For surfaces that are compared, pass `limits`, `centre` and `values` so that they share one scale and print the tested scores |
+| Score by strike, trigger or window | `src/pipelines/option_grid_figures.py::fig_score_grid`, `src/pipelines/option_grid_figures.py::fig_pooled_contour`. For surfaces that are compared, pass `limits`, `centre` and `values` so that they share one scale and print the tested scores. For the score, maximum drawdown or ending equity with buttons for the median, the worst 10% and 20% and the type of window, use `src/pipelines/put_hedging_report.py::surface_tabs` |
 | Lines or stacked areas from a table | `src/portutils/viz/dash_timeseries_app.py::make_level_figure` |
 | The same chart over several periods, chosen by a button | `src/portutils/viz/legend_filters.py::as_tab`, with `TAB_SCRIPT` last on the page. One whole figure per period, each counted from its own first day |
 | Strategies compared by outcome (worst, median, best) and type of window | `src/pipelines/put_hedging_v2_report.py::fig_measures`, one panel per measure, each with its own worst and best. `outcome_marker` keeps one diameter per outcome, so size never means the type of window |
@@ -87,7 +87,7 @@ Use `PUT_HEDGES` and `QUANT_GUILD_COLOURS` from `src/portutils/viz/theme.py`. Ke
 
 ## Layout
 
-- Title through `src/pipelines/option_grid_figures.py::_set_title`, in title case. The sub-title gives the sample, what colour and shape mean, and the cost assumption. It must match the run: do not leave "no bid/ask" on a chart that includes one.
+- Title through `src/pipelines/option_grid_figures.py::_set_title`, in sentence case, which `build_report(sentence_titles=True)` applies to every title on the page through `src/portutils/viz/theme.py::apply_sentence_case`. Add a proper noun to `PROPER_NOUNS` there if it loses its capital. The sub-title gives the sample, what colour and shape mean, and the cost assumption. It must match the run: do not leave "no bid/ask" on a chart that includes one.
 - Legends go beside the plot (`src/portutils/viz/theme.py::apply_side_legend`) or below it (`src/pipelines/option_grid_figures.py::apply_bottom_legend`), never on top of the data. Every key a reader sees, including marker size, is a legend entry they can click.
 - Each kind of trade (open, roll, step, monetise), instrument and realised or unrealised part has its own switch in the legend. Give a trace every key it depends on with `src/portutils/viz/legend_filters.py::tag`, call `src/portutils/viz/legend_filters.py::enable`, and add `FILTER_SCRIPT` to the page.
 - Give a main figure its own sub-heading, so the contents list links straight to it.
