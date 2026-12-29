@@ -88,3 +88,8 @@ data/raw/commentary/
 data/processed/commentary/
 # Console scoring jobs (plan 17-10): specs and status files for one laptop's runs, not shared state.
 data/processed/jobs/
+
+# Long history (11-03): Schwert asks that his daily returns are not passed on, and this repo is public.
+# The built panels contain them, so they stay on this computer too.
+data/raw/market/long_history_*/schwert*
+data/processed/price_store/long_history_*

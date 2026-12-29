@@ -10,6 +10,7 @@ and weight series and reports what happened.
 | [`performance.py`](performance.py) | `PerformanceSummary`, `PerformanceCompare`, `ReturnsToLevels`, `simulate_weights`, `ReturnAttribution` / `AttributionResult` |
 | [`factor_analysis.py`](factor_analysis.py) | `PCAResults`, `scale_data`, `daily_returns`, `log_returns` — factor decomposition |
 | [`strategies.py`](strategies.py) | `QuantileRiskControlStrategy` and its `Grid`, `QuantileForecastsMerger`, `IntradayIndexLevelsCleaner`, `StrategyReturnsMerger` |
+| [`vol_mapping.py`](vol_mapping.py) | `fit`, `cross_fit`, `replace_days`, `errors`: one volatility measure standing in for another, each half of the dates fitted on the other |
 
 Deeper notes on the factor work: [**factor_analysis.md**](factor_analysis.md).
 
