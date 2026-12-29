@@ -52,6 +52,8 @@ class JobSpec:
     replace_approved: bool = False              # a user-started regenerate may supersede an approved answer
     # add-calls: pull only these episodes, {source key: [feed GUID, ...]}; {} = each source's own rule.
     episodes: dict[str, list[str]] = field(default_factory=dict)
+    # The Claude model id every agent in the job uses; "" = the default in config/settings.yaml.
+    model: str = ""
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), indent=1)
@@ -67,14 +69,35 @@ class JobSpec:
 # 263 s to write 29 syntheses. Wall-clock seconds per item, so already divided by the parallelism.
 SECONDS_PER_CALL = 19.5
 SECONDS_PER_SYNTHESIS = 9
+# Agents at once, the parallelism those two figures already include (regenerate_job.MAX_PARALLEL).
+PARALLEL = 3
+# New tokens (input plus output, re-read input left out) per agent. A call: six runs with the shorter
+# packs on 2026-12-25 averaged 51,000, near-equal on Opus and Sonnet. A synthesis: 39 runs on
+# 2026-12-25 used about 0.8 million.
+TOKENS_PER_CALL = 50_000
+TOKENS_PER_SYNTHESIS = 20_000
 # A job writes each changed question's synthesis once, at the end; about this many ever change.
 _MAX_QUESTIONS = 35
 
 
-def estimate_minutes(n_calls: int) -> int:
+def _questions(n_calls: int, in_scope: int = 0) -> int:
+    # Questions a job is likely to change: a call answers about five questions, and a targeted
+    # refresh can never change more than it has in scope (0 = every question).
+    return min(_MAX_QUESTIONS, 5 * n_calls, in_scope or _MAX_QUESTIONS)
+
+
+def estimate_minutes(n_calls: int, in_scope: int = 0) -> int:
     """Rough whole minutes to score `n_calls`, syntheses included; at least 1."""
-    questions = min(_MAX_QUESTIONS, 5 * n_calls)      # a call answers about five questions
-    return max(1, round((n_calls * SECONDS_PER_CALL + questions * SECONDS_PER_SYNTHESIS) / 60))
+    # Agents run in rounds of PARALLEL, so one call takes as long as three.
+    def rounds(n: int) -> int:
+        return -(-n // PARALLEL) * PARALLEL
+    return max(1, round((rounds(n_calls) * SECONDS_PER_CALL
+                         + rounds(_questions(n_calls, in_scope)) * SECONDS_PER_SYNTHESIS) / 60))
+
+
+def estimate_tokens(n_calls: int, in_scope: int = 0) -> int:
+    """Rough new tokens to score `n_calls`, syntheses included."""
+    return n_calls * TOKENS_PER_CALL + _questions(n_calls, in_scope) * TOKENS_PER_SYNTHESIS
 
 
 def batches(docs: list[str], size: int = 25) -> list[list[str]]:
@@ -200,7 +223,7 @@ def filter_payload(payload: dict, spec: JobSpec) -> tuple[dict, int]:
     return {**payload, "proposals": kept}, dropped
 
 
-def claude_command(agent: str, task: str, claude: str = "claude") -> list[str]:
+def claude_command(agent: str, task: str, claude: str = "claude", model: str = "") -> list[str]:
     # ============================================================================
     # ONE HEADLESS CLAUDE CODE RUN for a subagent definition in .claude/agents/.
     #   -p                      print mode: run the task and exit, no interactive UI
@@ -209,7 +232,8 @@ def claude_command(agent: str, task: str, claude: str = "claude") -> list[str]:
     #                           else runs without a prompt, and there is no one to answer one
     #   --permission-mode       acceptEdits so the Write of the output JSON goes through
     #   --output-format text    the short reply is logged; the real output is the file
+    #   --model                 the job's model; left out when empty, which is Claude Code's default
     # Runs on the machine's own Claude Code login (no API key), as 17-10 specifies.
     # ============================================================================
     return [claude, "-p", task, "--agent", agent, "--allowedTools", "Read", "Write",
-            "--permission-mode", "acceptEdits", "--output-format", "text"]
+            "--permission-mode", "acceptEdits", "--output-format", "text"] + (["--model", model] if model else [])

@@ -18,6 +18,7 @@ import regenerate_job as rj  # noqa: E402
 import scoring_context  # noqa: E402
 from components import table_view as tv  # noqa: E402
 from portutils.research import jobs  # noqa: E402
+from portutils.utils import config  # noqa: E402
 
 ALL = ["Ann|d1", "Bob|d1", "Cat|d2", "*|d3"]
 
@@ -46,9 +47,13 @@ def test_newest_keeps_order_and_bad_views_fall_back():
 
 def test_score_calls_scores_whole_calls_and_never_replaces(monkeypatch):
     seen = []
-    monkeypatch.setattr(data, "start_scoring_job", lambda spec: (seen.append(spec), (True, "Started"))[1])
-    data.score_calls(["podcasts/x/a", "podcasts/x/b"])
-    spec = seen[0]
+    # Scoring must ask first: starting a job here would be a bug.
+    monkeypatch.setattr(data, "start_scoring_job", seen.append)
+    monkeypatch.setattr(data, "latest_job_status", lambda: None)
+    monkeypatch.setattr(data, "claude_available", lambda: True)
+    req, msg = data.score_calls(["podcasts/x/a", "podcasts/x/b"])
+    assert not seen and msg == "" and req["calls"] == 2 and req["tokens"] > 0
+    spec = jobs.JobSpec(**req["spec"])
     assert spec.docs == ["podcasts/x/a", "podcasts/x/b"]
     assert (spec.commentators, spec.sub_themes, spec.replace_approved) == ([], [], False)
 
@@ -86,7 +91,7 @@ def _run_job(monkeypatch, tmp_path, n, fail_from=None):
             out.write_text(json.dumps({"doc_id": label, "proposals": [{}]}), encoding="utf-8")
         return True
 
-    def check(batch, replace_approved=False):
+    def check(batch, replace_approved=False, model=""):
         files = list((tmp_path / "PROPOSALS" / batch).glob("*.json"))
         return [SimpleNamespace(row=SimpleNamespace(sub_theme_id="usd")) for _ in files], []
 
@@ -105,7 +110,8 @@ def _run_job(monkeypatch, tmp_path, n, fail_from=None):
 def test_short_job_applies_once_with_its_syntheses(monkeypatch, tmp_path):
     status, applied, syntheses = _run_job(monkeypatch, tmp_path, 4)
     assert (status["state"], status["counts"]["appended"]) == ("done", 4)
-    assert applied == [("--batch", "job-t", "--apply", "--syntheses")] and syntheses == [4]
+    assert applied == [("--batch", "job-t", "--apply", "--syntheses", "--model", config.default_scoring_model())]
+    assert syntheses == [4]
 
 
 def test_long_job_saves_each_batch_and_synthesises_once(monkeypatch, tmp_path):
@@ -130,3 +136,59 @@ def test_time_estimate_matches_the_measured_job():
     # 25 calls took 12.5 minutes on 2026-12-24.
     assert 11 <= jobs.estimate_minutes(25) <= 14
     assert [len(b) for b in jobs.batches(["x"] * 60)] == [25, 25, 10]
+
+
+def test_estimates_are_capped_by_the_questions_in_scope():
+    # One refreshed cell: one call and one synthesis, never five.
+    assert jobs.estimate_tokens(1, 1) == jobs.TOKENS_PER_CALL + jobs.TOKENS_PER_SYNTHESIS
+    assert jobs.estimate_tokens(1) > jobs.estimate_tokens(1, 1)
+    assert jobs.PARALLEL == rj.MAX_PARALLEL
+
+
+def test_opus_is_the_default_and_sonnet_a_choice():
+    ids = {m["key"]: m["id"] for m in config.scoring_models()}
+    assert config.default_scoring_model() == ids["opus"] and "sonnet" in ids
+
+
+def test_the_chosen_model_reaches_the_agents(monkeypatch, tmp_path):
+    seen = []
+    monkeypatch.setattr(rj, "JOBS_DIR", tmp_path)
+    monkeypatch.setattr(rj.shutil, "which", lambda _n: "claude")
+    monkeypatch.setattr(rj.subprocess, "run", lambda cmd, **k: (seen.append(cmd), SimpleNamespace(stdout="", stderr=""))[1])
+    job = rj.Job(jobs.JobSpec(job_id="job-m", kind="regenerate", model="claude-sonnet-5-6"))
+    rj._claude(job, "call-scorer", "task", tmp_path / "none.json", "x")
+    assert seen[0][seen[0].index("--model") + 1] == "claude-sonnet-5-6"
+
+
+def test_each_row_records_its_model(monkeypatch, tmp_path):
+    (tmp_path / "b").mkdir()
+    (tmp_path / "b" / "x.json").write_text(json.dumps({"doc_id": "d", "proposals": [{}]}), encoding="utf-8")
+    row = SimpleNamespace(horizon="", confidence="", summary="", quote_spans={}, outcome={}, model="")
+    monkeypatch.setattr(apply_proposals, "PROPOSALS", tmp_path)
+    monkeypatch.setattr(data, "call_meta", lambda d: {"doc_title": "", "doc_date": ""})
+    monkeypatch.setattr(data, "load_passages", lambda d: [])
+    monkeypatch.setattr(apply_proposals, "check_proposal", lambda *a, **k: SimpleNamespace(
+        row=row, notes=[], reasons=[], differs_from_approved=None))
+    apply_proposals.check_batch("b", model="claude-sonnet-5-6")
+    assert row.model == "claude-sonnet-5-6"
+
+
+def test_nothing_is_asked_while_a_job_runs(monkeypatch):
+    monkeypatch.setattr(data, "latest_job_status", lambda: {"state": "running", "heartbeat": jobs.now_iso()})
+    req, msg = data.score_calls(["podcasts/x/a"])
+    assert req is None and "already running" in msg
+
+
+def test_the_start_box_uses_the_chosen_model_and_stays_open_when_refused(monkeypatch):
+    from components import score_dialog as box
+    seen, answer = [], [(True, "Started")]
+    monkeypatch.setattr(data, "start_scoring_job", lambda spec: (seen.append(spec), answer[0])[1])
+    monkeypatch.setattr(box, "ctx", SimpleNamespace(triggered_id="score-start"))
+    req = {"spec": {"job_id": "old", "kind": "regenerate", "docs": ["d"]}}
+    assert box.decide(1, 0, req, "claude-sonnet-5-6") == (None, "")
+    assert seen[0].model == "claude-sonnet-5-6" and seen[0].job_id != "old" and seen[0].docs == ["d"]
+    answer[0] = (False, "A job is already running")
+    assert box.decide(1, 0, req, "claude-opus-5-5") == (box.no_update, "A job is already running")
+    # Cancel starts nothing.
+    monkeypatch.setattr(box, "ctx", SimpleNamespace(triggered_id="score-cancel"))
+    assert box.decide(1, 1, req, "claude-opus-5-5") == (None, "") and len(seen) == 2

@@ -10,7 +10,7 @@ One Markdown file per call, written to data/processed/commentary/packs/<batch>/<
   1. the call: id, date, title, source, and its show notes (who is on it)
   2. the questions: every sub-theme id and name, with the sign convention
   3. PEER END SCORES per question from other calls (portutils.research.proposals.peer_scores):
-     name, date, score, confidence, one line; never their quotes or transcripts
+     name, date, score, confidence; never their quotes or transcripts
   4. the transcript as numbered passages: "[d#p012] Speaker 2: ..." so quotes can cite ids
 A scorer reads the rubric and its pack, nothing else, so every call is scored from the same kind
 of evidence and no call's wording leaks into another's score.
@@ -79,10 +79,12 @@ def build_pack(doc_id: str, scope: str = "") -> str:
     if scope:
         lines += ["", scope.rstrip()]
     lines += ["", "## Peer end scores on each question (other calls; context only, see the rubric)", ""]
+    # Every score, without the sentence of reasoning beside it (2026-12-25): those sentences were most
+    # of a pack, and no scorer in the December run said a peer had moved its score.
     for sid in subs:
         if sid in peers:
             lines.append(f"- `{sid}`: " + " | ".join(
-                f"{p['commentator']} ({p['house']}, {p['date']}) {p['score']:+d} [{p['confidence']}]: {p['summary']}"
+                f"{p['commentator']} ({p['house']}, {p['date']}) {p['score']:+d} [{p['confidence']}]"
                 for p in peers[sid]))
     lines += ["", "## Transcript (cite quotes by passage id)", ""]
     for p in data.load_passages(doc_id):

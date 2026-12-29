@@ -16,7 +16,8 @@ Opened from "+ Add calls" on the Themes and Calls toolbars.
             an action the user opts into per show.
   individual   (2026-12-24) a show, then a searchable list of its episodes not on this machine: only
             those are pulled, whatever is ticked above. Picks from several shows add up.
-  start     "Score after pulling" (on by default) and Start. The job runs as its own process
+  start     "Score after pulling" (on by default) and Start. With scoring on, the start box shows the
+            size and the model choice first (components/score_dialog.py). The job runs as its own process
             (src/pipelines/regenerate_job.py); the log below follows its status file every 2 s.
 
 Without Claude Code on the machine (the Render copy), pulling still works and scoring is off.
@@ -195,6 +196,7 @@ def episode_options(show, _table, picked):
 
 
 @dash.callback(
+    Output("score-request", "data", allow_duplicate=True),
     Output("addc-msg", "children"),
     Input("addc-start", "n_clicks"),
     State("addc-checks", "data"),
@@ -210,14 +212,21 @@ def start(_n, checks, score, picked=None):
         source, guid = value.split("|", 1)
         episodes.setdefault(source, []).append(guid)
     if not checks and not episodes:
-        return "Tick a show or choose a call first."
+        return no_update, "Tick a show or choose a call first."
     sources = sorted(episodes or checks)
     label = (f"Add {len(picked)} call{'s' * (len(picked) != 1)}" if episodes
              else f"Add calls: {len(sources)} show{'s' * (len(sources) != 1)}")
     spec = jobs.JobSpec(job_id=jobs.new_job_id(), kind="add-calls", sources=sources,
                         score=bool(score), label=label, episodes=episodes)
-    ok, msg = data.start_scoring_job(spec)
-    return msg
+    if not score:
+        # Pulling alone uses no Claude, so it starts at once.
+        _ok, msg = data.start_scoring_job(spec)
+        return no_update, msg
+    # The calls to come: the picks, or what the feed check says each ticked show would pull.
+    n = len(picked) if episodes else sum(r["new"] for r in data.check_podcast_sources() if r["key"] in sources)
+    if not n:
+        return no_update, "Nothing new to pull from these shows."
+    return data.ask_to_score(spec, n)
 
 
 @dash.callback(

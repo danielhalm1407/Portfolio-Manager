@@ -19,6 +19,9 @@ app = dash.Dash(
     suppress_callback_exceptions=True,
     title="Portfolio console",
 )
+# After Dash(), which imports the pages; they put app/ on the path.
+from components.score_dialog import score_dialog  # noqa: E402
+
 server = app.server  # exposes the Flask server — required for Render deployment
 
 app.layout = html.Div([
@@ -34,6 +37,8 @@ app.layout = html.Div([
         dcc.Link("Conviction", href="/conviction"),
     ]),
     dash.page_container,
+    # Opens before any scoring job, from whichever page asked for it (plan 17-15).
+    score_dialog(),
 ])
 
 

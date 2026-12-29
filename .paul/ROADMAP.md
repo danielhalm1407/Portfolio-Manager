@@ -63,7 +63,7 @@ Progress: [█████░░░░░] 50%
 | 8 | Documentation hub | 1 | Complete | 2026-08-01 |
 | 9 | Commentary ingestion & theme briefs | 3 | In progress (09-01, 09-02 complete 2026-12-14) | - |
 | 10 | Deployment — web app | 4 | In progress (Track A done 2026-09-20; Track B: 10-02 Planning 2026-12-06; 10-07 planned 2026-12-07) | - |
-| 11 | Long-history data foundation | 2 | In progress (1 of 2) | 11-01 complete 2026-09-20 |
+| 11 | Long-history data foundation | 4 | In progress (1 of 4) | 11-01 complete 2026-09-20 |
 | 12 | Option overlay engine | 2 (12-01 superseded into 16-02/16-03; 12-02 real IBKR option contracts) | In progress (12-02 complete 2026-12-06) | - |
 | 13 | Walk-forward validation harness | 5 (13-01.1 COMPLETE, 13-01 COMPLETE, 13-02 planned, 13-03 TBD, 13-04 planned) | In progress (2 of 5) | 13-01 complete 2026-09-26 |
 | 14 | Regime labelling and scenario guardrails | TBD | Not started | - |
@@ -275,6 +275,8 @@ the user.
 - [x] 17-14: Every call in the table (user, 2026-12-24): unscored columns, the table's own menu, "In table"
   ticks and Score buttons on the Calls page, refresh on empty cells, individual episodes on Add calls,
   vault transcript and Reuters article imports, long jobs saved in batches (built, uncommitted)
+- [x] 17-15: Cheaper scoring (user, 2026-12-25): Opus by default with Sonnet chosen per job, a shorter peer list
+  that keeps every score, and a usage estimate before any job starts (`phases/17-theme-scoring-console/17-15-PLAN.md`)
 - [ ] 17-06: Score the backlog (20 Surveillance episodes 24 Nov – 8 Dec) and name hosts
 - [ ] 17-07: Queue and filters — new documents queue up; accepting all clears them
 
@@ -582,6 +584,8 @@ and the second index leg does not exist yet.
   defect was fixed at BOTH sites. Wrote `data/processed/prices_long_history.parquet`,
   `provenance_long_history.csv` and `COVERAGE.md` (2008/2020/2022 COVERED; one named gap,
   2001-09-10 to 2001-09-17, the post-9/11 closure)
+- [ ] 11-04: Longer price and volatility history from free sources. **Task 1 done 2026-12-26** (SPY from 1885, implied volatility from 1986). Next: map VIX to SPY implied volatility, then OptionsDX. Comes before 11-03. Handoff: `.paul/HANDOFF-2026-12-26-longer-data-history.md`
+- [ ] 11-03: The put hedge on 1990 to 2005, from VIX mapped to SPY implied volatility, as a test of rules already fixed. **Draft 2026-12-26, awaiting approval**, at `phases/11-long-history-data/11-03-PLAN.md`
 - [ ] 11-02: IBKR message reference — the error and notice codes to expect, grouped and keyed by code
 
 **BLOCKER found 2026-08-31, and it belongs in 11-01 rather than a later viz phase.**

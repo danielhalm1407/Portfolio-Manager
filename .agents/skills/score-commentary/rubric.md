@@ -56,7 +56,7 @@ Record a level target as the level, never as a return. Code converts levels to r
 
 ## Other commentators' scores (peer context)
 
-Your context pack lists, for each question, the end scores other commentators gave in other calls: name, date, score, confidence and one line. You do not see their transcripts. Use them in this order:
+Your context pack lists, for each question, the end scores other commentators gave in other calls: name, date, score and confidence. You do not see their transcripts. Use them in this order:
 
 1. **Score the speaker on the scale above from what they said.** This is the score, and most of the time peers change nothing.
 2. **Use peers to place relative statements only.** When the speaker positions themselves against the room ("more bullish than consensus", "the market is too pessimistic"), peers tell you where the room is. Place the score accordingly.

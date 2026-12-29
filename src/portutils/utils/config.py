@@ -32,6 +32,19 @@ if _settings_path.exists():
 else:
     SETTINGS = {}
 
+
+def scoring_models() -> list[dict]:
+    """The models a scoring job may use, as [{key, id, name, note}], in file order (settings `scoring:`)."""
+    models = (SETTINGS.get("scoring") or {}).get("models") or {}
+    return [{"key": key, **m} for key, m in models.items()]
+
+
+def default_scoring_model() -> str:
+    """The default scoring model's id; "" (Claude Code's own default) when none is configured."""
+    key = (SETTINGS.get("scoring") or {}).get("default_model")
+    return next((m["id"] for m in scoring_models() if m["key"] == key), "")
+
+
 # --- Investable universe (from config/asset_universe.yaml) ---
 # The single source of truth for ticker -> role (hedge / beta / core), sleeve grouping and
 # named weight vectors. Loaded once here so no pipeline, study or chart ever opens the YAML

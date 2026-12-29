@@ -23,7 +23,7 @@ PAUL plan 17-05 (`.paul/phases/17-theme-scoring-console/17-05-PLAN.md`). The mod
 Arguments: `--dry-run` (default: on unless the user says apply), `--unscored N` or `--doc <doc_id>` (repeatable), `--batch <name>` (default `run-<date>`).
 
 1. **Packs.** `python src/pipelines/scoring_context.py --batch B --unscored N` (or `--doc ...`). This writes `data/processed/commentary/packs/B/*.md` and `manifest.json`.
-2. **Score each call in parallel.** Start one `call-scorer` subagent per pack. Give each its pack path and its output path `data/processed/commentary/proposals/B/<pack name>.json`. Do not read the transcripts yourself; the scorers do.
+2. **Score each call in parallel.** Start one `call-scorer` subagent per pack, on the default model in `config/settings.yaml` (`scoring:`) unless the user names another. Give each its pack path and its output path `data/processed/commentary/proposals/B/<pack name>.json`. Do not read the transcripts yourself; the scorers do.
 3. **Check.** `python src/pipelines/apply_proposals.py --batch B`. Read `proposals/B/report.md`. If a scorer's file failed wholesale (not JSON, wrong shape), re-run that one scorer once with the error.
 4. **Synthesise, after every call is in.**
    - Make one question pack per changed question: `python src/pipelines/scoring_context.py --batch B --questions`.
@@ -36,7 +36,7 @@ Arguments: `--dry-run` (default: on unless the user says apply), `--unscored N` 
    - Any "differs from your approved score".
    - Each synthesis's read and flags.
    - In a dry run, say nothing was written.
-6. **Apply only when the user says so.** `python src/pipelines/apply_proposals.py --batch B --apply --syntheses` appends the passing rows as `proposed` and the syntheses to `data/processed/theme_scores/syntheses.jsonl`.
+6. **Apply only when the user says so.** `python src/pipelines/apply_proposals.py --batch B --apply --syntheses --model <model id>` appends the passing rows as `proposed` and the syntheses to `data/processed/theme_scores/syntheses.jsonl`.
 
 ## Headless
 

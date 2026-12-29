@@ -17,7 +17,10 @@ STEPS (each one updates the status file, so the page's progress line follows alo
   check       apply_proposals.check_batch: schema, known question, verified quotes, approved gate
   synthesise  one question pack per changed question, one `claude -p --agent question-synthesist`
               per pack (same parallel cap)
-  apply       apply_proposals.py --batch B --apply --syntheses [--replace-approved]
+  apply       apply_proposals.py --batch B --apply --syntheses --model M [--replace-approved]
+
+THE MODEL is the spec's, or the default in config/settings.yaml (`scoring:`). Scorers and synthesists
+both use it, and every row the job appends records it.
 
 LONG JOBS (more than BATCH calls, 2026-12-24) score and apply in batches named <job id>-b01, -b02 and so
 on, and write the syntheses once at the end under the job's own name. A crash, a sleeping laptop or a
@@ -55,6 +58,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(PIPELINES))
 
 from portutils.research import jobs                                # noqa: E402
+from portutils.utils import config                                 # noqa: E402
 
 JOBS_DIR = ROOT / "data" / "processed" / "jobs"
 RAW = ROOT / "data" / "raw" / "commentary"
@@ -169,7 +173,7 @@ def _claude(job: Job, agent: str, task: str, out: Path, label: str) -> bool:
         job.log(f"  {label}: Claude Code not found on PATH")
         return False
     try:
-        p = subprocess.run(jobs.claude_command(agent, task, claude), cwd=ROOT, env=_env(),
+        p = subprocess.run(jobs.claude_command(agent, task, claude, job.spec.model), cwd=ROOT, env=_env(),
                            capture_output=True, text=True, encoding="utf-8", errors="replace",
                            timeout=CLAUDE_TIMEOUT)
     except subprocess.TimeoutExpired:
@@ -188,6 +192,8 @@ def _raw_files() -> set[str]:
 
 
 def run(spec: jobs.JobSpec) -> None:
+    # Settle the model once, so the agents and the ledger rows cannot disagree about it.
+    spec.model = spec.model or config.default_scoring_model()
     job = Job(spec)
     threading.Thread(target=job.heartbeat_forever, daemon=True).start()
     try:
@@ -203,6 +209,8 @@ def _run_steps(job: Job, spec: jobs.JobSpec) -> None:
 
     batch = spec.job_id
     docs = list(spec.docs)
+    if spec.model and spec.score:
+        job.log(f"  model {spec.model}")
 
     # Step 1 (add-calls): pull each ticked source. New calls are the raw files that appear.
     if spec.kind == "add-calls":
@@ -343,6 +351,7 @@ def _apply(job: Job, spec: jobs.JobSpec, batch: str, *extra: str) -> None:
     # Append one batch through the same script a person would run.
     job.step("apply")
     args = ["--batch", batch, "--apply", *extra] + (["--replace-approved"] if spec.replace_approved else [])
+    args += ["--model", spec.model] if spec.model else []
     out = _run_py(job, "apply_proposals.py", *args)
     n = next((int(l.split()[1]) for l in out.splitlines() if l.startswith("appended") and "proposed" in l), 0)
     job.count("appended", job.status["counts"].get("appended", 0) + n)

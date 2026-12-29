@@ -1,0 +1,19 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "site",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8766", "--bind", "127.0.0.1", "--directory", "docs"],
+      "port": 8766,
+      "url": "http://127.0.0.1:8766"
+    },
+    {
+      "name": "console",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["app/main.py"],
+      "port": 8050,
+      "url": "http://127.0.0.1:8050"
+    }
+  ]
+}

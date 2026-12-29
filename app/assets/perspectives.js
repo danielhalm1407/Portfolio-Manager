@@ -291,7 +291,7 @@
     // refresh button; an empty one gets this single button, moved in on hover, so
     // thousands of empty cells cost nothing. The cell's key is its column header's
     // data-col plus its row's data-row; the click writes it to the
-    // persp-refresh-req store and themes.refresh() starts the job.
+    // persp-refresh-req store and themes.refresh() opens the start box for it.
     // ============================================================================
     var emptyBtn = document.createElement("button");
     emptyBtn.className = "persp-refresh persp-refresh-cell";

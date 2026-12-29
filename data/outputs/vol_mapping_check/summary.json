@@ -1,0 +1,200 @@
+{
+ "main_mapping": "line",
+ "verdict": {
+  "score": true,
+  "drawdown": true,
+  "order": true,
+  "pass": true
+ },
+ "all": {
+  "measured, days replaced": {
+   "score": true,
+   "drawdown": true,
+   "order": true,
+   "pass": true
+  },
+  "ratio": {
+   "score": false,
+   "drawdown": true,
+   "order": true,
+   "pass": false
+  },
+  "line": {
+   "score": true,
+   "drawdown": true,
+   "order": true,
+   "pass": true
+  },
+  "join": {
+   "score": false,
+   "drawdown": true,
+   "order": true,
+   "pass": false
+  },
+  "ratio, days left out": {
+   "score": false,
+   "drawdown": true,
+   "order": true,
+   "pass": false
+  },
+  "line, days left out": {
+   "score": true,
+   "drawdown": true,
+   "order": true,
+   "pass": true
+  },
+  "saved factor": {
+   "score": true,
+   "drawdown": true,
+   "order": true,
+   "pass": true
+  },
+  "ratio, days left out vs repaired": {
+   "score": false,
+   "drawdown": true,
+   "order": true,
+   "pass": false
+  },
+  "line, days left out vs repaired": {
+   "score": true,
+   "drawdown": true,
+   "order": true,
+   "pass": true
+  },
+  "ratio, no spike limit": {
+   "score": false,
+   "drawdown": true,
+   "order": false,
+   "pass": false
+  },
+  "line, no spike limit": {
+   "score": false,
+   "drawdown": true,
+   "order": false,
+   "pass": false
+  },
+  "join, no spike limit": {
+   "score": true,
+   "drawdown": true,
+   "order": false,
+   "pass": false
+  },
+  "ratio, first half": {
+   "score": false,
+   "drawdown": true,
+   "order": false,
+   "pass": false
+  },
+  "line, first half": {
+   "score": false,
+   "drawdown": true,
+   "order": false,
+   "pass": false
+  },
+  "join, first half": {
+   "score": false,
+   "drawdown": true,
+   "order": true,
+   "pass": false
+  },
+  "ratio, second half": {
+   "score": true,
+   "drawdown": true,
+   "order": true,
+   "pass": true
+  },
+  "line, second half": {
+   "score": true,
+   "drawdown": true,
+   "order": true,
+   "pass": true
+  },
+  "join, second half": {
+   "score": true,
+   "drawdown": true,
+   "order": true,
+   "pass": true
+  }
+ },
+ "fits": {
+  "ratio": {
+   "first": {
+    "intercept": 0.0,
+    "slope": 0.8150725310370135,
+    "from": "2006-01-09",
+    "to": "2016-05-13"
+   },
+   "second": {
+    "intercept": 0.0,
+    "slope": 0.8780368901584563,
+    "from": "2016-05-16",
+    "to": "2026-09-18"
+   }
+  },
+  "line": {
+   "first": {
+    "intercept": -0.013912525333393495,
+    "slope": 0.8980611942944148,
+    "from": "2006-01-09",
+    "to": "2016-05-13"
+   },
+   "second": {
+    "intercept": -0.008362487559588318,
+    "slope": 0.9262367869501581,
+    "from": "2016-05-16",
+    "to": "2026-09-18"
+   }
+  },
+  "join": {
+   "first": {
+    "intercept": 0.0,
+    "slope": 0.8759094939900485,
+    "from": "2006-01-09",
+    "to": "2016-05-13"
+   },
+   "second": {
+    "intercept": 0.0,
+    "slope": 0.8866081521120706,
+    "from": "2016-05-16",
+    "to": "2026-09-18"
+   }
+  },
+  "ratio, days left out": {
+   "first": {
+    "intercept": 0.0,
+    "slope": 0.814938425998758,
+    "from": "2006-01-09",
+    "to": "2016-05-13"
+   },
+   "second": {
+    "intercept": 0.0,
+    "slope": 0.8778767673623137,
+    "from": "2016-05-16",
+    "to": "2026-09-18"
+   }
+  },
+  "line, days left out": {
+   "first": {
+    "intercept": -0.014218593038481768,
+    "slope": 0.8988140482931682,
+    "from": "2006-01-09",
+    "to": "2016-05-13"
+   },
+   "second": {
+    "intercept": -0.008574324175295155,
+    "slope": 0.9267239373637306,
+    "from": "2016-05-16",
+    "to": "2026-09-18"
+   }
+  },
+  "saved factor": {
+   "all": {
+    "intercept": 0.0,
+    "slope": 0.9270826696452739
+   }
+  }
+ },
+ "windows": 237,
+ "first_day": "2006-01-09",
+ "last_day": "2026-09-18"
+}

@@ -59,10 +59,91 @@
 // halves, which share meta.pair. Plotly would toggle only the half that carries the legend item,
 // so the click is handled here: both halves are shown or hidden together. Group-title clicks
 // (the whole leg) carry no single item and are left to Plotly.
+//
+// TRADE MARKERS (2026-12-29): "buys" and "sells" share their leg's legend group, so Plotly switched
+// the whole leg off with them. meta.trade names each one, and a click on it switches that one alone.
+// A click on the leg itself still takes its markers along, but the ones switched off by hand stay
+// off when the leg returns, and when the server redraws the chart (a new window, other units).
 (function () {
+  var off = {};                      // meta.trade -> true, the markers switched off by hand
+  var drawn = null;                  // the figure they were last applied to
+  function reapply(gd) {
+    if (gd.data === drawn) return;
+    drawn = gd.data;
+    var idx = [];
+    gd.data.forEach(function (t, i) {
+      if (t.meta && t.meta.trade && off[t.meta.trade] && t.visible !== "legendonly") idx.push(i);
+    });
+    if (idx.length) window.Plotly.restyle(gd, {visible: "legendonly"}, idx);
+  }
+  function tradeClick(gd, data, tr) {
+    var hide = tr.visible !== "legendonly", idx = [], vis = [];
+    if (tr.meta && tr.meta.trade) {
+      if (hide) off[tr.meta.trade] = true; else delete off[tr.meta.trade];
+      window.Plotly.restyle(gd, {visible: hide ? "legendonly" : true}, [data.indexOf(tr)]);
+      return;
+    }
+    data.forEach(function (t, i) {
+      if (t.legendgroup !== tr.legendgroup) return;
+      idx.push(i);
+      vis.push(hide || (t.meta && t.meta.trade && off[t.meta.trade]) ? "legendonly" : true);
+    });
+    window.Plotly.restyle(gd, {visible: vis}, idx);
+  }
+  // HOVER (2026-12-29, user): on a trade marker, the trades of that day and nothing else; anywhere
+  // else, the chart's own hover without the trades. Plotly has one hover mode at a time and would show
+  // one of several markers on the same spot, so the mode is chosen from where the pointer is and the
+  // label is written here. Plotly's resolved values are set directly, as a relayout on every move
+  // would redraw the chart. The approach is viz/legend_filters.py's, which published pages use.
+  function isTrade(t) { return !!(t && t.meta && t.meta.trade); }
+  function chooseHover(gd, e) {
+    var layout = gd._fullLayout;
+    if (!layout || !gd.calcdata || e.buttons || !gd._fullData.some(isTrade)) return;
+    var box = gd.getBoundingClientRect(), k = layout.width / box.width || 1;
+    var px = (e.clientX - box.left) * k, py = (e.clientY - box.top) * k;
+    var xa = layout.xaxis, ya = layout.yaxis, near = null, best = 10;
+    var marks = gd.calcdata.filter(function (cd) {
+      return cd[0] && isTrade(cd[0].trace) && cd[0].trace.visible === true; });
+    marks.forEach(function (cd) {
+      cd.forEach(function (p) {
+        var far = Math.hypot(xa._offset + xa.c2p(p.x) - px, ya._offset + ya.c2p(p.y) - py);
+        if (far < best) { best = far; near = {day: p.x, trace: cd[0].trace}; }
+      });
+    });
+    var mode = near ? "closest" : gd.layout.hovermode;
+    // Plotly clears only the kind of label it is about to draw, so the other kind would stay.
+    if (layout.hovermode !== mode) {
+      gd.querySelectorAll(".hoverlayer").forEach(function (h) { h.replaceChildren(); });
+    }
+    layout.hovermode = mode;
+    var label = null;
+    if (near) {
+      // As many trades as fit beside the chart, at about 62 pixels each. The Trades tab lists them all.
+      var found = [], most = Math.max(2, Math.min(8, Math.floor((layout.height - 60) / 62)));
+      marks.forEach(function (cd) {
+        var t = cd[0].trace;
+        cd.forEach(function (p, i) { if (p.x === near.day) found.push([+t.customdata[i], t.text[i]]); });
+      });
+      found.sort(function (a, b) { return b[0] - a[0]; });
+      label = new Date(near.day).toLocaleDateString("en-GB",
+        {day: "2-digit", month: "short", year: "numeric", timeZone: "UTC"}) + "<br>" +
+        found.slice(0, most).map(function (f) { return f[1]; }).join("<br><br>") +
+        (found.length > most ? "<br><br>and " + (found.length - most) + " smaller trades" : "") +
+        "<extra></extra>";
+    }
+    gd._fullData.forEach(function (t) {
+      var given = gd.data[t.index] || {};
+      if (isTrade(t)) t.hovertemplate = label || given.hovertemplate;
+      // A "skip" set by the figure itself stays: the lower half of a band has nothing to say.
+      t.hoverinfo = isTrade(t) === !!near ? given.hoverinfo || "all" : "skip";
+    });
+  }
   function attach(gd) {
     if (!gd || gd.dataset.pairLegend || !gd.on) return;
     gd.dataset.pairLegend = "1";
+    gd.on("plotly_afterplot", function () { reapply(gd); });
+    // Capture: before Plotly's own handler sees the move (as in viz/legend_filters.py).
+    gd.addEventListener("mousemove", function (e) { chooseHover(gd, e); }, true);
     gd.on("plotly_legendclick", function (ev) {
       var tr = ev.data && ev.data[ev.curveNumber];
       var pair = tr && tr.meta && tr.meta.pair;
@@ -70,6 +151,12 @@
       // its own legend text equal to the trace's name, so anything else is left to Plotly.
       var target = ev.event && ev.event.target;
       var onTitle = target && target.closest && target.closest(".legendtitle");
+      var leg = tr && tr.legendgroup, marked = leg && ev.data.some(function (t) {
+        return t.legendgroup === leg && t.meta && t.meta.trade; });
+      if (tr && !pair && !onTitle && ((tr.meta && tr.meta.trade) || marked)) {
+        tradeClick(gd, ev.data, tr);
+        return false;
+      }
       if (!pair || onTitle) return true;
       var idx = [], hide = tr.visible !== "legendonly";
       ev.data.forEach(function (t, i) { if (t.meta && t.meta.pair === pair) idx.push(i); });

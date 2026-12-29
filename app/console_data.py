@@ -660,6 +660,35 @@ def load_fills(p) -> pd.DataFrame:
     return _CSV_CACHE[key].copy()
 
 
+def load_cash_moves(p) -> pd.DataFrame:
+    """Daily cash movements of a recorded book in GBP, one positive column per kind (2026-12-29):
+    Deposits, Withdrawals, All purchases, All sales.
+
+    Deposits and withdrawals come from the broker's own export (``history_file``), with dollar rows
+    at the day's rate. Purchases and sales come from fills.csv, the source of the per-ticker trade
+    markers, so the two always agree. Empty for a book without an export.
+    """
+    history, fills = load_trade_history(p), load_fills(p)
+    if history.empty or fills.empty:
+        return pd.DataFrame()
+    moved = history[history["Action"].isin(["Deposit", "Withdrawal"])]
+    days = pd.to_datetime(moved["Time (UTC)"], utc=True, format="mixed").dt.tz_convert(None).dt.normalize()
+    amount = moved["Total"].astype(float).abs()
+    usd = moved["Currency (Total)"] == "USD"
+    rate = load_gbpusd()
+    if usd.any() and rate is not None:
+        # The last known rate on or before the day: a transfer can land on a weekend.
+        rate = rate.sort_index()
+        amount = amount.where(~usd, amount / rate.reindex(rate.index.union(days.unique())).ffill()
+                              .reindex(days).to_numpy())
+    kind = moved["Action"].map({"Deposit": "Deposits", "Withdrawal": "Withdrawals"})
+    side = fills.side.map({1: "All purchases", -1: "All sales"})
+    rows = pd.concat([pd.DataFrame({"day": days, "kind": kind, "gbp": amount}),
+                      pd.DataFrame({"day": fills.Date, "kind": side,
+                                    "gbp": (fills.qty * fills.price_gbp).abs()})])
+    return rows.pivot_table(index="day", columns="kind", values="gbp", aggfunc="sum").fillna(0.0)
+
+
 def load_book_records(p) -> dict | None:
     """The recorded book's own accounting, for P&L and money-weighted returns (plan 10-07).
 
@@ -975,20 +1004,36 @@ def start_scoring_job(spec) -> tuple[bool, str]:
     return True, f"Started: {spec.label or spec.job_id}"
 
 
-def score_calls(doc_ids: list[str]) -> str:
+def ask_to_score(spec, n_calls: int) -> tuple[dict | None, str]:
+    # ============================================================================
+    # WHAT THE START BOX NEEDS (components/score_dialog.py): the job, and its rough
+    # calls, minutes and tokens. Returns (request, "") or (None, why not), so a job that
+    # cannot start is refused before the box opens. start_scoring_job checks again.
+    # ============================================================================
+    from dataclasses import asdict
+    from portutils.research import jobs
+    if jobs.is_live(latest_job_status()):
+        return None, "A job is already running; wait for it to finish."
+    if not claude_available():
+        return None, "Claude Code is not installed here, so scoring is off."
+    scope = len(spec.sub_themes)
+    return {"spec": asdict(spec), "calls": n_calls, "minutes": jobs.estimate_minutes(n_calls, scope),
+            "tokens": jobs.estimate_tokens(n_calls, scope)}, ""
+
+
+def score_calls(doc_ids: list[str]) -> tuple[dict | None, str]:
     # ============================================================================
     # SCORE WHOLE CALLS that have no score yet: every speaker, every question. One
     # job; its answers land as `proposed`. replace_approved stays False, because a
-    # first scoring has nothing to replace. Returns the message for the page.
+    # first scoring has nothing to replace. Returns what ask_to_score returns.
     # ============================================================================
     from portutils.research import jobs
     if not doc_ids:
-        return "No unscored call to score."
+        return None, "No unscored call to score."
     n = len(doc_ids)
     what = (load_document(doc_ids[0]) or {}).get("title", doc_ids[0]) if n == 1 else f"{n} calls"
     spec = jobs.JobSpec(job_id=jobs.new_job_id(), kind="regenerate", docs=list(doc_ids), label=f"Score: {what}")
-    ok, msg = start_scoring_job(spec)
-    return f"{msg} · about {jobs.estimate_minutes(n)} min" if ok else msg
+    return ask_to_score(spec, n)
 
 
 def podcast_sources() -> list[dict]:

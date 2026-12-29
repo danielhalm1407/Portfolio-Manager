@@ -49,6 +49,9 @@ class ScoreRow:
     status: str = "accepted"
     flagged: bool = False       # raised from the sidebar's flag: "come back to this one"
     author: str = "user"        # "user" | "model"
+    # The Claude model id that proposed the answer; kept when the user approves or edits it. Empty for
+    # rows written before 2026-12-25 and for answers no model proposed.
+    model: str = ""
     created: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat(timespec="seconds"))
 
     @property
