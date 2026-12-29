@@ -47,6 +47,12 @@ TOTAL = "Book total"
 # The "money put in" band (2026-12-07): a neutral grey, so it never reads as a theme's return.
 INVESTED_COLOUR = "#8b949e"
 
+# The cash movement markers (user, 2026-12-29): legend name -> (symbol, colour). The same shapes and
+# colours as the finance dashboard's Trading 212 chart, so the two pages read alike: diamonds for
+# money crossing the account's edge (hollow = out), triangles for cash swapped with investments.
+CASH_MOVES = {"Deposits": ("diamond", "#1a7f37"), "Withdrawals": ("diamond-open", "#9b51e0"),
+              "All purchases": ("triangle-up", "#3987e5"), "All sales": ("triangle-down", "#ee7fb4")}
+
 # The console's hover labels: near-black box, light text (user, 2026-12-07). Console-only; the
 # published figures keep theme.HOVER_BG / HOVER_FG (white box, dark text).
 CONSOLE_HOVER_BG = "#0d1117"
@@ -130,6 +136,61 @@ def series_names(weights: dict, theme_map: pd.DataFrame, group: str = "theme",
     else:
         legs = [g for g, m in group_map(theme_map).items() if any(t in held for t in m)]
     return legs + [TOTAL] + ([f"{benchmark} (benchmark)"] if benchmark else [])
+
+
+def holdings_value_figure(values: pd.DataFrame, total: pd.Series, theme_map: pd.DataFrame, *,
+                          colours: dict[str, str] | None = None, mode: str = "stack",
+                          group: str = "theme", series: list[str] | None = None, hidden=None,
+                          sign: str = "£", label: str = "GBP") -> go.Figure:
+    """What each theme (or ticker) is worth by day, and the whole book's value (user, 2026-12-29).
+
+    The "Value £" / "Value $" companion of ``sleeve_figure``: the same legs, colours, series picker
+    and unticked tickers, so switching units changes the measure and nothing else. ``values`` is
+    day x ticker market value (the rebuild's values_gbp.csv, already converted for dollars) and
+    ``total`` the recorded holdings value. The bands need no attribution: a holding's value is its
+    units x price, so with nothing hidden they add up to the total exactly.
+
+    ``mode``: "stack" (and "pnl", which has no meaning for a value) fills bands, "lines" draws one
+    line per leg, "compare" draws the total alone, as the page did before.
+    """
+    colours, hidden = colours or {}, set(hidden or ())
+    want = (lambda name: True) if series is None else (lambda name: name in series)
+    # A ticker sold before the window, or bought after it, is worth nothing on every day here.
+    held = [t for t in values.columns if values[t].abs().max() > 0]
+    groups = {g: [t for t in m if t in held] for g, m in group_map(theme_map).items()}
+    groups = {g: m for g, m in groups.items() if m}
+    if group == "ticker":
+        # In theme order, so a theme's shades sit together in the stack.
+        legs = {t: values[t] for m in groups.values() for t in m if t not in hidden}
+        leg_colour = leg_shades(theme_map, colours, held)
+    else:
+        members = {g: [t for t in m if t not in hidden] for g, m in groups.items()}
+        legs = {g: values[m].sum(axis=1) for g, m in members.items() if m}
+        leg_colour = {g: colours.get(g, "#888888") for g in legs}
+    fig = go.Figure()
+    for name, v in legs.items():
+        if mode == "compare" or not want(name):
+            continue
+        # Hover: the leg's value and its share of the book on that day.
+        share = (100.0 * v / total.where(total > 0)).fillna(0.0)
+        colour = leg_colour.get(name, "#888888")
+        hover = dict(customdata=pd.DataFrame({"v": v, "s": share}).to_numpy(),
+                     hovertemplate=name + ": " + sign + "%{customdata[0]:,.0f}"
+                                   " (%{customdata[1]:.1f}% of holdings)<extra></extra>")
+        if mode == "lines":
+            fig.add_trace(go.Scatter(x=v.index, y=v, name=name, mode="lines",
+                                     line=dict(color=colour, width=2), **hover))
+        else:
+            _add_split_band(fig, v, dict(name=name, legendgroup=name, mode="lines",
+                                         line=dict(width=0.5, color=colour),
+                                         fillcolor=_rgba(colour, 0.75)), lead=hover)
+    # Always drawn, and always called "Holdings value": the trade markers sit on this line.
+    fig.add_trace(go.Scatter(x=total.index, y=total, name="Holdings value", mode="lines",
+                             line=dict(color=INK, width=2.5),
+                             hovertemplate="Holdings value: " + sign + "%{y:,.0f}<extra></extra>"))
+    _style(fig, "gbp", 0.0, "", "Holdings Value")
+    # _style only knows the pound here, so the axis takes the currency the page asked for.
+    return fig.update_yaxes(title_text=f"Holdings Value ({label})", tickprefix=sign)
 
 
 def sleeve_figure(prices: pd.DataFrame, weights: dict, theme_map: pd.DataFrame,

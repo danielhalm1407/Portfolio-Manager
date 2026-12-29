@@ -44,9 +44,8 @@ from components.watchlist import (COLUMNS, COLUMN_KEYS, LABELS, PCT_COLUMNS,  # 
                                   TEXT_COLUMNS, UNIT_CHOICES, build_watchlist)
 from portutils.console import metrics as M  # noqa: E402
 from portutils.console import themes as T  # noqa: E402
-from portutils.console.chart import (CONSOLE_HOVER_BG, CONSOLE_HOVER_FG,  # noqa: E402
-                                     compare_figure, focus_figure,
-                                     invested_cash_figure, leg_shades, series_names,
+from portutils.console.chart import (CASH_MOVES, HOVER_DATE, compare_figure, focus_figure,  # noqa: E402
+                                     holdings_value_figure, invested_cash_figure, leg_shades, series_names,
                                      sleeve_figure)
 from portutils.console import hedge as H  # noqa: E402
 from portutils.console import portfolios as PF  # noqa: E402
@@ -266,14 +265,16 @@ def _more_popover(v0=None):
         # Every fill of every ticker drawn, in one click (the ⋮ menus pick them one by one).
         html.Button("Trades: all", id="trades-all-btn", className="btn small",
                     title="Mark every trade of the tickers on the chart; click again to clear"),
+        html.Button("Cash movements", id="cash-moves-btn", className="btn small",
+                    title="Mark deposits and withdrawals. Total purchases and sales are in the legend"),
         html.Div("Hover", className="pop-label"),
-        # Per series: one label for the band, line or trade under the cursor ("closest"), the
-        # console's default. All series: one box listing every series at that date ("x
-        # unified"), so a band's value can be read anywhere along it, not only at its edge.
+        # Per series: one label for the band, line or trade under the cursor ("closest").
+        # All series: one box listing every series at that date ("x unified"), so a band's value
+        # can be read anywhere along it, not only at its edge; the default since 2026-12-29 (user).
         # persistence: the choice is a reading preference, kept in the browser across reloads
         # (and shared with the pop-out window, which reads the same storage).
         dcc.RadioItems([{"label": "Per series", "value": "closest"},
-                        {"label": "All series", "value": "x unified"}], "closest",
+                        {"label": "All series", "value": "x unified"}], "x unified",
                        id="chart-hover", inline=True, className="seg", persistence=True,
                        persistence_type="local"),
         html.Div(html.Button("✕", id="chart-more-close", className="btn"), className="row"),
@@ -1042,6 +1043,7 @@ def _recorded_trades(name, _version, trades_on, rng):
         return html.P("No recorded fills for this portfolio (model portfolios have none).",
                       className="muted")
     scope = "all tickers"
+    trades_on = [t for t in trades_on or [] if t != CASH_MARKS]   # cash marks pick no ticker
     # "*" (the "Trades: all" switch) lists every ticker, like an empty selection.
     if trades_on and ALL_TRADES not in trades_on:
         fills = fills[fills.symbol.isin(trades_on)]
@@ -1093,8 +1095,12 @@ def _draw_chart(*args):
         # figure builders' own hovermode.
         fig.update_layout(hovermode=hover if hover in ("closest", "x unified") else "closest")
         # core: start, end, ..., pf_name (index 9), cf (10), ..., hidden (17)
-        _add_trade_markers(fig, _active_portfolio(core[9], core[10]), trades_on,
+        book = _active_portfolio(core[9], core[10])
+        if hover == "x unified":
+            _one_box_hover(fig)         # before the markers, whose labels keep their date
+        _add_trade_markers(fig, book, trades_on,
                            core[17] if len(core) > 17 else None, core[0], core[1])
+        _add_cash_markers(fig, book, trades_on, core[0], core[1])
     return (fig, *rest)
 
 
@@ -1102,6 +1108,79 @@ def _draw_chart(*args):
 # "Trades: all" buttons add or remove it; views and the pop-out sync carry it like any ticker, so
 # no View field had to be added for it.
 ALL_TRADES = "*"
+# The "cash movements" token (2026-12-29), carried in the same store for the same reason. It names
+# no ticker, so everything that reads the store as tickers drops it (_trades_set).
+CASH_MARKS = "$cash"
+
+
+def _reference_line(fig):
+    # The line markers sit on when their leg has no line of its own: the realised total in the
+    # realised / unrealised chart, the holdings value in a value chart, the book total otherwise.
+    names = [tr.name or "" for tr in fig.data]
+    return next((fig.data[i] for i, n in enumerate(names) if n == "Realised total"), None) \
+        or next((fig.data[i] for i, n in enumerate(names) if n == "Holdings value"), None) \
+        or next((fig.data[i] for i, n in enumerate(names) if n.endswith(" total")), None)
+
+
+def _line_values(trace) -> pd.Series:
+    # A trace's values by date, one value per date (a line can repeat a date).
+    s = pd.Series(np.asarray(trace.y, dtype=float), index=pd.to_datetime(list(trace.x)))
+    s = s.sort_index()
+    return s[~s.index.duplicated(keep="last")]
+
+
+def _on_line(line: pd.Series, dates) -> np.ndarray:
+    # The line's value on each day, or the last one before it (a weekend sits on Friday's level).
+    days = pd.DatetimeIndex(dates)
+    return line.reindex(line.index.union(days.unique())).ffill().reindex(days).to_numpy()
+
+
+def _add_cash_markers(fig, p, trades_on, start, end):
+    # ============================================================================
+    # CASH MOVEMENTS (2026-12-29, user): why the account's cash rose or fell, one marker per day and
+    # kind, on the chart's reference line. Deposits and withdrawals show at once. The day's total
+    # purchases and sales start switched off in the legend: "Trades: all" already marks the single
+    # trades, and both together crowd the line.
+    # ============================================================================
+    ref = _reference_line(fig)
+    if CASH_MARKS not in set(trades_on or []) or p is None or ref is None or ref.x is None:
+        return
+    moves = data.load_cash_moves(p)
+    if moves.empty:
+        return
+    moves = moves.loc[pd.Timestamp(start):pd.Timestamp(end)]
+    line = _line_values(ref)
+    import plotly.graph_objects as go
+    from portutils.viz.theme import INK
+    for kind, (symbol, colour) in CASH_MOVES.items():
+        # A sale worth pennies is not worth a marker.
+        amount = moves[kind][moves[kind] >= 0.5] if kind in moves else pd.Series(dtype=float)
+        if amount.empty:
+            continue
+        hollow = symbol.endswith("open")     # drawn by its outline, so the outline takes the colour
+        shown = kind in ("Deposits", "Withdrawals")
+        text = [f"<b>{kind}: £{v:,.0f}</b>" for v in amount]
+        fig.add_trace(go.Scatter(
+            x=amount.index, y=_on_line(line, amount.index), mode="markers", name=kind,
+            legendgroup=f"cash {kind}", meta={"trade": f"cash|{kind}"},
+            visible=True if shown else "legendonly",
+            marker=dict(symbol=symbol, color=colour, size=11,
+                        line=dict(color=colour if hollow else INK, width=2 if hollow else 0.6)),
+            text=text, customdata=amount.tolist(), hovertemplate=HOVER_DATE + "%{text}<extra></extra>",
+            hoverlabel=dict(bordercolor=colour)))
+
+
+def _one_box_hover(fig):
+    # ============================================================================
+    # "ALL SERIES" HOVER (2026-12-29, user): one date, at the top of the box, and only the series
+    # under it. So the date each label opens with (chart.HOVER_DATE) is dropped, and the heading is
+    # written out in full, which Plotly would otherwise shorten when zoomed out. The trades are not
+    # in this box: console_sync.js shows them alone while the pointer is on a marker.
+    # ============================================================================
+    for tr in fig.data:
+        if tr.hovertemplate:
+            tr.hovertemplate = tr.hovertemplate.replace(HOVER_DATE, "")
+    fig.update_xaxes(hoverformat="%d %b %Y")
 
 
 def _add_trade_markers(fig, p, trades_on, hidden, start, end):
@@ -1121,10 +1200,14 @@ def _add_trade_markers(fig, p, trades_on, hidden, start, end):
     # whose band is off) loses its trades with its band. A chart with no book legs at all (the
     # holdings-value chart) shows the chosen fills in their theme colours instead.
     #
+    # A click on a leg's "buys" or "sells" switches that one off and leaves the band and the other
+    # alone (2026-12-29, user; `meta.trade` marks them for console_sync.js). On a marker, the same
+    # script lists every visible trade of that day, largest first (`customdata` is the GBP value).
+    #
     # Hover: each marker has its OWN label (the console's hovermode is "closest", see
     # chart._style), never merged into the series read-out, edged in the leg's colour.
     # ============================================================================
-    trades_on = set(trades_on or [])
+    trades_on = set(trades_on or []) - {CASH_MARKS}
     if not trades_on or p is None:
         return
     fills = data.load_fills(p)
@@ -1164,20 +1247,11 @@ def _add_trade_markers(fig, p, trades_on, hidden, start, end):
         return
     fills = fills.assign(leg=fills.symbol.map(leg_of))
 
-    def _line(trace) -> pd.Series:
-        # A trace's values by date, one value per date (a line can repeat a date).
-        s = pd.Series(np.asarray(trace.y, dtype=float), index=pd.to_datetime(list(trace.x)))
-        s = s.sort_index()
-        return s[~s.index.duplicated(keep="last")]
-
     # Where a marker sits. On the leg's own plain line when there is one (lines mode, or the
     # pnl "lines" presentation's solid realised line), so the marker shares its line's colour;
     # otherwise on the chart's reference line: the realised total in the realised / unrealised
     # chart, the holdings value in a value chart, the book total otherwise.
-    names = [tr.name or "" for tr in fig.data]
-    ref = next((fig.data[i] for i, n in enumerate(names) if n == "Realised total"), None) \
-        or next((fig.data[i] for i, n in enumerate(names) if n == "Holdings value"), None) \
-        or next((fig.data[i] for i, n in enumerate(names) if n.endswith(" total")), None)
+    ref = _reference_line(fig)
     own_line = {}
     for tr in fig.data:
         if tr.stackgroup or tr.x is None or (tr.mode or "") != "lines":
@@ -1193,17 +1267,14 @@ def _add_trade_markers(fig, p, trades_on, hidden, start, end):
         host = own_line.get(leg, ref)
         if host is None or host.x is None:
             continue
-        line = _line(host)
-        # Each fill takes the line's value on its day, or the last one before it (a weekend
-        # fill sits on Friday's level).
-        days = pd.DatetimeIndex(rows.Date.unique())
-        y = line.reindex(line.index.union(days)).ffill().reindex(rows.Date).to_numpy()
+        # Each fill takes the line's value on its day (_on_line).
+        y = _on_line(_line_values(host), rows.Date)
         value = (rows.qty * rows.price_gbp).abs()
-        text = [f"<b>{'BUY' if s > 0 else 'SELL'} {sym}</b> · {d:%d %b %Y}"
+        text = [f"<b>{'BUY' if s > 0 else 'SELL'} {sym}</b> · {leg}"
                 f"<br>{names_full.get(sym, sym)}"
                 f"<br>{q:.4g} units @ {px:,.2f} {ccy} · £{v:,.0f}"
                 + (f"<br>realised £{r:+,.2f}" if s < 0 else "")
-                for d, s, sym, q, px, ccy, v, r in zip(rows.Date, rows.side, rows.symbol, rows.qty,
+                for s, sym, q, px, ccy, v, r in zip(rows.side, rows.symbol, rows.qty,
                                                        rows.price, rows.price_currency, value,
                                                        rows.realised_gbp)]
         buy = (rows.side > 0).to_numpy()
@@ -1215,8 +1286,10 @@ def _add_trade_markers(fig, p, trades_on, hidden, start, end):
                 x=rows.Date[mask], y=y[mask], mode="markers",
                 # A fallback chart has no leg title of its own, so the item names the leg.
                 name=f"{leg} {label}" if fallback else label, legendgroup=leg,
+                meta={"trade": f"{leg}|{label}"},
                 marker=dict(symbol=symbol, color=colour, size=9, line=dict(color=INK, width=0.6)),
-                text=[t for t, m in zip(text, mask) if m], hovertemplate="%{text}<extra></extra>",
+                text=[t for t, m in zip(text, mask) if m], customdata=value[mask].tolist(),
+                hovertemplate=HOVER_DATE + "%{text}<extra></extra>",
                 # The trade's own hover box: the console's dark label, edged in the leg's colour.
                 hoverlabel=dict(bordercolor=colour)))
 
@@ -1371,28 +1444,26 @@ def _build_chart(start, end, mode, group, units, series, _tv, _dv, compare, pf_n
         # The units selector's "Value £" / "Value $" (2026-12-07; replaces the separate
         # "Price return / Holdings value" switch): the holdings' market value, in pounds or in
         # dollars at each day's GBP/USD rate.
-        import plotly.graph_objects as go
+        # Split by theme or ticker since 2026-12-29 (user: "how much money is in this asset").
         summary = data.load_recorded_table(p, "portfolio_summary.csv")
-        visible = summary.loc[pd.Timestamp(start):pd.Timestamp(end), "Holdings value (GBP)"]
+        window = slice(pd.Timestamp(start), pd.Timestamp(end))
+        visible = summary.loc[window, "Holdings value (GBP)"]
+        # Older recorded folders may lack the per-ticker file; they still show the total line.
+        by_ticker = data.load_recorded_table(p, "values_gbp.csv", numeric=False)
+        by_ticker = (pd.DataFrame(index=visible.index) if by_ticker is None
+                     else by_ticker.loc[window].reindex(visible.index).fillna(0.0))
         sign, label = "£", "GBP"
         if value_units == "value_usd":
             usd_per_gbp = data.load_gbpusd()
             if usd_per_gbp is not None:
                 rate = usd_per_gbp.reindex(usd_per_gbp.index.union(visible.index)).sort_index().ffill()
-                visible = visible * rate.reindex(visible.index)
+                rate = rate.reindex(visible.index)
+                visible, by_ticker = visible * rate, by_ticker.mul(rate, axis=0)
                 sign, label = "$", "USD"
-        fig = go.Figure(go.Scatter(x=visible.index, y=visible, name="Holdings value", mode="lines",
-                                   line=dict(color="#e6edf3", width=2),
-                                   hovertemplate="%{x|%d %b %Y}<br>" + sign + "%{y:,.0f}<extra></extra>"))
-        fig.update_layout(template="plotly_dark", paper_bgcolor="#111", plot_bgcolor="#111",
-                          font=dict(size=10),
-                          # The console's own hover: one dark label per thing hovered (chart._style).
-                          hovermode="closest",
-                          hoverlabel=dict(bgcolor=CONSOLE_HOVER_BG,
-                                          font=dict(color=CONSOLE_HOVER_FG)),
-                          yaxis=dict(title=dict(text=f"Holdings Value ({label})", font=dict(size=11)),
-                                     tickprefix=sign, tickformat=",.0f"),
-                          margin={"l": 65, "r": 20, "t": 25, "b": 35})
+        # The console's own hover (one dark label per thing hovered) comes from chart._style.
+        fig = holdings_value_figure(by_ticker, visible, tm, colours=colours, mode=mode or "stack",
+                                    group=group or "theme", series=series or None,
+                                    hidden=hidden_tickers or [], sign=sign, label=label)
         return fig, rng, f"{p.name} · holdings value ({label})", hidden
     rets = _window_rets(start, end, prices)
     compare = list(compare or [])
@@ -1952,6 +2023,7 @@ def _toggle_trades(click, on, pf_name, cf):
     p = _active_portfolio(pf_name, cf)
     # Under "Trades: all", switching one ticker off means "all but this one": "*" becomes the
     # explicit ticker list, and the flip below removes the one clicked.
+    cash = {CASH_MARKS} & set(on or [])      # the cash switch is not a ticker: kept as it is
     on = _trades_set(on, p)
     if trig["type"] == "tradesrow":
         tickers = {trig["ticker"]}
@@ -1960,13 +2032,13 @@ def _toggle_trades(click, on, pf_name, cf):
         book = _book_tickers(p, *_chart_window())
         tickers = set(tm.loc[tm["theme"] == trig["theme"], "ticker"]) & book
     on = on - tickers if on & tickers else on | tickers
-    return sorted(on)
+    return sorted(on | cash)
 
 
 def _trades_set(trades_on, p) -> set:
     # The trades-on store as a plain ticker set: "*" (ALL_TRADES) stands for every ticker with a
     # fill in the book's ledger, so the ⋮ menus and the watch list can light each one.
-    on = set(trades_on or [])
+    on = set(trades_on or []) - {CASH_MARKS}
     if ALL_TRADES in on:
         on = (on - {ALL_TRADES}) | set(data.load_fills(p).get("symbol", pd.Series(dtype=str)))
     return on
@@ -1983,7 +2055,21 @@ def _toggle_all_trades(_chart, _strat, on):
     # the quick "off". Only tickers DRAWN on the chart get markers (_add_trade_markers).
     # ============================================================================
     on = set(on or [])
-    return [] if ALL_TRADES in on else sorted(on | {ALL_TRADES})
+    return sorted(on & {CASH_MARKS}) if ALL_TRADES in on else sorted(on | {ALL_TRADES})
+
+
+@dash.callback(Output("trades-on", "data", allow_duplicate=True),
+               Input("cash-moves-btn", "n_clicks"), State("trades-on", "data"),
+               prevent_initial_call=True)
+def _toggle_cash_moves(_clicks, on):
+    return sorted(set(on or []) ^ {CASH_MARKS})
+
+
+@dash.callback(Output("cash-moves-btn", "children"), Output("cash-moves-btn", "className"),
+               Input("trades-on", "data"))
+def _cash_moves_label(on):
+    lit = CASH_MARKS in set(on or [])
+    return "Cash movements" + (" ✓" if lit else ""), "btn small" + (" on" if lit else "")
 
 
 @dash.callback(Output("trades-all-btn", "children"), Output("trades-all-btn", "className"),

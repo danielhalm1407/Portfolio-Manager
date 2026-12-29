@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 
 from portutils.console import metrics, themes
-from portutils.console.chart import sleeve_figure
+from portutils.console.chart import holdings_value_figure, sleeve_figure
 
 CFG = {
     "themes": [
@@ -263,6 +263,52 @@ def test_stack_mode_splits_sign_and_sums_to_total():
     # Positive plus negative parts of every leg, on the last bar, equal the book total.
     last = sum(t.y[-1] for t in pos) + sum(t.y[-1] for t in neg)
     assert last == pytest.approx(total.y[-1])
+
+
+def test_value_bands_add_up_and_follow_the_pickers():
+    # "Value £" by theme (2026-12-29): bands are plain market values, so they sum to the total.
+    days = pd.date_range("2026-01-01", periods=3)
+    values = pd.DataFrame({"A": [10.0, 20, 30], "B": [5.0, 0, 5], "C": [0.0, 0, 0]}, index=days)
+    tm = pd.DataFrame({"ticker": ["A", "B", "C"], "theme": ["X", "Y", "Y"], "order": [0, 1, 2]})
+    total = values.sum(axis=1)
+    bands = [t for t in holdings_value_figure(values, total, tm).data if t.stackgroup]
+    assert [t.name for t in bands] == ["X", "Y"]
+    assert [sum(day) for day in zip(*(t.y for t in bands))] == total.tolist()
+
+    def names(**kw):
+        return [t.name for t in holdings_value_figure(values, total, tm, **kw).data]
+    assert names(group="ticker") == ["A", "B", "Holdings value"]   # C was never held
+    assert names(hidden=["B"]) == ["X", "Holdings value"]
+    assert names(series=["Y"]) == ["Y", "Holdings value"]
+    assert names(mode="compare") == ["Holdings value"]
+    # A folder without the per-ticker file still shows the total.
+    empty = holdings_value_figure(pd.DataFrame(index=days), total, tm)
+    assert [t.name for t in empty.data] == ["Holdings value"]
+
+
+def test_markers_carry_what_the_browser_needs(monkeypatch):
+    # 2026-12-29: each marker trace is named for its own legend switch, cash movements sit on the
+    # chart's reference line, and the one-box hover keeps a single date.
+    import plotly.graph_objects as go
+    import main  # noqa: F401  (a Dash page can only be imported once its app exists)
+    from pages import portfolio as page
+    days = pd.date_range("2026-01-01", periods=4)
+    moves = pd.DataFrame({"Deposits": [100.0, 0], "Withdrawals": [0, 40.0], "All purchases": [60.0, 0]},
+                         index=[days[0], days[2]])
+    monkeypatch.setattr(page.data, "load_cash_moves", lambda p: moves)
+    fig = go.Figure(go.Scatter(x=days, y=[1.0, 2, 3, 4], name="Holdings value",
+                               hovertemplate=page.HOVER_DATE + "%{y}<extra></extra>"))
+    page._add_cash_markers(fig, object(), [], days[0], days[-1])
+    assert len(fig.data) == 1                      # off unless asked for
+    page._one_box_hover(fig)
+    assert fig.data[0].hovertemplate == "%{y}<extra></extra>"
+    page._add_cash_markers(fig, object(), [page.CASH_MARKS], days[0], days[-1])
+    marks = {t.name: t for t in fig.data[1:]}
+    assert {n: t.visible for n, t in marks.items()} == {
+        "Deposits": True, "Withdrawals": True, "All purchases": "legendonly"}
+    assert list(marks["Withdrawals"].y) == [3.0] and marks["Withdrawals"].meta["trade"] == "cash|Withdrawals"
+    # The cash switch is not a ticker, and "Trades: all" leaves it alone.
+    assert page._trades_set([page.CASH_MARKS, "A"], None) == {"A"}
 
 
 def test_units_usd_and_index():

@@ -660,6 +660,35 @@ def load_fills(p) -> pd.DataFrame:
     return _CSV_CACHE[key].copy()
 
 
+def load_cash_moves(p) -> pd.DataFrame:
+    """Daily cash movements of a recorded book in GBP, one positive column per kind (2026-12-29):
+    Deposits, Withdrawals, All purchases, All sales.
+
+    Deposits and withdrawals come from the broker's own export (``history_file``), with dollar rows
+    at the day's rate. Purchases and sales come from fills.csv, the source of the per-ticker trade
+    markers, so the two always agree. Empty for a book without an export.
+    """
+    history, fills = load_trade_history(p), load_fills(p)
+    if history.empty or fills.empty:
+        return pd.DataFrame()
+    moved = history[history["Action"].isin(["Deposit", "Withdrawal"])]
+    days = pd.to_datetime(moved["Time (UTC)"], utc=True, format="mixed").dt.tz_convert(None).dt.normalize()
+    amount = moved["Total"].astype(float).abs()
+    usd = moved["Currency (Total)"] == "USD"
+    rate = load_gbpusd()
+    if usd.any() and rate is not None:
+        # The last known rate on or before the day: a transfer can land on a weekend.
+        rate = rate.sort_index()
+        amount = amount.where(~usd, amount / rate.reindex(rate.index.union(days.unique())).ffill()
+                              .reindex(days).to_numpy())
+    kind = moved["Action"].map({"Deposit": "Deposits", "Withdrawal": "Withdrawals"})
+    side = fills.side.map({1: "All purchases", -1: "All sales"})
+    rows = pd.concat([pd.DataFrame({"day": days, "kind": kind, "gbp": amount}),
+                      pd.DataFrame({"day": fills.Date, "kind": side,
+                                    "gbp": (fills.qty * fills.price_gbp).abs()})])
+    return rows.pivot_table(index="day", columns="kind", values="gbp", aggfunc="sum").fillna(0.0)
+
+
 def load_book_records(p) -> dict | None:
     """The recorded book's own accounting, for P&L and money-weighted returns (plan 10-07).
 
