@@ -64,6 +64,10 @@ commentary:
   vault_transcripts: "~/Vaults/obsidian_notes/Knowledge/Market knowledge/Finance/Markets/News and podcast feeds/Transcripts"
   # Reuters article notes (src/pipelines/import_vault_articles.py): summaries and short quotations.
   vault_articles: "~/Vaults/obsidian_notes/Knowledge/Market knowledge/Finance/Markets/News and podcast feeds/Takeaways/Articles and article excerpts"
+  # Private repo that carries the transcripts between computers (src/pipelines/sync_private_data.py):
+  # its folder on this machine, outside OneDrive, and its address.
+  data_repo: "~/Repos/Portfolio-Manager-data"
+  data_repo_url: "https://github.com/danielhalm1407/Portfolio-Manager-data.git"
 
 # Scoring (src/pipelines/regenerate_job.py, PAUL plan 17-15). The model is chosen in the box that opens
 # before each job; `default_model` is what that box starts on. Each scored answer records the model id.
