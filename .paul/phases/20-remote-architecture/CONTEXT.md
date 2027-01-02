@@ -154,7 +154,7 @@ phone or laptop -> site on Render -> order request in Supabase
                                      order sender on the PC -> IB Gateway -> IBKR
 ```
 
-1. The site shows the suggested orders that the PC published. The user ticks some and approves them with a fresh authenticator code.
+1. The site shows the suggested orders that the PC published. The user ticks some, changes their size if wanted, and approves them with a fresh authenticator code. New orders cannot be entered.
 2. The site saves an order request. It cannot send an order itself.
 3. The order sender on the PC collects the request, checks it again and sends it through the existing order code.
 4. The result goes back to Supabase, and the site shows it: sent, filled, or refused with the reason.
@@ -164,10 +164,10 @@ phone or laptop -> site on Render -> order request in Supabase
 - The PC makes the final checks: account, maximum order value, and current prices and positions. It never trusts the site's numbers.
 - Each request has its own id and is sent once at most, even after a restart or a lost connection.
 - A request expires after a few minutes, so an old one cannot go out when the PC comes back on.
-- One sender only. The daily rebalance moves into it, so opening a dashboard no longer sends orders.
+- One sender only. The daily rebalance moves into it and waits for approval, so opening a dashboard no longer sends orders.
 - The site shows when the PC and Gateway last checked in, and blocks approval when either is offline.
 
-**What it depends on:** the PC being on and online, and a Gateway login with two-factor approval about once a week. Who can give that approval, and from where, depends on how the account's two-factor login is set up **(verify)**.
+**What it depends on:** the PC being on and online, and a Gateway login with two-factor approval about once a week. The user will approve it on their phone; test this once away from home before 20-05 **(verify)**.
 
 ## 5b. Trader Workstation from the tablet
 
