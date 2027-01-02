@@ -946,8 +946,9 @@ and how far a simple sleeve gets you.
 **Scoping doc:** `.paul/phases/20-remote-architecture/CONTEXT.md` (hosting options, state, broker trade-offs, what to verify)
 
 **Plans** (reordered 2027-01-02, when the user chose Render and Supabase; the December order started with FastAPI and React):
-- [ ] 20-01: View-only console on Render, with a Supabase login, reading what the PC publishes. Done when it opens on the iPad with the PC off
-- [ ] 20-08 (next, awaiting approval): A phone layout for the Console page: chart, suggested orders, then tickers, each of which collapses, with a clearer page menu and a full-screen chart
+- [ ] 20-01: View-only console on Render, with a Supabase login, reading what the PC publishes. Done when it opens on the iPad with the PC off. **Live since 2027-01-02; being closed next:** the hourly task and the test with the PC off are left
+- [ ] 20-10 (planned, on hold until 20-01 closes): A more professional look (scroll bars, buttons, date slider), written interface rules, and browser checks that run by themselves
+- [ ] 20-08 (planned, on hold until 20-01 closes, then after 20-10): A phone layout for the Console page: chart, suggested orders, then tickers, each of which collapses, with a clearer page menu and a full-screen chart
 - [ ] 20-03: A refresh button: the site leaves a request in Supabase, and the PC refreshes from Gateway and publishes again
 - [ ] 20-09 (only if still wanted after 20-08): A short summary page laid out for a phone: book value, the day's change, positions, suggested orders and last updated
 - [ ] 20-02: Saving from the site: approvals, summaries and views go to Supabase tables, and the PC merges them into the ledger
