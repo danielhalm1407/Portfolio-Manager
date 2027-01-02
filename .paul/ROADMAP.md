@@ -950,7 +950,7 @@ and how far a simple sleeve gets you.
 - [ ] 20-10 (overnight, 2027-01-03): A more professional look (scroll bars, buttons, date slider), written interface rules, and browser checks that run by themselves
 - [ ] 20-08 (overnight, after 20-10): A phone layout for the Console page: chart, suggested orders, then tickers, each of which collapses, with a clearer page menu and a full-screen chart
 - [ ] 20-03 (next after the overnight run, user 2027-01-02): A refresh button: the site leaves a request in Supabase, and the PC refreshes from Gateway and publishes again
-- [ ] 20-09 (only if still wanted after 20-08): A short summary page laid out for a phone: book value, the day's change, positions, suggested orders and last updated
+- [ ] 20-09 (overnight, after 20-08): A phone summary at the top of the Console page: value and return over the period, then the five largest themes. Later, a map of the largest holdings
 - [ ] 20-02 (low priority, user 2027-01-02): Saving from the site: approvals, summaries and views go to Supabase tables, and the PC merges them into the ledger
 - [ ] 20-04 (overnight if there is time, with invented numbers; real data needs its own yes): The finance dashboard as a page beside Themes, Calls and Conviction, laid out for a phone from the start, view only, in the same Supabase project and behind the same login. Full transactions may be uploaded, without account numbers
 - [ ] 20-05: Orders from any device, paper first: approve or resize suggested orders on the site, and a small order sender on the PC checks and sends them through Gateway. The daily rebalance moves into the sender and waits for approval, so opening a dashboard no longer sends orders
