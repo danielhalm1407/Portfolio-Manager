@@ -17,6 +17,8 @@ import sync_private_data as pipeline  # noqa: E402
 
 RAW = "raw/commentary/podcasts/show/a.md"
 PASSAGE = "processed/commentary/passages/a.jsonl"
+BOOK = "personal/processed/saved_portfolios/personal/quantities.csv"
+PULL = "personal/raw/market/personal_20261207_1/AAA.csv"
 
 
 def _git(*args, cwd):
@@ -54,7 +56,7 @@ def computers(tmp_path, monkeypatch):
 
         def sync(self, apply=True):
             monkeypatch.setattr(pipeline, "FOLDERS", {
-                p: self.root / p for p in ("raw/commentary", "processed/commentary")})
+                p: self.root / p for p in list(pipeline.FOLDERS)})
             return pipeline.sync(self.clone, str(remote), apply)
 
     return Computer("laptop"), Computer("pc")
@@ -104,6 +106,34 @@ def test_bank_files_are_not_picked_up(computers):
     laptop.write(RAW, b"text")
     laptop.sync(), pc.sync()
     assert [p.name for p in pc.root.rglob("*") if p.is_file()] == ["a.md"]
+
+
+def test_the_personal_portfolio_reaches_the_other_computer(computers):
+    laptop, pc = computers
+    laptop.write(BOOK, b"Date,AAA\r\n")
+    laptop.write(PULL, b"Date,Close\n")
+    laptop.sync(), pc.sync()
+    assert pc.path(BOOK).read_bytes() == b"Date,AAA\r\n"
+    assert pc.path(PULL).read_bytes() == b"Date,Close\n"
+
+
+def test_public_price_files_beside_the_personal_ones_stay_put(computers):
+    # data/raw/market holds both: only the personal_* and ibkr_personal_* folders are private.
+    laptop, pc = computers
+    laptop.write("personal/raw/market/SPY.csv", b"public")
+    laptop.write("personal/raw/market/other_pull/SPY.csv", b"public")
+    laptop.write(PULL, b"private")
+    laptop.sync(), pc.sync()
+    assert [p.name for p in pc.root.rglob("*") if p.is_file()] == ["AAA.csv"]
+
+
+def test_a_raw_price_download_is_never_overwritten():
+    assert pipeline.plan({PULL: "new"}, {PULL: "old"}, {PULL: "old"}) == {PULL: "conflict"}
+
+
+def test_this_repo_ignores_every_private_folder():
+    # The real .gitignore, so removing one of its lines fails here rather than publishing the files.
+    assert all(pipeline.is_ignored(pipeline.here_path(rel)) for rel in pipeline.MUST_BE_IGNORED)
 
 
 def test_nothing_is_sent_unless_the_repo_is_confirmed_private(computers, monkeypatch):
