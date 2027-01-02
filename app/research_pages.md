@@ -20,6 +20,7 @@ Plan and progress log: [PAUL phase 17](../.paul/phases/17-theme-scoring-console/
 | Data | File | In git | Written by |
 |---|---|---|---|
 | Transcripts and newsletters | `data/raw/commentary/` | No (third-party text, public repo) | `src/pipelines/ingest_podcasts.py`; newsletters by hand via the Gmail connector until [plan 09-03](../.paul/phases/09-commentary-ingestion/09-03-gmail-design.md) is built |
+| The same files on another computer | Private repo `Portfolio-Manager-data` | Private repo only | `python src/pipelines/sync_private_data.py --apply`, run on each computer |
 | Passages (each call split into numbered, quotable units) | `data/processed/commentary/passages/` | No | `src/pipelines/build_passages.py` |
 | Answers (the score ledger) | `data/processed/theme_scores/scores.jsonl` | Yes | The pages (append-only) and the seed script |
 | Questions | `config/research_themes.yaml` | Yes | By hand |

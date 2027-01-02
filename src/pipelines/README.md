@@ -28,6 +28,7 @@ python src/pipelines/<name>.py [--flags]
 | [`rebalance_study.py`](rebalance_study.py) | Rebalancing as the source of realised P&L — three books, one price panel. | offline | [research/rebalancing/rebalance_realisation.md](../../research/rebalancing/rebalance_realisation.md) |
 | [`drawdown_rotation_sim.py`](drawdown_rotation_sim.py) | Scenario: what happens to realised vs unrealised P&L if the hedge is cut on a drawdown. | offline | — |
 | [`ingest_podcasts.py`](ingest_podcasts.py) | Podcast transcripts for the theme scan, one Markdown file per episode in `data/raw/commentary/podcasts/<source>/` (gitignored). Sources, episode selection and transcript method order are set in `config/sources.yaml`: the feed's own transcript, then the show notes, then local Whisper on the MP3. Skips episodes already on disk; `--dry-run` lists what it would fetch. | web | [ingestion README](../portutils/ingestion/README.md#podcastspy-and-transcribepy) |
+| [`sync_private_data.py`](sync_private_data.py) | **Transcripts on another computer.** Keeps `data/raw/commentary/` and `data/processed/commentary/` in step through the private repo `Portfolio-Manager-data`. Dry run unless `--apply`. | web | — |
 | [`scrape_commentary.py`](scrape_commentary.py) | Scrapes Reuters commentary into `data/raw/commentary/`. | web | — |
 | [`theme_scan.py`](theme_scan.py) | Extracts and scores themes from that commentary. | offline | — |
 | [`daily_ingest.py`](daily_ingest.py) | Daily market data + commentary ingestion. | web | — |
