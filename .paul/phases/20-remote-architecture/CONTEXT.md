@@ -7,6 +7,8 @@ about: "Portfolio-Manager"
 
 # Phase 20: Remote architecture
 
+> **Updated 2027-01-02.** The user chose Render for the site and Supabase for its data and login, with the home PC publishing. That replaces the recommendation in section 3, the three-tier target in section 3b and the order of plans in section 7. The current plan is [20-01](20-01-PLAN.md), and the [roadmap](../../ROADMAP.md) has the order. Sections 1 to 7 are kept as the reasoning at the time, except for the update at the end of section 5.
+
 Written 2026-12-18 from the user's request: run the engine "from any device, including sending and receiving orders, but most importantly the analysis and the decisions". It is also deliberate practice in remote hosting with a Python back end. This is a second version of the app, not a change to the local console, which keeps working as it does. See [the roadmap](../../ROADMAP.md), milestone v0.6.
 
 Facts about vendors below are as known on 2026-12-18 and marked **(verify)** where a phase must check them against current docs before building on them.
@@ -134,6 +136,13 @@ That is substantial, but most of it is broker-neutral in shape (`Book`, `Fill`, 
 - **Then:** evaluate one REST broker against that interface on paper.
 - **Decide** with both in hand, rather than now.
 
+**Checked on 2027-01-02:**
+- **Render cannot hold Gateway** on its free plan, because Gateway has to run all the time. It needs an always-on computer or a small server.
+- **IBC was retired on 2026-09-01** and [its repo is archived](https://github.com/IbcAlpha/IBC). The [ib-gateway-docker](https://github.com/gnzsnz/ib-gateway-docker) image, which uses it, was still being updated in December 2026.
+- **A login with two-factor approval is still needed about once a week**, and a server would have to store the IBKR password.
+- **The Web API does not avoid this.** IBKR's [FAQ](https://www.interactivebrokers.ie/support/faq/content/make-requests-ibkr-without-running-56690654) says individual accounts must go through its own gateway program.
+- **So Gateway stays on the home PC for now**, and the PC publishes what it reads. Plan 20-06 returns to this.
+
 ## 5b. Trader Workstation from the tablet
 
 Trader Workstation, which the user mentioned, is a desktop app. On a tablet the user runs the IBKR app for manual trading. Orders from this engine on a tablet therefore come through the hosted app, sent by the always-on Gateway or a REST broker, not through TWS on the tablet.
@@ -155,6 +164,6 @@ Trader Workstation, which the user mentioned, is a desktop app. On a tablet the 
 
 ## Open questions for the user
 
-- Budget for always-on hosting (a VM for IB Gateway is the one recurring cost)?
-- Is Cloud Run acceptable as the main host, or is staying on Render preferred?
+- Budget for always-on hosting (a VM for IB Gateway is the one recurring cost)? Needed only for plan 20-06.
+- ~~Is Cloud Run acceptable as the main host, or is staying on Render preferred?~~ Render (user, 2027-01-02).
 - Which accounts must be reachable remotely: paper only at first, or live?

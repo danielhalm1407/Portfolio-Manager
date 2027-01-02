@@ -32,7 +32,7 @@ history has not yet produced.
 | v0.3 | Research half — themes to tilts | 9, 17-19 | 🚧 In Progress | - |
 | v0.4 | Does hedging actually work? | 11-15 | 📋 Planned | - |
 | v0.5 | Strategy architecture consolidation | 16 | 📋 Planned | - |
-| v0.6 | Any device: remotely hosted console | 20 | 📋 Planned (scoped 2026-12-18) | - |
+| v0.6 | Any device: remotely hosted console | 20 | 📋 Planned (replanned 2027-01-02) | - |
 
 > Phase 2 was reopened on 2026-08-23 for plans 02-02/02-03 (trade rationale). v0.1 stays shipped —
 > the reopening adds reasoning on top of shipped accounting, it does not reverse it.
@@ -941,18 +941,19 @@ and how far a simple sleeve gets you.
 
 ### Phase 20: Remote architecture
 
-**Goal:** a hosted, logged-in console with its state outside the container, a broker interface, and an evidence-based broker choice.
+**Goal:** the existing console on Render behind a login, with its data in Supabase, fed by the home PC, which keeps IB Gateway.
 **Depends on:** Phase 10 (the console), Phase 17 (the scoring console it hosts)
 **Scoping doc:** `.paul/phases/20-remote-architecture/CONTEXT.md` (hosting options, state, broker trade-offs, what to verify)
 
-**Plans:**
-Target shape (user, 2026-12-18): three tiers, like a hosted client tool: Postgres, Python (FastAPI over the existing `portutils`, figures as Plotly JSON) and a React front end. Free or low-cost tiers: Neon, Cloud Run, Vercel / Cloudflare Pages.
-- [ ] 20-01: FastAPI service over `portutils` (data and Plotly figure JSON), containerised on Cloud Run behind a login
-- [ ] 20-02: Postgres (Neon or Supabase) for the ledger, syntheses, views and private book data; export back to git for public derived files
-- [ ] 20-03: React front end (Vercel or Cloudflare Pages) drawing the API's Plotly JSON; Themes page first; Dash stays local meanwhile
-- [ ] 20-04: Broker interface in `portutils` (IBKR first) and one REST broker evaluated on paper; broker decision recorded
-- [ ] 20-05: Orders from any device: IB Gateway with IBC on an always-on VM, or the chosen REST broker; every safety gate kept
-- [ ] 20-06: Hosted refresh: the 17-10 buttons call the Claude API or queue a Claude Code job
+**Plans** (reordered 2027-01-02, when the user chose Render and Supabase; the December order started with FastAPI and React):
+- [ ] 20-01: View-only console on Render, with a Supabase login, reading what the PC publishes. Done when it opens on the iPad with the PC off
+- [ ] 20-02: Saving from the site: approvals, summaries and views go to Supabase tables, and the PC merges them into the ledger
+- [ ] 20-03: A refresh button: the site leaves a request in Supabase, and the PC refreshes from Gateway and publishes again
+- [ ] 20-04: The finance dashboard, view only, in the same Supabase project and behind the same login
+- [ ] 20-05: Orders from any device, paper first: approve on the site, and the PC checks and sends them, with every safety gate kept
+- [ ] 20-06: Gateway away from the PC: decide between a small always-on server and a broker with a web API
+- [ ] 20-07: Hosted scoring through the Claude API, or a queue for Claude Code on the PC
+- Postponed: a FastAPI service and a React front end, unless wanted as practice
 
 ## Milestone v0.5: Strategy architecture consolidation
 
@@ -1047,7 +1048,8 @@ Track B migrates working code and is separately gated and individually skippable
 
 ---
 *Roadmap created: 2026-08-01 — migrated from 12 pre-existing plans in `.claude/plans/`*
-*Last updated: 2026-12-18 — milestone v0.6 (any device, remotely hosted) scoped as Phase 20; 17-05 batch applied (34 proposed answers, 19 syntheses)*
+*Last updated: 2027-01-02 — Phase 20 replanned around Render and Supabase, with the home PC publishing the data*
+*Previously updated: 2026-12-18 — milestone v0.6 (any device, remotely hosted) scoped as Phase 20; 17-05 batch applied (34 proposed answers, 19 syntheses)*
 *Previously updated: 2026-12-14 — v0.3 research half restructured into Phases 9, 17, 18, 19; the research plans moved from `.claude/plans/` into their phase folders*
 *Previously updated: 2026-12-06 — 12-02 complete (listed IBKR options: contract fields, chain, resolve, greeks; paper put orders placed), prerequisite for 10-03/10-04*
 *Previously updated: 2026-12-05 — Phase 10 Track B re-scoped into 10-02 (console shell, live read-only state), 10-03 (forward view of rebalancing and hedging) and 10-04 (gated order control); local Dash console recommended; top-level `models/` removed in favour of `src/portutils/analysis/`*
