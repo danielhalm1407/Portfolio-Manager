@@ -52,6 +52,8 @@ from pathlib import Path
 import dash
 from dash import Input, Output, State, ctx, dash_table, dcc, html, no_update
 
+from portutils.utils import config
+
 from .watchlist import fmt_pct, fmt_price
 
 # The pipelines folder, for the run itself (suggest_orders imports rebalance_live and the
@@ -73,7 +75,11 @@ def start_job(label: str, **kwargs) -> bool:
     # Run suggest_orders.run(**kwargs) on a worker thread. Refuses (returns False) while a
     # run is already going: two runs at once would read the same working orders and both
     # decide to send. The message and version are what the panel's poll shows.
+    # On the view-only website it always refuses (plan 20-01): every order this console can
+    # send, the daily rebalance included, starts here, so this one check covers them all.
     # ============================================================================
+    if config.CONSOLE_READ_ONLY:
+        return False
     with _JOB_LOCK:
         if JOB["running"]:
             return False
@@ -468,6 +474,9 @@ def _launch(_save, _now, _sel, _refresh, _new, _row_clicks, rows, ticked, sessio
     # real click (a number) is an instruction.
     if isinstance(trig, dict) and not (ctx.triggered and ctx.triggered[0].get("value")):
         return no_update, no_update
+    # Say why here: start_job's plain "no" below would read as "a run is already going".
+    if config.CONSOLE_READ_ONLY:
+        return config.READ_ONLY_MESSAGE, no_update
     _, meta = _data().load_live_suggestions(session_id)
     # The session actions apply to: the one open, else the newest (its id is in meta).
     sid = session_id or meta.get("id")

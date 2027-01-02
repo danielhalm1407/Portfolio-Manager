@@ -13,11 +13,27 @@ RUN SETTINGS (Phase 10 Track B, fixed for every plan in the track):
 import dash
 from dash import dcc, html
 
+from portutils.utils import config
+
+
+def _view_only_notice(err):
+    # ============================================================================
+    # WHAT A REFUSED SAVE LOOKS LIKE (plan 20-01). Dash calls this when a callback
+    # raises; it is installed only when CONSOLE_READ_ONLY is on. A ReadOnlyError opens
+    # the pop-up in the layout below and leaves the page as it was (None means "no
+    # update"). Any other error is raised again, as it would be without this handler.
+    # ============================================================================
+    if not isinstance(err, config.ReadOnlyError):
+        raise err
+    dash.set_props("view-only-note", {"displayed": True})
+
+
 app = dash.Dash(
     __name__,
     use_pages=True,
     suppress_callback_exceptions=True,
     title="Portfolio console",
+    on_error=_view_only_notice if config.CONSOLE_READ_ONLY else None,
 )
 # After Dash(), which imports the pages; they put app/ on the path.
 from components.score_dialog import score_dialog  # noqa: E402
@@ -39,6 +55,9 @@ app.layout = html.Div([
     dash.page_container,
     # Opens before any scoring job, from whichever page asked for it (plan 17-15).
     score_dialog(),
+    # The pop-up a refused save opens; only on the view-only website.
+    *([dcc.ConfirmDialog(id="view-only-note", message=config.READ_ONLY_MESSAGE)]
+      if config.CONSOLE_READ_ONLY else []),
 ])
 
 
@@ -56,6 +75,10 @@ def start_daily_rebalance(hour=18, minute=0):
     # orders (this replaced the once-a-day reconcile). Runs through the panel's job runner,
     # so a Save or Execute now in progress is never raced.
     # ============================================================================
+    # Never on the view-only website (plan 20-01). gunicorn does not call this function, and
+    # start_job refuses as well; this stops the thread from starting at all.
+    if config.CONSOLE_READ_ONLY:
+        return
     import datetime as dt
     import threading
     import time
