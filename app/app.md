@@ -103,7 +103,7 @@ python -m pipelines.rebuild_personal_portfolio       # holdings, weights, prices
 | Yahoo price cache | [../src/pipelines/cache_personal_prices.py](../src/pipelines/cache_personal_prices.py) → `data/raw/market/personal_<stamp>/` |
 | Rebuild | [../src/pipelines/rebuild_personal_portfolio.py](../src/pipelines/rebuild_personal_portfolio.py) → [../src/portutils/console/replay.py](../src/portutils/console/replay.py), [../src/portutils/console/broker_ledger.py](../src/portutils/console/broker_ledger.py) |
 
-**Files in `data/processed/saved_portfolios/personal/`:**
+**Files in `data/processed/saved_portfolios/personal/`** (on your own computer only, not in this public repo):
 
 | File | What it is |
 |---|---|
