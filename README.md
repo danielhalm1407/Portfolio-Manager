@@ -64,6 +64,7 @@ The project can largely be split into a research component and an execution comp
 | How to run the live rebalancer, and what stops it trading by accident | [src/pipelines/README.md](src/pipelines/README.md) |
 | How to debug a rebalance cell by cell | [orders/rebalance_live_debug.md](orders/rebalance_live_debug.md) |
 | How P&L, average cost and positions are accounted | [src/portutils/portfolio/README.md](src/portutils/portfolio/README.md) |
+| How to install and run the portfolio dashboard | [Portfolio dashboard](#portfolio-dashboard-install-and-run) |
 | Everything about talking to TWS | [src/portutils/ingestion/README.md](src/portutils/ingestion/README.md) |
 | What went wrong in live trading and what it taught | [orders/live_trading_notes.md](orders/live_trading_notes.md) |
 | What research has been done, and where each piece lives | [RESEARCH.md](RESEARCH.md) |
@@ -249,13 +250,50 @@ The active Claude Code configuration for this project. Without it, no permission
 
 `settings.local.json` holds machine-specific overrides and is gitignored, for anything that differs between machines.
 
-## Dash dashboard and public deployment
+## Portfolio dashboard: install and run
 
-[`app/`](app/) is a Dash (Plotly) application following the multi-page pattern: [`app/main.py`](app/main.py) is the entry point and exposes `server` for gunicorn, pages live in `app/pages/`, reusable chart functions in `app/components/charts.py`, and Dash serves `app/assets/` automatically.
+The repo includes a dashboard, the *portfolio console*: return attribution by theme, a watch list, suggested orders, and the market calls behind each theme. It runs on your own computer at http://127.0.0.1:8050. [`app/main.py`](app/main.py) is the entry point and pages live in `app/pages/`.
+
+### Install
+
+Python 3.11 or later is needed. From the repo folder:
 
 ```bash
 pip install -e .
-python app/main.py     # http://localhost:8050
+python app/start_console.py     # starts or restarts it, then opens the browser
 ```
 
-Deployment is via Render, using the `Procfile` start command `gunicorn app.main:server`.
+On Windows, `python app/install_shortcuts.py` adds desktop and Start menu shortcuts. Run it with the same Python.
+
+### What needs what
+
+| Part | Needs | Without it |
+|---|---|---|
+| Charts, watch list, saved suggested orders | This repo | |
+| Transcript text behind the calls | Transcript files, which are copyrighted and not in this repo | Scores and summaries still show |
+| Price refresh | Internet | Uses IBKR where connected and Yahoo otherwise |
+| Scoring new calls | Claude Code, installed and logged in | The buttons are disabled |
+| New suggested orders, and sending them | IB Gateway or Trader Workstation, and IBKR's Python API | The last saved run shows, marked "not sent: TWS not connected" |
+
+### Connect a broker (optional)
+
+> **Starting the console with a paper account connected sends that day's paper rebalance at once, then again daily at 18:00 London time.** Run one connected copy only: each computer keeps its own record of what it sent. Read [EXECUTION_STACK.md](EXECUTION_STACK.md) first.
+
+1. Install IB Gateway, which holds the login to IBKR, and log in to a **paper** account.
+2. Install the [TWS API](https://interactivebrokers.github.io/), then run `pip install` on its `source/pythonclient` folder. This adds `ibapi`, the code that talks to Gateway. Gateway does not include it.
+3. In Gateway's API settings, set the socket port to **7497** (its paper default is 4002) and keep connections limited to localhost. Untick **Read-Only API** only when orders should go out.
+
+### Things you might come across
+
+- **"API Client: disconnected" in Gateway** is normal. The console connects for each job and then disconnects.
+- **`No module named 'ibapi'`** means step 2 is missing. The pages still load, but tests that import it fail.
+- **"not sent: TWS not connected"** means nothing answered on port 7497.
+
+### Hosting it remotely
+
+The same install works on a Linux host. `Procfile` holds the start command, `gunicorn app.main:server`.
+
+- **No orders are sent by themselves.** The daily rebalance starts only when `app/main.py` is run directly, which gunicorn does not do.
+- **There is no login yet**, so do not put it on a public address. A password, private transcripts and saved changes are planned in [phase 20](.paul/phases/20-remote-architecture/20-01-PLAN.md).
+- **Files written on the host can be lost** when it restarts, unless it has a permanent disk.
+- **The broker stays on your own computer.** The console looks for Gateway at `127.0.0.1`, the machine it runs on. Do not open Gateway's port to the internet: it has no password.
