@@ -143,6 +143,32 @@ That is substantial, but most of it is broker-neutral in shape (`Book`, `Fill`, 
 - **The Web API does not avoid this.** IBKR's [FAQ](https://www.interactivebrokers.ie/support/faq/content/make-requests-ibkr-without-running-56690654) says individual accounts must go through its own gateway program.
 - **So Gateway stays on the home PC for now**, and the PC publishes what it reads. Plan 20-06 returns to this.
 
+## 5a. Orders from the hosted site, with Gateway on the home PC
+
+Chosen by the user on 2027-01-02: everything is hosted remotely except IB Gateway, which stays on a home PC that is always on. The two fit together. The dashboard does not need to run on the PC, because only a small program there has to talk to Gateway. Gateway keeps accepting connections from its own computer only.
+
+```
+phone or laptop -> site on Render -> order request in Supabase
+                                            ^
+                                            | the PC asks for new requests every few seconds
+                                     order sender on the PC -> IB Gateway -> IBKR
+```
+
+1. The site shows the suggested orders that the PC published. The user ticks some and approves them with a fresh authenticator code.
+2. The site saves an order request. It cannot send an order itself.
+3. The order sender on the PC collects the request, checks it again and sends it through the existing order code.
+4. The result goes back to Supabase, and the site shows it: sent, filled, or refused with the reason.
+
+**Safety rules for plan 20-05:**
+- Paper account first. A real account needs the same written approval in config as today.
+- The PC makes the final checks: account, maximum order value, and current prices and positions. It never trusts the site's numbers.
+- Each request has its own id and is sent once at most, even after a restart or a lost connection.
+- A request expires after a few minutes, so an old one cannot go out when the PC comes back on.
+- One sender only. The daily rebalance moves into it, so opening a dashboard no longer sends orders.
+- The site shows when the PC and Gateway last checked in, and blocks approval when either is offline.
+
+**What it depends on:** the PC being on and online, and a Gateway login with two-factor approval about once a week. Who can give that approval, and from where, depends on how the account's two-factor login is set up **(verify)**.
+
 ## 5b. Trader Workstation from the tablet
 
 Trader Workstation, which the user mentioned, is a desktop app. On a tablet the user runs the IBKR app for manual trading. Orders from this engine on a tablet therefore come through the hosted app, sent by the always-on Gateway or a REST broker, not through TWS on the tablet.
