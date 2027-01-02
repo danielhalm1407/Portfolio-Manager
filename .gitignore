@@ -15,29 +15,25 @@ build/
 # Virtual environment
 .venv/
 
-# Data: TRACKED from 2026-12-07 (user), so the figures, the personal and paper books and the
+# Data: TRACKED from 2026-12-07 (user), so the figures, the paper book and the
 # order logs can be pushed and edited from a remote session, knowing the repo is public.
 # One exception: the Trading 212 statement exports. Their Notes column carries the bank sort
 # code and account number of every withdrawal, and card numbers, which must never be
-# published. The processed personal files built from them (transactions.csv and the rest)
-# do not carry those notes, so they are tracked.
+# published.
 data/raw/portfolio history/
-# 2026-12-13 (user): the PERSONAL account's book and trades stay local after all. They were
-# never pushed, and the user chose to keep it that way: only data already on the remote stays
-# public. The paper book, order logs, outputs and the shared price store are still tracked.
-# The per-instrument packets and raw "personal_*" price pulls are kept local with them, because
-# their file lists reveal every instrument the personal account held.
-# 2026-12-19 (user): reversed. The personal book, its price packets and the raw personal price
-# pulls are now TRACKED, knowing the repo is public, so the hosted console (phase 20) can show
-# the real account. They were checked before the first commit: no Notes column, no bank sort
-# codes, account or card numbers. The Trading 212 statement exports above stay ignored.
+# 2027-01-02 (user): the personal account's book, its price packets and the raw personal price
+# pulls are LOCAL ONLY again. The hosted console (phase 20) will read them from a private
+# database, so they no longer need to be in this public repo. The paper book, order logs,
+# outputs and the shared price store are still tracked.
+data/processed/saved_portfolios/personal/
+data/processed/price_packets/
+data/raw/market/personal_*/
+data/raw/market/ibkr_personal_*/
 # Stray screenshots dropped into data/ that are not portfolio data.
 data/add-in-images/
 # The paper account's order log and daily book (plan 10-08) ARE tracked (user, 2026-12-07):
 # a paper account holds no real money, and committing them lets the console's paper book and
 # order log be read and edited from a remote session.
-# Per-instrument IBKR / Yahoo price packets (they list every instrument the personal account
-# held) are tracked too, from 2026-12-07.
 
 # Local config overrides
 config/settings.local.yaml
