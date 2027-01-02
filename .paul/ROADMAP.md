@@ -947,12 +947,12 @@ and how far a simple sleeve gets you.
 
 **Plans** (reordered 2027-01-02, when the user chose Render and Supabase; the December order started with FastAPI and React):
 - [ ] 20-01: View-only console on Render, with a Supabase login, reading what the PC publishes. Done when it opens on the iPad with the PC off. **Live since 2027-01-02, with the hourly task on; being closed next:** the test with the PC off is left
-- [ ] 20-10 (planned, on hold until 20-01 closes): A more professional look (scroll bars, buttons, date slider), written interface rules, and browser checks that run by themselves
-- [ ] 20-08 (planned, on hold until 20-01 closes, then after 20-10): A phone layout for the Console page: chart, suggested orders, then tickers, each of which collapses, with a clearer page menu and a full-screen chart
-- [ ] 20-03: A refresh button: the site leaves a request in Supabase, and the PC refreshes from Gateway and publishes again
+- [ ] 20-10 (overnight, 2027-01-03): A more professional look (scroll bars, buttons, date slider), written interface rules, and browser checks that run by themselves
+- [ ] 20-08 (overnight, after 20-10): A phone layout for the Console page: chart, suggested orders, then tickers, each of which collapses, with a clearer page menu and a full-screen chart
+- [ ] 20-03 (next after the overnight run, user 2027-01-02): A refresh button: the site leaves a request in Supabase, and the PC refreshes from Gateway and publishes again
 - [ ] 20-09 (only if still wanted after 20-08): A short summary page laid out for a phone: book value, the day's change, positions, suggested orders and last updated
-- [ ] 20-02: Saving from the site: approvals, summaries and views go to Supabase tables, and the PC merges them into the ledger
-- [ ] 20-04 (proposed next after 20-08, as the user would use it most on a phone): The finance dashboard, laid out for a phone from the start, view only, in the same Supabase project and behind the same login. Full transactions may be uploaded, without account numbers
+- [ ] 20-02 (low priority, user 2027-01-02): Saving from the site: approvals, summaries and views go to Supabase tables, and the PC merges them into the ledger
+- [ ] 20-04 (overnight if there is time, with invented numbers; real data needs its own yes): The finance dashboard as a page beside Themes, Calls and Conviction, laid out for a phone from the start, view only, in the same Supabase project and behind the same login. Full transactions may be uploaded, without account numbers
 - [ ] 20-05: Orders from any device, paper first: approve or resize suggested orders on the site, and a small order sender on the PC checks and sends them through Gateway. The daily rebalance moves into the sender and waits for approval, so opening a dashboard no longer sends orders
 - [ ] 20-06: Gateway away from the PC: decide between a small always-on server and a broker with a web API
 - [ ] 20-07: Hosted scoring through the Claude API, or a queue for Claude Code on the PC
