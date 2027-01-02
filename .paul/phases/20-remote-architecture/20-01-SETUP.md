@@ -14,6 +14,7 @@ These are the steps only you can do, because they create accounts in your name. 
 | 1. Private repo | A private place for the site's code | 2 minutes |
 | 2. Render | An account that can read that one repo | 5 to 10 minutes |
 | 3. Supabase | The data store and the login | 15 minutes |
+| 4. Go live | The site on Render, fed by this PC every hour | 20 minutes, once the checks pass |
 
 ## Part 1: The private repo
 
@@ -136,6 +137,68 @@ Open [Account, then Security](https://supabase.com/dashboard/account/security) a
 ### What comes later
 
 **The authenticator code for the site itself.** Supabase has no button for this. Our login page will show you a code to scan the first time you use it.
+
+## Part 4: Go live
+
+Do this after the `portfolio-site` pull request is merged. Nothing is uploaded to Supabase until step 3.
+
+### 1. Look at what will be uploaded
+
+```powershell
+cd "$env:USERPROFILE\Repos\portfolio-site"; & "..\venv-portfolio\Scripts\python.exe" -m publisher.publish --list
+```
+
+This sends nothing. It names every file that would go. Check that you are happy with the list.
+
+### 2. Know what it includes
+
+The list covers your personal portfolio's holdings and trades, the paper account, prices, theme scores and the call transcripts. It leaves out the raw broker exports and the order logs. All of it goes to the private storage that only the publisher and the site can read.
+
+### 3. Send it once
+
+```powershell
+cd "$env:USERPROFILE\Repos\portfolio-site"; & "..\venv-portfolio\Scripts\python.exe" -m publisher.publish --apply
+```
+
+It should end with "published".
+
+### 4. Create the site on Render
+
+1. Open the [Render dashboard](https://dashboard.render.com) and press **New**, then **Blueprint**.
+2. Press **Connect** beside `portfolio-site`. If it is not listed, give Render access to it as in Part 2.
+3. Render asks for five values:
+
+   | Name | What to enter |
+   |---|---|
+   | `SUPABASE_URL` | The same as in the `.env` file |
+   | `SUPABASE_PUBLISHABLE_KEY` | The same as in the `.env` file |
+   | `SUPABASE_SITE_EMAIL` | The `+site` address |
+   | `SUPABASE_SITE_PASSWORD` | The `+site` password, from your password manager |
+   | `SITE_OWNER_EMAIL` | Your normal email, the one you will sign in with |
+
+4. Check that the plan says **Free**, then press **Deploy Blueprint**. The first build takes several minutes.
+
+### 5. Sign in straight away
+
+Open the address Render shows, ending in `.onrender.com`. Sign in with your email and the password you made for yourself. The first time, it shows a code to scan with your authenticator app.
+
+**Do this as soon as the site is up.** Until the authenticator is set up, your password alone would be enough to set up one.
+
+### 6. Turn on the hourly task
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\Repos\portfolio-site\publisher\install_task.ps1"
+```
+
+It runs at 25 minutes past each hour while you are signed in to Windows. To stop it, run the same line with `-Remove` at the end.
+
+### 7. The real test
+
+1. On the iPad, sign in and open Console, Themes and a call's transcript.
+2. Try to save a view and to refresh the orders. Both should say "View only on the website".
+3. Shut this PC down, wait 20 minutes and open the site again. The first page takes a minute or more to wake.
+
+**Check:** the line at the bottom of each page says when the data was published.
 
 ## When something looks different
 
