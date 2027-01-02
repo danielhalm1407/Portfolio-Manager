@@ -1,11 +1,16 @@
 """
-Keep the call transcripts in step between computers, through the private repo Portfolio-Manager-data.
+Keep the call transcripts and the personal portfolio in step between computers, through the private
+repo Portfolio-Manager-data.
 
-Why this exists: this repo is public and the transcripts are other publishers' copyrighted text, so
-git ignores them here and a fresh clone has none. The private repo carries them instead:
+Why this exists: this repo is public, the transcripts are other publishers' copyrighted text and the
+personal book is personal, so git ignores them here and a fresh clone has none. The private repo
+carries them instead:
 
     data/raw/commentary/        <->  raw/commentary/         transcripts and article notes
     data/processed/commentary/  <->  processed/commentary/   passages, scoring packs and proposals
+    data/processed/saved_portfolios/personal/  <->  personal/processed/saved_portfolios/personal/
+    data/processed/price_packets/              <->  personal/processed/price_packets/
+    data/raw/market/personal_* and ibkr_personal_*  <->  personal/raw/market/
 
 The score ledger (data/processed/theme_scores/) is tracked in THIS repo and is not handled here.
 
@@ -20,8 +25,8 @@ side that changed wins. If both changed, or there is no record, it is reported a
 transcript in raw/ is never overwritten, because data/raw/ is append-only and scores quote it.
 Deletions are not carried across: a file deleted on one computer comes back from the other.
 
-Bank data cannot get in: only the two folders above are read, only .md, .json and .jsonl files, and
-any path naming the Trading 212 export folder is refused. Before a push, the repo is also checked to
+Bank data cannot get in: only the folders above are read, only .md, .json and .jsonl files (and .csv
+for the personal portfolio, whose files carry no bank details), and any path naming the Trading 212 export folder is refused. Before a push, the repo is also checked to
 be private.
 
 Usage:
@@ -49,13 +54,28 @@ sys.path.insert(0, str(REPO / "src"))
 
 from portutils.utils.config import SETTINGS  # noqa: E402
 
-# Folder in the private repo -> folder here. Nothing outside these two is ever read or written.
+# Folder in the private repo -> folder here. Nothing outside these is ever read or written.
 FOLDERS = {
     "raw/commentary": REPO / "data" / "raw" / "commentary",
     "processed/commentary": REPO / "data" / "processed" / "commentary",
+    # The personal portfolio (2027-01-02, user): untracked in this public repo from that day.
+    "personal/processed/saved_portfolios/personal": REPO / "data" / "processed" / "saved_portfolios" / "personal",
+    "personal/processed/price_packets": REPO / "data" / "processed" / "price_packets",
+    # Shared with public price files, so allowed() takes only the personal download folders.
+    "personal/raw/market": REPO / "data" / "raw" / "market",
 }
+# The download folders under data/raw/market that belong to the personal portfolio.
+PERSONAL_PULLS = ("personal/raw/market/personal_", "personal/raw/market/ibkr_personal_")
+# One made-up file per folder that git must ignore before anything is copied in (see sync).
+MUST_BE_IGNORED = [
+    "raw/commentary/check.md", "processed/commentary/check.md",
+    "personal/processed/saved_portfolios/personal/check.csv", "personal/processed/price_packets/check.csv",
+    "personal/raw/market/personal_check/check.csv", "personal/raw/market/ibkr_personal_check/check.csv",
+]
 # An allowlist, so a stray CSV or PDF statement dropped into a transcript folder stays behind.
 SUFFIXES = {".md", ".json", ".jsonl"}
+# The personal book and its prices are CSV files, so those folders alone may carry them.
+PERSONAL_SUFFIXES = {".csv", ".json"}
 # The Trading 212 exports carry bank details. Refused by name as a second guard.
 DENIED = "portfolio history"
 # The hashes at the last sync. Kept inside the clone's .git folder: it describes this computer's
@@ -64,7 +84,13 @@ RECORD = pathlib.Path(".git") / "commentary-sync.json"
 
 
 def allowed(rel: str) -> bool:
-    return pathlib.PurePosixPath(rel).suffix.lower() in SUFFIXES and DENIED not in rel.lower()
+    if DENIED in rel.lower():
+        return False
+    # data/raw/market also holds tracked, public price files: only the personal pulls leave it.
+    if rel.startswith("personal/raw/") and not rel.startswith(PERSONAL_PULLS):
+        return False
+    suffixes = PERSONAL_SUFFIXES if rel.startswith("personal/") else SUFFIXES
+    return pathlib.PurePosixPath(rel).suffix.lower() in suffixes
 
 
 def hash_folder(root: pathlib.Path, prefix: str) -> dict[str, str]:
@@ -91,8 +117,9 @@ def plan(here: dict[str, str], repo: dict[str, str], base: dict[str, str]) -> di
             decisions[rel] = "in"
         elif r is None:
             decisions[rel] = "out"
-        elif rel.startswith("raw/"):
-            # Append-only: scores quote the transcript as first saved, so a person decides.
+        elif rel.startswith(("raw/", "personal/raw/")):
+            # Append-only: scores quote the transcript as first saved, so a person decides. Raw price
+            # downloads are never edited either: each pull gets a new folder.
             decisions[rel] = "conflict"
         elif h == b:
             # Unchanged here since the last sync, so the change came from the other computer.
@@ -189,8 +216,8 @@ def sync(clone: pathlib.Path, url: str, apply: bool) -> int:
         return 1 if counts["conflict"] else 0
 
     # PUBLIC REPO GUARD: stop if an edit to .gitignore would let git track what is about to land.
-    if not all(is_ignored(root / "check.md") for root in FOLDERS.values()):
-        print("stopped: this public repo would track the transcripts; restore its .gitignore lines")
+    if not all(is_ignored(here_path(rel)) for rel in MUST_BE_IGNORED):
+        print("stopped: this public repo would track private files; restore its .gitignore lines")
         return 1
     # Checked before copying out, so nothing is even committed for a repo that has become public.
     if counts["out"] and not is_private(url):
@@ -206,7 +233,7 @@ def sync(clone: pathlib.Path, url: str, apply: bool) -> int:
     if counts["out"]:
         # Only the folders that exist: git refuses to add a path it cannot find.
         git(clone, "add", "--", *[p for p in FOLDERS if (clone / p).is_dir()])
-        git(clone, "commit", "--quiet", "-m", f"data: sync {counts['out']} commentary files")
+        git(clone, "commit", "--quiet", "-m", f"data: sync {counts['out']} files")
 
     # What both sides now agree on. A conflict keeps its old entry, so it is still one next time.
     agreed = {rel: (repo if d == "in" else here)[rel] for rel, d in decisions.items() if d != "conflict"}
@@ -224,7 +251,7 @@ def sync(clone: pathlib.Path, url: str, apply: bool) -> int:
 
 def main() -> int:
     settings = SETTINGS.get("commentary") or {}
-    ap = argparse.ArgumentParser(description="Sync call transcripts with the private data repo.")
+    ap = argparse.ArgumentParser(description="Sync transcripts and the personal portfolio with the private data repo.")
     ap.add_argument("--clone", type=pathlib.Path, default=settings.get("data_repo"),
                     help="the private repo's folder on this computer (default: commentary.data_repo)")
     ap.add_argument("--apply", action="store_true", help="pull, copy and push (default: dry run)")
