@@ -13,7 +13,7 @@ These are the steps only you can do, because they create accounts in your name. 
 |---|---|---|
 | 1. Private repo | A private place for the site's code | 2 minutes |
 | 2. Render | An account that can read that one repo | 5 to 10 minutes |
-| 3. Supabase | The data store and the login | Follows in a later update to this guide |
+| 3. Supabase | The data store and the login | 15 minutes |
 
 ## Part 1: The private repo
 
@@ -60,6 +60,82 @@ Leave your other repos out. Render does not need them: it downloads the dashboar
 ### What happens on Render later
 
 This is for information only. In Task 7 you will press **New > Blueprint**, press **Connect** beside `portfolio-site`, check the list of what it will create, and press **Deploy Blueprint**. A Blueprint is a file in the repo, `render.yaml`, that describes the site, so there are no settings to fill in by hand except the secrets.
+
+## Part 3: Supabase
+
+[Supabase](https://supabase.com) will hold the files this PC uploads, and check the login. It does not connect to GitHub or to Render. Each of them signs in to it with its own password.
+
+### What goes where
+
+| Detail | Secret? | Where you put it |
+|---|---|---|
+| Project URL | No | The `.env` file on this PC |
+| Publishable key, starts `sb_publishable_` | No, it only identifies the project | The `.env` file on this PC |
+| `publisher` password | **Yes** | Password manager, and the `.env` file on this PC |
+| `site` password | **Yes** | Password manager. It goes into Render in Task 7 |
+| Your own login password | **Yes** | Password manager only |
+| Database password | **Yes** | Password manager only |
+| Secret key, starts `sb_secret_`, or `service_role` | **Yes, the most of all** | Nowhere. Do not copy it: it ignores every permission rule, and this plan never uses it |
+
+`.env` is a plain text file in the `Portfolio-Manager` folder on this PC. Git is set to ignore it, so it never goes to GitHub.
+
+### Create the project
+
+1. Open [supabase.com/dashboard](https://supabase.com/dashboard) and sign in as you do for the rental app.
+2. Press **New project**. Use your existing organisation. The free plan allows two active projects, and this is the second.
+3. **Name:** `portfolio`.
+4. **Database password:** press the generate button and save it in your password manager.
+5. **Region:** pick the exact region **West Europe (London)**, not the general "Europe" choice. It cannot be changed later.
+6. If it offers options about the Data API or row-level security, leave the Data API on and turn on automatic row-level security if you see it. That means new tables start locked.
+7. Create it, and wait a minute or two until it is ready.
+
+### Close sign-up
+
+1. Open [the sign-in settings](https://supabase.com/dashboard/project/_/auth/providers) and choose the `portfolio` project if asked.
+2. Turn off **Allow new users to sign up**, and save.
+3. Leave the **Email** provider on. It is how all three logins work.
+
+### Make the three logins
+
+Open [Authentication, then Users](https://supabase.com/dashboard/project/_/auth/users). Press **Add user**, and choose the option that creates a user with a password rather than sending an invitation. Tick the option to confirm the user automatically. Do this three times:
+
+| Login | Email to use | What it is for |
+|---|---|---|
+| You | Your normal email | Opening the site |
+| `publisher` | Your email with `+publisher` before the `@` | This PC, to upload |
+| `site` | Your email with `+site` before the `@` | Render, to read |
+
+Give each a different password of 30 or more letters and numbers from your password manager. Leave out symbols, because some of them confuse the `.env` file. The `+` addresses still reach your own inbox, so nobody else can claim them.
+
+**Check:** the list shows three users.
+
+### Put four details on this PC
+
+1. Open the file with this command:
+
+   ```powershell
+   notepad "$env:USERPROFILE\Repos\Portfolio-Manager\.env"
+   ```
+
+2. Open [the project's API keys page](https://supabase.com/dashboard/project/_/settings/api-keys/) for the publishable key. The **Connect** button at the top of the project shows the project URL.
+3. Fill in the four blanks straight after each `=`, with no spaces or quotation marks. Then save and close.
+
+   ```
+   SUPABASE_URL=
+   SUPABASE_PUBLISHABLE_KEY=
+   SUPABASE_PUBLISHER_EMAIL=
+   SUPABASE_PUBLISHER_PASSWORD=
+   ```
+
+4. Say **"Supabase is ready"** in the chat. Do not paste any of the values.
+
+### Protect your Supabase account
+
+Open [Account, then Security](https://supabase.com/dashboard/account/security) and turn on **Multi-factor authentication**. Save the ten recovery codes in your password manager: they are shown once.
+
+### What comes later
+
+**The authenticator code for the site itself.** Supabase has no button for this. Our login page will show you a code to scan the first time you use it.
 
 ## When something looks different
 

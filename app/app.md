@@ -36,6 +36,7 @@ For the accounting explanation, read [orders, fills and the book](../src/portuti
 | Stop | Start menu → **Stop portfolio console**, or `python app/stop_console.py` |
 | Re-make the shortcuts | `python app/install_shortcuts.py` (after moving the repo) |
 
+- **View only:** with the environment variable `CONSOLE_READ_ONLY=1`, nothing can be saved, no job can start and no order can be sent. Each such button answers "View only on the website". It is for the hosted copy ([plan 20-01](../.paul/phases/20-remote-architecture/20-01-PLAN.md)) and is off unless set.
 - [start_console.py](start_console.py) stops whatever console is on port 8050, starts [main.py](main.py) in its own window, and opens the browser once the page answers.
 - [stop_console.py](stop_console.py) stops only a console process (checked by its command line), never another program on the port.
 - [main.py](main.py) builds the Dash app with `use_pages=True`. The pages are in [pages/](pages/): [pages/portfolio.py](pages/portfolio.py) is the console at `/` **and** the pop-out chart window at `/chart` (the same layout with every panel but the chart hidden).

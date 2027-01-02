@@ -10,6 +10,7 @@ rule is that ``portutils`` stays import-safe.
 
 from __future__ import annotations
 
+import functools
 import json
 import socket
 from datetime import datetime
@@ -44,6 +45,31 @@ TWS_HOST, TWS_PORT, REFRESH_CLIENT_ID = "127.0.0.1", 7497, 171
 # Lines that need a contract spec (non-US listing, or no market-data subscription) and so are
 # left out of the quick Refresh pull. They keep showing "—" until the live account feed lands.
 NON_US = {"BARC", "HSBA", "5MVL", "AINF", "CSPX"}
+
+
+def _writer(refusal=None):
+    # ============================================================================
+    # MARKS A FUNCTION THAT WRITES A FILE OR STARTS A JOB (plan 20-01). With
+    # config.CONSOLE_READ_ONLY on, the function body never runs:
+    #   refusal given   its caller already shows a message, so return the refusal in
+    #                   the shape that caller expects, e.g. (False, message)
+    #   no refusal      a save whose caller assumes success: raise ReadOnlyError, which
+    #                   app/main.py turns into a "View only" pop-up. Returning quietly
+    #                   would let the page say "Saved" when nothing was.
+    # With the switch off this only passes the call through.
+    # tests/test_read_only_console.py fails if a function here writes without this mark.
+    # ============================================================================
+    def mark(fn):
+        @functools.wraps(fn)
+        def guarded(*args, **kwargs):
+            # Read at call time, so the switch has one home and tests can turn it on.
+            if config.CONSOLE_READ_ONLY:
+                if refusal is None:
+                    raise config.ReadOnlyError()
+                return refusal(config.READ_ONLY_MESSAGE)
+            return fn(*args, **kwargs)
+        return guarded
+    return mark
 
 
 # Parsed CSVs, keyed by (path, modification time): a watch-list or chart redraw re-read the same
@@ -203,6 +229,7 @@ def load_colour_overrides() -> dict:
     return config.theme_colour_overrides()
 
 
+@_writer()
 def save_theme_overrides(overrides: dict | None = None, colours: dict | None = None) -> None:
     """Write the machine-owned overrides file. themes.yaml is never touched.
 
@@ -316,6 +343,7 @@ def ib_window(start, end, today=None) -> tuple[str, str]:
     return duration, end_date
 
 
+@_writer(lambda msg: (False, msg))
 def refresh_prices(symbols, start=None, end=None, sources=("ibkr", "yahoo")) -> tuple[bool, str]:
     """Pull daily closes for [start, end] into a NEW stamped file. Returns (ok, message).
 
@@ -454,6 +482,7 @@ def _pull_yahoo(symbols, start, end) -> tuple[pd.DataFrame | None, str]:
     return out.dropna(how="all").astype(float), ""
 
 
+@_writer(lambda msg: msg)
 def refresh_reference_levels() -> str:
     """Re-run fetch_reference_levels.py (Yahoo closes for the themes page's targets); a one-line note."""
     import subprocess
@@ -487,6 +516,7 @@ def load_views() -> list:
         return [_views.DEFAULT_VIEW]
 
 
+@_writer()
 def save_views(views: list) -> None:
     body = yaml.safe_dump(_views.user_views_dict(views), sort_keys=False, allow_unicode=True)
     config.CONSOLE_VIEWS_PATH.write_text(
@@ -501,6 +531,7 @@ def load_library() -> dict:
     return _pf.load_library(builtin, user)
 
 
+@_writer()
 def save_user_portfolio(p) -> None:
     """Add or replace one USER portfolio. Built-ins are never written here."""
     user = dict(config.console_portfolios().get("portfolios") or {})
@@ -926,6 +957,7 @@ def call_meta(doc_id: str) -> dict | None:
             "doc_title": doc.get("title", ""), "source_label": labels.get(key) or doc.get("show", key)}
 
 
+@_writer()
 def append_score_row(row) -> None:
     """Append one ScoreRow to the ledger. Never rewrites: the newest row for a cell wins on read."""
     import json
@@ -976,6 +1008,7 @@ def latest_job_status() -> dict | None:
     return None
 
 
+@_writer(lambda msg: (False, msg))
 def start_scoring_job(spec) -> tuple[bool, str]:
     # ============================================================================
     # START ONE JOB as a detached background process. Returns (started, message).
@@ -1004,6 +1037,7 @@ def start_scoring_job(spec) -> tuple[bool, str]:
     return True, f"Started: {spec.label or spec.job_id}"
 
 
+@_writer(lambda msg: (None, msg))
 def ask_to_score(spec, n_calls: int) -> tuple[dict | None, str]:
     # ============================================================================
     # WHAT THE START BOX NEEDS (components/score_dialog.py): the job, and its rough
@@ -1121,6 +1155,7 @@ def summary_versions(row_id: str) -> list[dict]:
     return sorted(rows, key=lambda r: r["created"], reverse=True)
 
 
+@_writer()
 def save_summary_version(row_id: str, text: str, replace: str | None = None) -> str:
     """Append one user summary version; returns its name ("Summary N", or `replace` when replacing)."""
     from datetime import timezone
@@ -1146,6 +1181,7 @@ APPROVALS = ROOT / "data" / "processed" / "theme_scores" / "approvals.jsonl"
 JUSTIFICATIONS = ROOT / "data" / "processed" / "theme_scores" / "justification_versions.jsonl"
 
 
+@_writer()
 def _append_jsonl(path: Path, row: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as f:
@@ -1166,6 +1202,7 @@ def text_approved(kind: str, key: str, text: str) -> bool:
     return bool(last and last.get("approved"))
 
 
+@_writer()
 def set_text_approved(kind: str, key: str, text: str, approved: bool) -> None:
     """Append an approval (or its withdrawal) for this exact text."""
     _append_jsonl(APPROVALS, {"kind": kind, "key": key, "text": text, "approved": bool(approved),
@@ -1178,6 +1215,7 @@ def justification_text(key: str, model_text: str) -> tuple[str, bool]:
     return (edits[-1]["text"], True) if edits else (model_text, False)
 
 
+@_writer()
 def save_justification(key: str, text: str) -> None:
     """Append the user's edited justification for one answer (cell key)."""
     _append_jsonl(JUSTIFICATIONS, {"key": key, "text": text, "author": "user", "created": _utc_now()})

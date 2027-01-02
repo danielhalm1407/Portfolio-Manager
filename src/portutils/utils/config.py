@@ -21,6 +21,26 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 EIA_API_KEY = os.getenv("EIA_API_KEY")
 FRED_API_KEY = os.getenv("FRED_API_KEY")
 
+# --- View-only switch for the hosted console (plan 20-01) ---
+# Set CONSOLE_READ_ONLY=1 where the console is hosted: nothing can then be saved, no job can start
+# and no order can be sent. Off when unset, which is how the console runs on the PC. Any value
+# except a plain "off" word counts as on, so a typing mistake on the host locks the site rather
+# than opening it. Read through this module at call time, so one switch covers every writer.
+CONSOLE_READ_ONLY = (os.getenv("CONSOLE_READ_ONLY") or "").strip().lower() not in ("", "0", "false", "no", "off")
+# The one sentence every refused button answers with.
+READ_ONLY_MESSAGE = "View only on the website"
+
+
+class ReadOnlyError(RuntimeError):
+    """A save was refused because CONSOLE_READ_ONLY is on.
+
+    Lives here, not in app/, because the console's data module can be imported under two names
+    (`console_data` and `app.console_data`), and each copy would then have a class of its own.
+    """
+
+    def __init__(self):
+        super().__init__(READ_ONLY_MESSAGE)
+
 # --- Project settings (from config/settings.yaml) ---
 _settings_path = PROJECT_ROOT / "config" / "settings.yaml"
 if _settings_path.exists():
