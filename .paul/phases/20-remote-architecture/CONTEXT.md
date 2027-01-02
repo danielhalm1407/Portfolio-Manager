@@ -7,6 +7,8 @@ about: "Portfolio-Manager"
 
 # Phase 20: Remote architecture
 
+> **Updated 2027-01-02.** The user chose Render for the site and Supabase for its data and login, with the home PC publishing. That replaces the recommendation in section 3, the three-tier target in section 3b and the order of plans in section 7. The current plan is [20-01](20-01-PLAN.md), and the [roadmap](../../ROADMAP.md) has the order. Sections 1 to 7 are kept as the reasoning at the time, except for the update at the end of section 5.
+
 Written 2026-12-18 from the user's request: run the engine "from any device, including sending and receiving orders, but most importantly the analysis and the decisions". It is also deliberate practice in remote hosting with a Python back end. This is a second version of the app, not a change to the local console, which keeps working as it does. See [the roadmap](../../ROADMAP.md), milestone v0.6.
 
 Facts about vendors below are as known on 2026-12-18 and marked **(verify)** where a phase must check them against current docs before building on them.
@@ -134,6 +136,39 @@ That is substantial, but most of it is broker-neutral in shape (`Book`, `Fill`, 
 - **Then:** evaluate one REST broker against that interface on paper.
 - **Decide** with both in hand, rather than now.
 
+**Checked on 2027-01-02:**
+- **Render cannot hold Gateway** on its free plan, because Gateway has to run all the time. It needs an always-on computer or a small server.
+- **IBC was retired on 2026-09-01** and [its repo is archived](https://github.com/IbcAlpha/IBC). The [ib-gateway-docker](https://github.com/gnzsnz/ib-gateway-docker) image, which uses it, was still being updated in December 2026.
+- **A login with two-factor approval is still needed about once a week**, and a server would have to store the IBKR password.
+- **The Web API does not avoid this.** IBKR's [FAQ](https://www.interactivebrokers.ie/support/faq/content/make-requests-ibkr-without-running-56690654) says individual accounts must go through its own gateway program.
+- **So Gateway stays on the home PC for now**, and the PC publishes what it reads. Plan 20-06 returns to this.
+
+## 5a. Orders from the hosted site, with Gateway on the home PC
+
+Chosen by the user on 2027-01-02: everything is hosted remotely except IB Gateway, which stays on a home PC that is always on. The two fit together. The dashboard does not need to run on the PC, because only a small program there has to talk to Gateway. Gateway keeps accepting connections from its own computer only.
+
+```
+phone or laptop -> site on Render -> order request in Supabase
+                                            ^
+                                            | the PC asks for new requests every few seconds
+                                     order sender on the PC -> IB Gateway -> IBKR
+```
+
+1. The site shows the suggested orders that the PC published. The user ticks some, changes their size if wanted, and approves them with a fresh authenticator code. New orders cannot be entered.
+2. The site saves an order request. It cannot send an order itself.
+3. The order sender on the PC collects the request, checks it again and sends it through the existing order code.
+4. The result goes back to Supabase, and the site shows it: sent, filled, or refused with the reason.
+
+**Safety rules for plan 20-05:**
+- Paper account first. A real account needs the same written approval in config as today.
+- The PC makes the final checks: account, maximum order value, and current prices and positions. It never trusts the site's numbers.
+- Each request has its own id and is sent once at most, even after a restart or a lost connection.
+- A request expires after a few minutes, so an old one cannot go out when the PC comes back on.
+- One sender only. The daily rebalance moves into it and waits for approval, so opening a dashboard no longer sends orders.
+- The site shows when the PC and Gateway last checked in, and blocks approval when either is offline.
+
+**What it depends on:** the PC being on and online, and a Gateway login with two-factor approval about once a week. The user will approve it on their phone; test this once away from home before 20-05 **(verify)**.
+
 ## 5b. Trader Workstation from the tablet
 
 Trader Workstation, which the user mentioned, is a desktop app. On a tablet the user runs the IBKR app for manual trading. Orders from this engine on a tablet therefore come through the hosted app, sent by the always-on Gateway or a REST broker, not through TWS on the tablet.
@@ -155,6 +190,6 @@ Trader Workstation, which the user mentioned, is a desktop app. On a tablet the 
 
 ## Open questions for the user
 
-- Budget for always-on hosting (a VM for IB Gateway is the one recurring cost)?
-- Is Cloud Run acceptable as the main host, or is staying on Render preferred?
+- Budget for always-on hosting (a VM for IB Gateway is the one recurring cost)? Needed only for plan 20-06.
+- ~~Is Cloud Run acceptable as the main host, or is staying on Render preferred?~~ Render (user, 2027-01-02).
 - Which accounts must be reachable remotely: paper only at first, or live?
