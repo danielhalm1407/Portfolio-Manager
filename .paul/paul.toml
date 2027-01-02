@@ -21,9 +21,9 @@ status = "in_progress"
 plans_completed = 2
 
 [loop]
-position = "APPLY"
-plan = "10-09"
-plan_path = "phases/10-deployment-web-app/10-09-PLAN.md"
+position = "PLAN"
+plan = "20-08"
+plan_path = "phases/20-remote-architecture/20-08-PLAN.md"
 
 [satellite]
 groom = true
@@ -31,4 +31,4 @@ groom = true
 [stats]
 total_plans = 29
 total_phases = 15
-last_activity = "2026-12-06T00:00:00Z"
+last_activity = "2027-01-02T15:00:00Z"
