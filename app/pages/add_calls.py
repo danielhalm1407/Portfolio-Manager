@@ -6,9 +6,10 @@ LAYOUT AND STATE — spec: app/research_pages.md · plan: .paul/phases/17-theme-
 Opened from "+ Add calls" on the Themes and Calls toolbars.
 
   table     one row per podcast in config/sources.yaml: a tick box, the show, what is on this
-            machine already, how many new episodes the feed has, and how a transcript is got.
-            The feed check (src/pipelines/check_sources.py) fills the last three columns after the
-            page opens; a show whose check fails is greyed out with the reason.
+            machine already, how many new episodes the feed has, what the feed publishes (with a
+            link to it), and how the text is got. The feed check (src/pipelines/check_sources.py)
+            fills the last four columns after the page opens; a show whose check fails is greyed out
+            with the reason.
   newsletters  a last, always-disabled row: they come in through Claude with the Gmail connector
             (plan 09-03), not a script.
   select all   one tick box in the tick column's header, three states (skill tick-box-select-all):
@@ -42,7 +43,18 @@ from portutils.research import jobs  # noqa: E402
 dash.register_page(__name__, path="/calls/add", name="Add calls", title="Add calls")
 
 # How each transcript method reads on the page.
-_METHOD_LABEL = {"feed_tag": "Feed transcript", "show_notes": "Show notes", "whisper": "Local Whisper"}
+_METHOD_LABEL = {"feed_tag": "Transcript file in the feed", "show_notes": "Copied from the show notes",
+                 "whisper": "Transcribed here from audio"}
+# The same three in full, under the table.
+_METHOD_HELP = [
+    ("feed_tag", "the publisher attaches a transcript to each episode, so it is quick."),
+    ("show_notes", "the publisher pastes the transcript into the episode description, so it is quick."),
+    ("whisper", "the feed has audio only, so this computer downloads it and turns speech into text with "
+                "Whisper. Slower, and names can be misspelt. Needs Whisper and ffmpeg installed."),
+]
+_SCORE_LABEL = " Score the new calls after pulling (Claude Code)"
+_NO_CLAUDE = (" Score the new calls after pulling: needs the Claude Code command-line tool. Install it, run "
+              "claude once to sign in, then restart this console.")
 
 
 def layout():
@@ -62,6 +74,8 @@ def layout():
         ]),
         html.Div(className="addc-body", children=[
             dcc.Loading(html.Div(id="addc-table"), type="dot", color="#2f6fde"),
+            html.Ul(className="addc-help", children=[
+                html.Li([html.B(_METHOD_LABEL[m]), ": " + text]) for m, text in _METHOD_HELP]),
             html.Div(className="addc-single", children=[
                 html.B("Or choose individual calls"),
                 # Sized through their wrappers: the dropdown's own class lands on an inner element.
@@ -73,7 +87,7 @@ def layout():
             ]),
             html.Div(className="addc-actions", children=[
                 dcc.Checklist(id="addc-score", className="addc-score",
-                              options=[{"label": " Score the new calls after pulling (Claude Code)",
+                              options=[{"label": _SCORE_LABEL if claude else _NO_CLAUDE,
                                         "value": "on", "disabled": not claude}],
                               value=["on"] if claude else []),
                 html.Button("Start", id="addc-start", n_clicks=0, className="qp-btn qp-btn-primary addc-start"),
@@ -93,6 +107,14 @@ def _row_state(res: dict | None) -> tuple[bool, str, str, str]:
     method = res.get("working_method", "")
     note = f"newest {res['newest_date']}: {res['newest'][:60]}" if res.get("newest") else ""
     return True, str(res.get("new", 0)), _METHOD_LABEL.get(method, method), note
+
+
+def _feed_cell(res: dict | None):
+    # What the feed publishes, and a link to the public RSS feed itself.
+    if res is None:
+        return "…"
+    link = html.A("RSS", href=res["feed_url"], target="_blank", rel="noreferrer", className="qp-link")
+    return [res["carries"] + " · ", link] if res.get("carries") else link
 
 
 @dash.callback(
@@ -121,7 +143,7 @@ def render_table(_recheck, checks):
                          className="tri", title="Select / deselect all", **{"data-state": state}),
                 className="tick-cell"),
         html.Th("Show"), html.Th("On this machine to"), html.Th("New in feed", className="num"),
-        html.Th("Transcript"), html.Th("Feed check"),
+        html.Th("Feed"), html.Th("How we get the text"), html.Th("Newest episode, or what is missing"),
     ])
     rows = []
     for s in sources:
@@ -133,6 +155,7 @@ def render_table(_recheck, checks):
             html.Td(s["name"], className="addc-name"),
             html.Td(s["on_disk_latest"] or "nothing yet"),
             html.Td(new, className="num"),
+            html.Td(_feed_cell(results.get(s["key"])), className="addc-feed"),
             html.Td(method),
             html.Td(note, className="addc-note", title=note),
         ]))
@@ -141,7 +164,7 @@ def render_table(_recheck, checks):
         html.Td(dcc.Checklist([{"label": "", "value": "gmail", "disabled": True}], [],
                               id={"type": "addc-row", "key": "gmail"}, className="osel"), className="tick-cell"),
         html.Td("Newsletters (Gmail)", className="addc-name"), html.Td("—"), html.Td("—", className="num"),
-        html.Td("Claude + Gmail connector"),
+        html.Td("Email"), html.Td("Claude + Gmail connector"),
         html.Td("Not scriptable: comes in through Claude with Gmail (plan 09-03)", className="addc-note"),
     ]))
     return html.Table([html.Thead(head), html.Tbody(rows)], className="addc-table")

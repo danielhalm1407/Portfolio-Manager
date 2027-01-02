@@ -425,7 +425,18 @@ body.persp-resizing { user-select: none; cursor: col-resize; }
     .persp-view-btn { opacity: 1; }
 }
 /* ---- Add calls page (plan 17-10). ---- */
-.addc-body { padding: 14px 18px; max-width: 1100px; }
+/* Dash's own controls take the console's dark colours from style.css. The Calls and Add calls pages are
+   white, so their search box, dropdowns and menus go light. Set on body, because a menu can be drawn
+   outside the page's own element. */
+body:has(.calls-page) {
+    --Dash-Text-Primary: #1f2328; --Dash-Text-Strong: #1f2328; --Dash-Text-Weak: #656d76; --Dash-Text-Disabled: #9aa3ad;
+    --Dash-Stroke-Strong: #c3c8cf; --Dash-Stroke-Weak: #e3e6ea; --Dash-Fill-Inverse-Strong: #ffffff;
+    --Dash-Fill-Interactive-Strong: #2f6fde; --Dash-Fill-Interactive-Weak: rgba(47, 111, 222, .08);
+    --Dash-Fill-Primary-Hover: rgba(15, 23, 42, .05); --Dash-Fill-Primary-Active: rgba(15, 23, 42, .09);
+    --Dash-Fill-Disabled: #f0f2f4; }
+.addc-body { padding: 14px 18px; max-width: 1320px; }
+.addc-feed { white-space: nowrap; }
+.addc-help { margin: 10px 0 0; padding-left: 18px; color: var(--t-muted); font-size: 12px; line-height: 1.5; }
 .addc-table { border-collapse: collapse; width: 100%; font-size: 12.5px; background: #fff; }
 .addc-table th { text-align: left; font-weight: 600; color: var(--t-muted); border-bottom: 1px solid var(--t-line); padding: 6px 8px; }
 .addc-table td { border-bottom: 1px solid #eef0f3; padding: 6px 8px; }

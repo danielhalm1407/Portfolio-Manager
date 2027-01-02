@@ -66,12 +66,12 @@ def _whisper_ready() -> str | None:
     try:
         import faster_whisper  # noqa: F401 — import is the check
     except ImportError:
-        return "faster-whisper not installed (pip install -e .[transcribe])"
+        return "Whisper is not installed (pip install -e .[transcribe])"
     # The conda env keeps ffmpeg in Library/bin, which is on PATH only in an activated shell; the
     # console started from a shortcut still finds it there (regenerate_job.py adds it for ingest).
     conda_bin = str(pathlib.Path(sys.executable).parent / "Library" / "bin")
     if not (shutil.which("ffmpeg") or shutil.which("ffmpeg", path=conda_bin)):
-        return "ffmpeg not on PATH"
+        return "ffmpeg is not installed"
     return None
 
 
@@ -83,12 +83,14 @@ def check_source(key: str, run_whisper: bool = False) -> dict:
     #   new         selected episodes not yet on disk: what an ingest would fetch.
     #   methods     per configured method: "ok", "ready" (whisper not run) or the reason it failed.
     #   offers      what the feed carries that the config does not use yet.
+    #   carries     what the newest episode is published as: audio alone, or audio with its text.
     # Every failure is caught and recorded: one bad source must never stop the others.
     # ============================================================================
     cfg = PODCAST_SOURCES[key]
     res = {"key": key, "name": cfg.get("name", key), "ok": False, "error": "", "episodes": 0,
            "selected": 0, "new": 0, "newest": "", "newest_date": "", "on_disk_latest": "",
-           "methods": {}, "working_method": "", "offers": [], "recent": []}
+           "methods": {}, "working_method": "", "offers": [], "recent": [], "carries": "",
+           "feed_url": cfg["feed_url"]}
 
     # Step 1: the feed. An HTTP or XML error ends the check for this source.
     try:
@@ -173,8 +175,14 @@ def check_source(key: str, run_whisper: bool = False) -> dict:
     # anything at the end of an iteration (the first version missed "ready" Whisper that way).
     res["working_method"] = next((m for m, v in res["methods"].items() if v in ("ok", "ready")), "")
     res["ok"] = bool(res["working_method"])
+    res["carries"] = ("Audio + transcript file" if ep.transcript_links
+                      else "Audio + transcript in the notes" if res["methods"].get("show_notes") == "ok"
+                      else "Audio only" if ep.audio_url else "No audio or transcript")
     if not res["ok"] and not res["error"]:
-        res["error"] = "no transcript method works on the newest episode"
+        # The last method listed is the fallback, so its reason is the one to act on.
+        why = list(res["methods"].values())[-1] if res["methods"] else "no method set in sources.yaml"
+        res["error"] = (f"Cannot be transcribed on this computer: {why}" if res["carries"] == "Audio only"
+                        else f"No transcript could be read: {why}")
     return res
 
 
